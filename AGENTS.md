@@ -469,8 +469,7 @@ account), so `.github/workflows/deploy.yml` runs the PR gate and deploys on ever
 │                           # server/utils/extensions.ts (and its sibling seams), never
 │                           # imports another layer, and reads like its own small app
 ├── public/                 # Static assets — og.png, favicon.svg, apple-touch-icon.png
-├── .github/                # Dependabot, deploy.yml (PR gate + deploys), browser-suites.yml (axe/CSP/E2E),
-│                           # pick-runner.yml
+├── .github/                # Dependabot, deploy.yml (PR gate + deploys), browser-suites.yml (axe/CSP/E2E)
 ├── fleet.json              # How this app describes itself to the portfolio dashboard — see bun run fleet:check
 ├── drizzle.config.ts       # Drizzle Kit config
 ├── nuxt.config.ts
