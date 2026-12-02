@@ -9,6 +9,7 @@ import { emailBranding } from '#server/utils/email-templates'
 
 import { inviteInputSchema } from '../../../../shared/utils/invites'
 import { inviteEmail, inviteLink } from '../../../utils/invite-email'
+import { limitInvites } from '../../../utils/invite-limit'
 import { createInvite } from '../../../utils/invites'
 
 const REFUSALS = {
@@ -24,12 +25,7 @@ const REFUSALS = {
 
 export default defineEventHandler(async (event) => {
   const { user } = await requireUserSession(event)
-  await rateLimit(event, {
-    name: 'letters-invite',
-    limit: 10,
-    windowSeconds: 3600,
-    identifier: user.id,
-  })
+  await limitInvites(event, user.id)
   const { email, mantelId, familyId, news } = await readValidatedBody(
     event,
     inviteInputSchema.parse,
