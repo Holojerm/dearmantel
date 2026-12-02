@@ -23,6 +23,7 @@ import {
   registerRoomFamilies,
   roomFamiliesOf,
   roomFamily,
+  startRoomFamily,
 } from '../server/utils/room-families'
 import {
   addRoomPhoto,
@@ -103,11 +104,39 @@ describe('who is in a room', () => {
         userId === 'ann' && familyId === LEES ? lees(true) : null,
       list: async (_db, userId) => (userId === 'ann' ? [lees(true)] : []),
       members: async () => [],
+      start: async () => ({ status: 'unavailable' }),
     })
     expect(await roomFamily(db, 'ann', LEES)).toMatchObject({ name: 'The Lees', organiser: true })
     expect(await roomFamily(db, 'eve', LEES)).toBeNull()
     expect(await roomFamily(db, 'ann', STONES)).toBeNull()
     expect(await roomFamiliesOf(db, 'eve')).toEqual([])
+  })
+})
+
+describe('starting a family from the room', () => {
+  beforeEach(() => clearRoomFamiliesForTest())
+
+  it('cannot, until something that keeps families is registered', async () => {
+    expect(await startRoomFamily(db, 'ann', 'The Lees')).toEqual({ status: 'unavailable' })
+  })
+
+  it('asks the registered source, and says where its members are invited', async () => {
+    const asked: string[] = []
+    registerRoomFamilies({
+      membership: async () => null,
+      list: async () => [],
+      members: async () => [],
+      start: async (_db, userId, name) => {
+        asked.push(`${userId}:${name}`)
+        return { status: 'started', id: LEES, next: `/family/${LEES}` }
+      },
+    })
+    expect(await startRoomFamily(db, 'ann', 'The Lees')).toEqual({
+      status: 'started',
+      id: LEES,
+      next: `/family/${LEES}`,
+    })
+    expect(asked).toEqual(['ann:The Lees'])
   })
 })
 
@@ -286,6 +315,7 @@ describe('where everyone is', () => {
       membership: async () => null,
       list: async () => [],
       members: async (_db, familyId) => (familyId === LEES ? members : []),
+      start: async () => ({ status: 'unavailable' }),
     })
   })
 

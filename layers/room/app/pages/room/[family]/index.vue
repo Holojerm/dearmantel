@@ -243,6 +243,11 @@ useSeo({ title: 'Family room', description: "A family's shared photos.", noindex
           Keep a copy of the room
         </ULink>
       </p>
+      <p class="text-sm text-muted">
+        <ULink to="/rooms?all" class="underline underline-offset-4">
+          Your family rooms, or start another family
+        </ULink>
+      </p>
 
       <RoomPhotoViewer
         v-if="viewing"

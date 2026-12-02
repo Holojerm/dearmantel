@@ -150,3 +150,29 @@ test('a family room: photos added, shared, and closed to those who leave', async
 
   await close()
 })
+
+test('a family started from the rooms page, and another from inside its room', async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000)
+  const { ann, close } = await makePair(browser, baseURL!)
+
+  await open(ann, '/rooms')
+  await expect(ann.getByRole('heading', { name: 'Start a family' })).toBeVisible()
+  await ann.getByLabel("The family's name").fill('The Hearths')
+  await ann.getByRole('button', { name: 'Start the family' }).click()
+  // Its members are invited from the family's page, which the room does not have.
+  await ann.waitForURL(/\/family\/[0-9a-f-]{36}$/)
+  const familyId = new URL(ann.url()).pathname.split('/').pop()!
+
+  // One family: Room opens its room, which leads back to every room.
+  await open(ann, '/rooms')
+  await ann.waitForURL(`**/room/${familyId}`)
+  await ann.getByRole('link', { name: 'Your family rooms, or start another family' }).click()
+  await ann.waitForURL('**/rooms?all')
+  await expect(ann.getByRole('link', { name: 'Open the room of The Hearths' })).toBeVisible()
+  await expect(ann.getByRole('heading', { name: 'Start another family' })).toBeVisible()
+
+  await close()
+})
