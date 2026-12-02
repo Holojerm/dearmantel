@@ -46,6 +46,7 @@ async function stop(mantelId: string) {
         <span class="text-highlighted">News of {{ child.name }}</span>
         <UButton
           size="sm"
+          class="min-touch"
           variant="ghost"
           color="neutral"
           :aria-label="`Stop getting news of ${child.name}`"

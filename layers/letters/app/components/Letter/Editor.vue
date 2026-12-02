@@ -32,7 +32,7 @@ const EDITOR_PROPS = {
   },
 }
 
-const ITEMS: EditorToolbarItem[][] = [
+const TOOLS: EditorToolbarItem[][] = [
   [
     { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold', 'aria-label': 'Bold' },
     { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic', 'aria-label': 'Italic' },
@@ -60,6 +60,12 @@ const ITEMS: EditorToolbarItem[][] = [
   ],
 ]
 
+// Each tool is a thumb's width on a touch screen (DESIGN.md › Viewport and
+// touch); the row slides sideways rather than wrapping.
+const ITEMS = TOOLS.map((group) =>
+  group.map((item) => ({ ...item, class: 'min-touch justify-center' })),
+) as EditorToolbarItem[][]
+
 // The editor keeps its own copy of the document. Its copy carries attributes
 // a letter does not keep, and handing it back anything but what it produced
 // makes it reset itself mid-sentence. Only the parts a letter is made of are
@@ -84,13 +90,18 @@ watch(draft, (value) => {
     :placeholder="{ placeholder: 'Dear…', mode: 'firstLine' }"
     :ui="{ base: 'letter-prose min-h-80' }"
   >
+    <!-- On a phone the tools are one row that slides sideways: wrapped, they
+         took two rows of the paper and left a divider at the start of the
+         second. From `sm` up there is room for them all. -->
     <UEditorToolbar
       :editor="editor"
       :items="ITEMS"
       layout="fixed"
       aria-label="Formatting"
       class="-mx-2 mb-6 border-b border-default pb-2"
-      :ui="{ base: 'flex-wrap gap-y-1' }"
+      :ui="{
+        base: 'flex-nowrap overflow-x-auto [scrollbar-width:none] *:shrink-0 sm:flex-wrap sm:gap-y-1',
+      }"
     />
   </UEditor>
 </template>

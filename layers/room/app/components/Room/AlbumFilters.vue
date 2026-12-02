@@ -14,12 +14,15 @@ const chip = (active: boolean) => ({
 
 <template>
   <nav aria-label="Albums" class="flex flex-wrap items-center gap-2">
-    <UButton :to="{ query: {} }" size="sm" v-bind="chip(selected === undefined)">All</UButton>
+    <UButton :to="{ query: {} }" size="sm" class="min-touch" v-bind="chip(selected === undefined)">
+      All
+    </UButton>
     <UButton
       v-for="album in albums"
       :key="album.id"
       :to="{ query: { album: album.id } }"
       size="sm"
+      class="min-touch"
       v-bind="chip(selected === album.id)"
     >
       {{ album.name }}
@@ -29,6 +32,7 @@ const chip = (active: boolean) => ({
       v-if="albums.length"
       :to="{ query: { album: 'none' } }"
       size="sm"
+      class="min-touch"
       v-bind="chip(selected === 'none')"
     >
       Not in an album
@@ -36,6 +40,7 @@ const chip = (active: boolean) => ({
     <UButton
       v-if="canAdd"
       size="sm"
+      class="min-touch"
       color="neutral"
       variant="outline"
       icon="i-lucide-plus"

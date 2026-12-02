@@ -99,6 +99,7 @@ async function act(path: string, id: string) {
           <div class="flex gap-2">
             <UButton
               size="sm"
+              class="min-touch"
               variant="outline"
               color="neutral"
               :aria-label="`Open the letter to ${letter.to}`"
@@ -109,6 +110,7 @@ async function act(path: string, id: string) {
             <UButton
               v-if="letter.status.kind === 'awaiting_pickup'"
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :aria-label="`Recall the letter to ${letter.to}`"
@@ -119,6 +121,7 @@ async function act(path: string, id: string) {
             <UButton
               v-if="letter.status.kind === 'draft'"
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :aria-label="`Throw away the draft to ${letter.to}`"

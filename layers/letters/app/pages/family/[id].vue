@@ -171,6 +171,7 @@ useSeo({ title: 'A family', description: 'A family you write with.', noindex: tr
             <UButton
               v-if="organising && member.userId !== family.me"
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :disabled="busy"

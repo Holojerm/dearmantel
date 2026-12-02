@@ -128,19 +128,27 @@ useSeo({
           <div v-if="stopping === person.correspondenceId" class="flex shrink-0 items-center gap-2">
             <UButton
               size="sm"
+              class="min-touch"
               color="error"
               variant="subtle"
               @click="stopWriting(person.correspondenceId)"
             >
               Stop writing
             </UButton>
-            <UButton size="sm" variant="ghost" color="neutral" @click="stopping = null">
+            <UButton
+              size="sm"
+              class="min-touch"
+              variant="ghost"
+              color="neutral"
+              @click="stopping = null"
+            >
               Cancel
             </UButton>
           </div>
           <div v-else class="flex shrink-0 gap-2">
             <UButton
               size="sm"
+              class="min-touch"
               :to="{ path: '/write', query: { to: person.correspondenceId } }"
               :aria-label="`Write to ${person.name}`"
             >
@@ -148,6 +156,7 @@ useSeo({
             </UButton>
             <UButton
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :aria-label="`Stop writing with ${person.name}`"
@@ -218,7 +227,13 @@ useSeo({
             You can also send them this link yourself. It is shown once and is good for 30 days.
           </p>
           <p class="mt-2 break-all font-mono text-sm" data-testid="invite-link">{{ sent.link }}</p>
-          <UButton size="sm" variant="outline" color="neutral" class="mt-3" @click="copyLink">
+          <UButton
+            size="sm"
+            variant="outline"
+            color="neutral"
+            class="min-touch mt-3"
+            @click="copyLink"
+          >
             {{ copied ? 'Copied' : 'Copy link' }}
           </UButton>
         </template>
@@ -239,6 +254,7 @@ useSeo({
           </div>
           <UButton
             size="sm"
+            class="min-touch"
             variant="ghost"
             color="neutral"
             :aria-label="`Withdraw the invitation to ${waiting.email}`"

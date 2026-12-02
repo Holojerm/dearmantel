@@ -326,6 +326,7 @@ useSeo({ title: 'A mantel you keep', description: 'Who keeps this mantel.', noin
             <UButton
               v-if="mantel.keepers.length > 1 && !mantel.closedAt"
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :disabled="busy"
@@ -390,6 +391,7 @@ useSeo({ title: 'A mantel you keep', description: 'Who keeps this mantel.', noin
               <UButton
                 v-if="!proposal.voted"
                 size="sm"
+                class="min-touch"
                 :disabled="busy"
                 :aria-label="`Agree: ${describe(proposal)}`"
                 @click="agree(proposal)"
@@ -399,6 +401,7 @@ useSeo({ title: 'A mantel you keep', description: 'Who keeps this mantel.', noin
               <UButton
                 v-if="proposal.mine"
                 size="sm"
+                class="min-touch"
                 variant="ghost"
                 color="neutral"
                 :disabled="busy"

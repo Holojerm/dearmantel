@@ -55,7 +55,14 @@ async function take(invite: IncomingInviteView) {
         class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3"
       >
         <p class="min-w-0 text-default">{{ says(invite) }}</p>
-        <UButton size="sm" :loading="accepting === invite.id" @click="take(invite)">Accept</UButton>
+        <UButton
+          size="sm"
+          class="min-touch"
+          :loading="accepting === invite.id"
+          @click="take(invite)"
+        >
+          Accept
+        </UButton>
       </li>
     </ul>
     <p v-if="failure" class="text-sm text-error" role="alert">{{ failure }}</p>
