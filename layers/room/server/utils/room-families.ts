@@ -16,7 +16,16 @@ export interface RoomFamilies {
   list(db: RoomDb, userId: string): Promise<RoomFamily[]>
   /** The people in a family now, by the names they chose. */
   members(db: RoomDb, familyId: string): Promise<{ id: string; name: string }[]>
+  /**
+   * Starts a family with this person as its organiser. `next` is the page where
+   * they invite its members, which the room does not have.
+   */
+  start(db: RoomDb, userId: string, name: string): Promise<StartFamilyResult>
 }
+
+export type StartFamilyResult =
+  | { status: 'started'; id: string; next: string }
+  | { status: 'needs-name' | 'bad-name' | 'unavailable' }
 
 let source: RoomFamilies | null = null
 
@@ -35,3 +44,10 @@ export const roomFamiliesOf = async (db: RoomDb, userId: string) =>
 
 export const roomMembers = async (db: RoomDb, familyId: string) =>
   source ? source.members(db, familyId) : []
+
+export const startRoomFamily = async (
+  db: RoomDb,
+  userId: string,
+  name: string,
+): Promise<StartFamilyResult> =>
+  source ? source.start(db, userId, name) : { status: 'unavailable' }

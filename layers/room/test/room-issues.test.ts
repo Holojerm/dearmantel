@@ -61,6 +61,7 @@ beforeEach(async () => {
             { id: 'bob', name: 'Bob' },
           ]
         : [],
+    start: async () => ({ status: 'unavailable' }),
   })
   await db
     .insert(roomPhotos)
