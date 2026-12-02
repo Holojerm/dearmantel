@@ -3,7 +3,7 @@
 // of the period with what was written under them, and where people said they
 // were. Built from the room as it stands, so a deleted photo is not in it.
 import { roomIssueLabel, type RoomIssue } from '../../../../../shared/utils/room-issue'
-import { roomPhotoSrc } from '../../../../../shared/utils/room-types'
+import type { RoomPhoto } from '../../../../../shared/utils/room-types'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -19,6 +19,8 @@ const total = computed(() => (issue.value?.months ?? []).reduce((sum, m) => sum 
 
 const day = (at: string) =>
   new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+const byline = (photo: RoomPhoto) =>
+  `${photo.uploaderName ? `${photo.uploaderName}, ` : ''}${day(photo.createdAt)}`
 
 useSeo({
   title: () => `${name.value}, ${roomIssueLabel(issueId)}`,
@@ -62,27 +64,22 @@ useSeo({
         <h2 :id="`month-${month.id}`" class="text-2xl text-highlighted">
           {{ almanac ? roomIssueLabel(month.id) : 'Photos' }}
         </h2>
-        <ul class="grid gap-6 sm:grid-cols-2">
-          <li v-for="photo in month.photos" :key="photo.id">
-            <figure>
-              <img
-                :src="roomPhotoSrc(familyId, photo.id, 'thumb')"
-                :alt="photo.caption ?? ''"
-                :width="photo.width"
-                :height="photo.height"
-                loading="lazy"
-                class="h-auto w-full rounded-sm border border-default"
-              />
-              <figcaption class="mt-2 text-sm">
-                <p v-if="photo.caption" class="font-serif text-base text-default">
-                  {{ photo.caption }}
-                </p>
-                <p class="text-muted">
-                  {{ photo.uploaderName ? `${photo.uploaderName}, ` : ''
-                  }}{{ day(photo.createdAt) }}
-                </p>
-              </figcaption>
-            </figure>
+        <!-- Laid out like a paper at every width: the month's first photo
+             across the page, the rest in two columns read top to bottom, so a
+             phone shows a month in a few screens rather than one photo each. -->
+        <ul class="columns-2 gap-4 sm:gap-6">
+          <li
+            v-for="(photo, index) in month.photos"
+            :key="photo.id"
+            class="mb-6 break-inside-avoid"
+            :class="{ 'mb-8 [column-span:all]': index === 0 }"
+          >
+            <RoomIssuePhoto
+              :family-id="familyId"
+              :photo="photo"
+              :byline="byline(photo)"
+              :lead="index === 0"
+            />
           </li>
         </ul>
         <p v-if="month.total > month.photos.length" class="text-sm text-muted">

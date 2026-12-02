@@ -52,6 +52,7 @@ async function start() {
         <span class="text-highlighted">{{ family.name }}</span>
         <UButton
           size="sm"
+          class="min-touch"
           variant="outline"
           color="neutral"
           :to="`/family/${family.id}`"

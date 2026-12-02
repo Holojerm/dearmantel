@@ -108,7 +108,7 @@ const saveMail = () =>
       size="sm"
       variant="ghost"
       color="neutral"
-      class="self-start"
+      class="min-touch self-start"
       :aria-expanded="open"
       @click="open = !open"
     >
@@ -129,7 +129,11 @@ const saveMail = () =>
           name="mantel-days"
           help="The days post arrives on this mantel. There is no post on Sunday."
         >
-          <UCheckboxGroup v-model="days" :items="WEEKDAYS" />
+          <UCheckboxGroup
+            v-model="days"
+            :items="WEEKDAYS"
+            :ui="{ item: 'items-center', label: 'pointer-coarse:py-3' }"
+          />
         </UFormField>
         <UFormField label="Delivery hour" name="mantel-hour" help="The mantel's local time.">
           <USelect v-model="hour" :items="HOURS" size="lg" class="w-full" />

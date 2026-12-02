@@ -180,7 +180,7 @@ useSeo({
           variant="ghost"
           color="neutral"
           size="sm"
-          class="self-start"
+          class="min-touch self-start"
           :loading="busy"
           @click="forget"
         >

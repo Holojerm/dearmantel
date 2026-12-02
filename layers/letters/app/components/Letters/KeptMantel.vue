@@ -237,6 +237,7 @@ function describe(letter: KeptItem): string {
           <UButton
             v-if="!letter.sealed"
             size="sm"
+            class="min-touch"
             variant="outline"
             color="neutral"
             :to="`/kept/${mantelId}/${letter.letterId}`"
@@ -269,6 +270,7 @@ function describe(letter: KeptItem): string {
             <UButton
               v-if="!writer.keeper"
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :disabled="busy"
@@ -287,6 +289,7 @@ function describe(letter: KeptItem): string {
             <span class="text-muted">{{ waiting.email }} · invited</span>
             <UButton
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :disabled="busy"

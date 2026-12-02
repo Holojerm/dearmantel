@@ -13,13 +13,15 @@ const current = (to: string) =>
 </script>
 
 <template>
-  <nav aria-label="Family room" class="flex gap-6 text-sm">
+  <!-- min-touch gives each part a thumb-sized target on a phone without
+       spacing the row out under a mouse. -->
+  <nav aria-label="Family room" class="flex flex-wrap gap-x-6 text-sm">
     <ULink
       v-for="link in links"
       :key="link.to"
       :to="link.to"
       :aria-current="current(link.to) ? 'page' : undefined"
-      class="text-muted underline-offset-4 hover:text-default aria-[current=page]:text-highlighted aria-[current=page]:underline"
+      class="min-touch inline-flex items-center text-muted underline-offset-4 hover:text-default aria-[current=page]:text-highlighted aria-[current=page]:underline"
     >
       {{ link.label }}
     </ULink>

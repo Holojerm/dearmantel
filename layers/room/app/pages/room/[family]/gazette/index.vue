@@ -58,14 +58,14 @@ useSeo({
       <section v-if="data.almanacs.length" aria-labelledby="almanacs-heading">
         <h2 id="almanacs-heading" class="text-xl text-highlighted">Almanacs</h2>
         <ul class="flex flex-col divide-y divide-default">
-          <li v-for="issue in data.almanacs" :key="issue.id" class="py-3">
-            <ULink
-              :to="`/room/${familyId}/gazette/${issue.id}`"
-              class="text-highlighted underline underline-offset-4"
-            >
-              The year {{ roomIssueLabel(issue.id) }}
+          <li v-for="issue in data.almanacs" :key="issue.id">
+            <!-- The whole row is the link, so a thumb can take it anywhere. -->
+            <ULink :to="`/room/${familyId}/gazette/${issue.id}`" class="group block py-3">
+              <span class="text-highlighted underline underline-offset-4">
+                The year {{ roomIssueLabel(issue.id) }}
+              </span>
+              <span class="block text-sm text-muted">{{ about(issue) }}</span>
             </ULink>
-            <p class="text-sm text-muted">{{ about(issue) }}</p>
           </li>
         </ul>
       </section>
@@ -73,14 +73,14 @@ useSeo({
       <section v-if="data.gazettes.length" aria-labelledby="gazettes-heading">
         <h2 id="gazettes-heading" class="text-xl text-highlighted">Gazettes</h2>
         <ul class="flex flex-col divide-y divide-default">
-          <li v-for="issue in data.gazettes" :key="issue.id" class="py-3">
-            <ULink
-              :to="`/room/${familyId}/gazette/${issue.id}`"
-              class="text-highlighted underline underline-offset-4"
-            >
-              {{ roomIssueLabel(issue.id) }}
+          <li v-for="issue in data.gazettes" :key="issue.id">
+            <!-- The whole row is the link, so a thumb can take it anywhere. -->
+            <ULink :to="`/room/${familyId}/gazette/${issue.id}`" class="group block py-3">
+              <span class="text-highlighted underline underline-offset-4">
+                {{ roomIssueLabel(issue.id) }}
+              </span>
+              <span class="block text-sm text-muted">{{ about(issue) }}</span>
             </ULink>
-            <p class="text-sm text-muted">{{ about(issue) }}</p>
           </li>
         </ul>
       </section>

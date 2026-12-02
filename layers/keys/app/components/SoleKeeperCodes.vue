@@ -110,7 +110,7 @@ async function check(id: string) {
       </p>
       <UButton
         v-else
-        class="self-start"
+        class="min-touch self-start"
         size="sm"
         color="neutral"
         variant="outline"

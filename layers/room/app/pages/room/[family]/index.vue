@@ -172,10 +172,16 @@ useSeo({ title: 'Family room', description: "A family's shared photos.", noindex
         </div>
         <div class="flex items-center gap-2">
           <template v-if="canEditAlbum">
-            <UButton color="neutral" variant="ghost" size="sm" @click="nameModal = 'rename'">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              class="min-touch"
+              @click="nameModal = 'rename'"
+            >
               Rename album
             </UButton>
-            <UButton color="error" variant="ghost" size="sm" @click="deleteAlbum">
+            <UButton color="error" variant="ghost" size="sm" class="min-touch" @click="deleteAlbum">
               Delete album
             </UButton>
           </template>
