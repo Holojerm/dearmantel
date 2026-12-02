@@ -147,7 +147,11 @@ useSeo({
           name="days"
           help="The days post arrives on your mantel. There is no post on Sunday."
         >
-          <UCheckboxGroup v-model="days" :items="WEEKDAYS" />
+          <UCheckboxGroup
+            v-model="days"
+            :items="WEEKDAYS"
+            :ui="{ item: 'items-center', label: 'pointer-coarse:py-3' }"
+          />
         </UFormField>
         <UFormField label="Delivery hour" name="hour" help="Your local time.">
           <USelect v-model="hour" :items="HOURS" size="lg" class="w-full" />

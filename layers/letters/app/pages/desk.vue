@@ -85,6 +85,7 @@ useSeo({
           <div class="flex shrink-0 gap-2">
             <UButton
               size="sm"
+              class="min-touch"
               color="neutral"
               variant="outline"
               :to="{ path: '/write', query: { letter: letter.id } }"
@@ -93,6 +94,7 @@ useSeo({
             </UButton>
             <UButton
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :aria-label="`Throw away the draft to ${letter.to}`"
@@ -124,6 +126,7 @@ useSeo({
           <div class="flex shrink-0 gap-2">
             <UButton
               size="sm"
+              class="min-touch"
               variant="outline"
               color="neutral"
               :to="{ path: '/write', query: { letter: letter.id } }"
@@ -134,6 +137,7 @@ useSeo({
             <UButton
               v-if="letter.status.kind === 'awaiting_pickup'"
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :aria-label="`Recall the letter to ${letter.to}`"

@@ -27,7 +27,13 @@ const COLOR = {
         <UBadge :color="COLOR[item.status]" variant="subtle">{{ LABEL[item.status] }}</UBadge>
       </li>
     </ul>
-    <UButton color="neutral" variant="ghost" size="sm" class="mt-3" @click="$emit('clear')">
+    <UButton
+      color="neutral"
+      variant="ghost"
+      size="sm"
+      class="min-touch mt-3"
+      @click="$emit('clear')"
+    >
       Clear finished
     </UButton>
   </section>

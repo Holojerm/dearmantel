@@ -107,6 +107,7 @@ const changedOn = computed(() =>
         </span>
         <UButton
           size="sm"
+          class="min-touch"
           variant="ghost"
           color="neutral"
           :aria-label="`Remove ${yearDay(day.on)}`"

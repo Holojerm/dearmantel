@@ -109,6 +109,7 @@ const remove = (readerId: string) =>
             <span class="text-highlighted">{{ reader.name }}</span>
             <UButton
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :disabled="busy"
@@ -129,6 +130,7 @@ const remove = (readerId: string) =>
             <UButton
               v-if="waiting.mine"
               size="sm"
+              class="min-touch"
               variant="ghost"
               color="neutral"
               :disabled="busy"

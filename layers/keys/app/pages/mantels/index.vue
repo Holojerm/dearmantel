@@ -201,6 +201,7 @@ useSeo({
           </div>
           <UButton
             size="sm"
+            class="min-touch"
             variant="outline"
             color="neutral"
             :to="`/mantels/${mantel.id}`"
