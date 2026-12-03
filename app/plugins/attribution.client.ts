@@ -21,6 +21,7 @@
 import {
   ATTRIBUTION_COOKIE,
   ATTRIBUTION_MAX_AGE_SECONDS,
+  attributionCookieCodec,
   nextAttributionCookie,
   parseAttribution,
   readAttributionCookie,
@@ -35,6 +36,7 @@ export default defineNuxtPlugin(() => {
     // the request that creates the account.
     sameSite: 'lax',
     secure: window.location.protocol === 'https:',
+    ...attributionCookieCodec,
   })
 
   // First touch wins for the channel — a returning visitor already has the one
@@ -42,7 +44,7 @@ export default defineNuxtPlugin(() => {
   // becomes "everyone came from Google". nextAttributionCookie() owns that
   // decision and returns null when there is nothing to write.
   const next = nextAttributionCookie(
-    readAttributionCookie(cookie.value ?? undefined),
+    readAttributionCookie(cookie.value),
     parseAttribution({
       url: window.location.href,
       referrer: document.referrer,
