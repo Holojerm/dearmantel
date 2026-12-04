@@ -3,7 +3,7 @@
 // answer as for a family that does not exist.
 
 import { db } from '@nuxthub/db'
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import { z } from 'zod'
 
 import { roomFamily } from './room-families'

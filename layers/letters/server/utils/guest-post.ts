@@ -2,7 +2,7 @@
 // limit, the bot check, and the letter itself.
 
 import { db } from '@nuxthub/db'
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 
 import { postNow } from '#layers/post/server/utils/clock'
 import { requireTurnstile } from '#server/utils/turnstile'
