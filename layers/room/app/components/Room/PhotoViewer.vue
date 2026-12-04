@@ -39,7 +39,9 @@ const albumItems = computed(() => [
 
 const busy = ref<'save' | 'delete' | null>(null)
 const failure = ref<string | null>(null)
-const address = computed(() => `/api/room/${props.familyId}/photos/${props.photo.id}`)
+// `as const` keeps the template-literal type, so the typed-route matcher finds
+// the [family]/photos/[id] routes and their methods.
+const address = computed(() => `/api/room/${props.familyId}/photos/${props.photo.id}` as const)
 
 async function run(action: 'save' | 'delete', request: () => Promise<unknown>) {
   busy.value = action
@@ -55,11 +57,9 @@ async function run(action: 'save' | 'delete', request: () => Promise<unknown>) {
   }
 }
 
-// Explicit type arguments: inferring the route from a plain `string` makes
-// Nuxt 4.6's typed-route matcher recurse past TypeScript's depth limit.
 const save = () =>
   run('save', () =>
-    $fetch<unknown, string>(address.value, {
+    $fetch(address.value, {
       method: 'PATCH',
       body: {
         caption: caption.value.trim() || null,
@@ -67,8 +67,7 @@ const save = () =>
       },
     }),
   )
-const remove = () =>
-  run('delete', () => $fetch<unknown, string>(address.value, { method: 'DELETE' }))
+const remove = () => run('delete', () => $fetch(address.value, { method: 'DELETE' }))
 </script>
 
 <template>

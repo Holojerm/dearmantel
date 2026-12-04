@@ -9,7 +9,7 @@
 // strangers. Every kind of invitation (a friend, a kept mantel, its news, a
 // family) shares it.
 
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 
 import { rateLimit } from '#server/utils/rate-limit'
 
