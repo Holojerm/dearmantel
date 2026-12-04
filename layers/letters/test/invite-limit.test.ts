@@ -1,4 +1,4 @@
-import type { H3Event } from 'h3'
+import type { H3Event } from 'nitro/h3'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FAMILY_MEMBERS_MAX, MAX_OPEN_INVITES } from '../shared/utils/invites'
