@@ -144,6 +144,17 @@ export default defineNuxtConfig({
     cache: { driver: 'cloudflare-kv-binding', binding: 'KV' },
   },
 
+  $development: {
+    // `nuxt dev` runs on Nitro 3's Node runner, which has no Cloudflare
+    // bindings, and NuxtHub's R2 and KV drivers need `BLOB` and `KV` ones:
+    // every upload, KV read and cache write would fail. Dev keeps them on disk.
+    hub: {
+      blob: { driver: 'fs', dir: '.data/blob' },
+      kv: { driver: 'fs-lite', base: '.data/kv' },
+      cache: { driver: 'fs-lite', base: '.data/cache' },
+    },
+  },
+
   // NuxtUI v4 + Tailwind v4
   ui: {
     // Customize your design system here
@@ -222,6 +233,20 @@ export default defineNuxtConfig({
   },
 
   hooks: {
+    // NuxtHub adds `nodejs_compat` to the module-level Wrangler config, which
+    // Nitro 3 concatenates with wrangler.toml's flags. The generated
+    // .output/server/wrangler.json then names the flag twice and workerd
+    // refuses to start ("Compatibility flag specified multiple times").
+    // wrangler.toml already carries it, so drop the module's copy.
+    'nitro:config'(config) {
+      const wrangler = config.cloudflare?.wrangler
+      if (wrangler?.compatibility_flags) {
+        wrangler.compatibility_flags = wrangler.compatibility_flags.filter(
+          (flag) => flag !== 'nodejs_compat',
+        )
+      }
+    },
+
     // /design-system is the dev-only style guide (app/pages/design-system.vue)
     // used to verify DESIGN.md changes actually landed. Strip it from the
     // production route table so it never ships to users.
@@ -485,6 +510,12 @@ export default defineNuxtConfig({
   // Nitro — Cloudflare Workers preset for production build
   nitro: {
     preset: 'cloudflare_module',
+    // Nitro 3 runs dev in Miniflare by default, which fails to load the bundle
+    // (`node:process`); the Node runner is what Nitro 2's dev server was, and
+    // NuxtHub still gives it D1, KV and R2.
+    devServer: { runner: 'node-worker' },
+    // Nitro 3's cloudflare_module preset no longer minifies the server bundle.
+    minify: true,
     experimental: {
       // Turns on Nitro's task layer: server/tasks/ is scanned, `defineTask` is
       // auto-imported, and `import.meta._tasks` becomes true — which is the
@@ -498,13 +529,6 @@ export default defineNuxtConfig({
     // of this file (so /api/status can report the same map) — the rules for
     // keeping it in step with wrangler.toml are written there.
     scheduledTasks: SCHEDULED_TASKS,
-
-    // Nitro tree-shakes every module not listed here as side-effect-free. The
-    // passkey stack (@simplewebauthn/server → @peculiar/x509 → tsyringe) needs
-    // the bare `import 'reflect-metadata'` to run; dropped, the Worker throws
-    // "tsyringe requires a reflect polyfill" at startup and serves nothing.
-    // Nitro's own defaults are merged in, not replaced.
-    moduleSideEffects: ['reflect-metadata'],
   },
 
   compatibilityDate: '2025-09-01',
