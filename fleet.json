@@ -14,7 +14,7 @@
   "deploy": "github-actions",
   "template": {
     "repo": "Holojerm/nuxt-cf-template",
-    "syncedSha": "4d8d51cdd8e0417cae0da2223802439303879311",
+    "syncedSha": "5b69b2f57d438d89dbb652c91905f1663106897c",
     "customized": [
       ".github/workflows/deploy.yml",
       "app/components/Account/SignInMethods.vue",
@@ -38,6 +38,7 @@
       "scripts/ci.ts",
       "scripts/lib/mcp-build.ts",
       "scripts/mcp-build-setup.ts",
+      "server/api/account/delete.post.ts",
       "server/api/account/export.get.ts",
       "server/api/account/identities/",
       "server/api/admin/users/[id].get.ts",
