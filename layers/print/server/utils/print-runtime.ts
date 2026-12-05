@@ -1,0 +1,81 @@
+// Print's ties to the running app: storage, the printer and the renderer as
+// configured, and the check every print route starts with. Kept out of the
+// rule files so those can be tested with stand-ins.
+
+import { blob } from '@nuxthub/blob'
+import { db } from '@nuxthub/db'
+import type { H3Event } from 'nitro/h3'
+
+import { requireRoom } from '#layers/room/server/utils/room-access'
+
+import type { PrintMode } from '../../shared/utils/print-types'
+import { GAZETTE_FONT_FILES } from './gazette-html'
+import type { PrintStore } from './gazette-proof'
+import { lobProvider } from './lob'
+import { renderPdf, toBase64 } from './pdf-renderer'
+import { gazetteHouseholdsAllowed, parseAllowList } from './print-entitlement'
+import type { PrintProvider } from './print-provider'
+
+export const printStore: PrintStore = {
+  async get(key) {
+    const found = await blob.get(key)
+    return found ? new Uint8Array(await found.arrayBuffer()) : null
+  },
+  async put(key, bytes, contentType) {
+    await blob.put(key, bytes, { contentType })
+  },
+  async remove(keys) {
+    if (keys.length) await blob.del(keys)
+  },
+}
+
+export function printProvider(): PrintProvider | null {
+  const key = useRuntimeConfig().print.lobKey
+  return key ? lobProvider(key) : null
+}
+
+export const printMode = (): PrintMode => printProvider()?.mode ?? 'off'
+
+export function renderGazettePdf(html: string): Promise<Uint8Array> {
+  const { renderAccount, renderToken } = useRuntimeConfig().print
+  return renderPdf(html, { account: renderAccount, token: renderToken })
+}
+
+let fonts: Record<string, string> | null = null
+export async function gazetteFonts(): Promise<Record<string, string>> {
+  if (fonts) return fonts
+  const storage = useStorage('assets:print-fonts')
+  const loaded: Record<string, string> = {}
+  for (const file of GAZETTE_FONT_FILES) {
+    const bytes = await storage.getItemRaw<Uint8Array | ArrayBuffer>(file)
+    if (!bytes) throw new Error(`print font missing: ${file}`)
+    loaded[file] = toBase64(new Uint8Array(bytes))
+  }
+  fonts = loaded
+  return loaded
+}
+
+/** A signed-in member of the family in the address, and how many households they may post an issue to. */
+export async function requirePrintRoom(event: H3Event) {
+  const { user, family } = await requireRoom(event)
+  const limit = await gazetteHouseholdsAllowed(
+    db,
+    user,
+    family.id,
+    parseAllowList(useRuntimeConfig().print.allowEmails),
+  )
+  return { user, family, limit }
+}
+
+/** The same, refusing anyone who may not post, and any step with no printer set up. */
+export async function requirePoster(event: H3Event) {
+  const { user, family, limit } = await requirePrintRoom(event)
+  if (limit === 0) {
+    throw createError({ statusCode: 403, message: 'Posting a gazette is not open to you yet.' })
+  }
+  const provider = printProvider()
+  if (!provider) {
+    throw createError({ statusCode: 503, message: 'The printer is not set up yet.' })
+  }
+  return { user, family, provider, limit }
+}

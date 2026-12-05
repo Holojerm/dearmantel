@@ -49,6 +49,11 @@ const processors = [
     data: 'Your name, email address, card details and the address the gazette is posted to',
   },
   {
+    name: 'Lob',
+    purpose: 'Prints a gazette and gives it to the post office, only if you post one',
+    data: 'The photos and captions you chose, where people said they were, and the names and postal addresses it is posted to and from',
+  },
+  {
     name: "Your browser's push service (Google, Apple, Mozilla or Microsoft)",
     purpose: 'Notifications, only on a device where you turned them on',
     data: 'An encrypted notice that something arrived. It names no sender and carries no letter',
@@ -90,6 +95,7 @@ useSeo({
 
       <LettersPrivacy />
       <RoomPrivacy />
+      <PrintPrivacy />
 
       <section class="flex flex-col gap-3">
         <h2 class="text-2xl text-highlighted">What we collect</h2>
