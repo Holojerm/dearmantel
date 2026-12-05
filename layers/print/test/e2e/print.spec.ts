@@ -22,7 +22,7 @@ test('a gazette on paper: found, curated by default, addressed, and honest witho
   await ann.getByRole('button', { name: 'Start the family' }).click()
   await ann.waitForURL(/\/family\/[0-9a-f-]{36}$/)
   const familyId = new URL(ann.url()).pathname.split('/').pop()!
-  expect(await addPhoto(ann, familyId)).toBe(201)
+  expect(await addPhoto(ann, familyId)).toEqual([201])
 
   // A gazette is of a finished month, so the photo is moved into last month.
   // And until billing decides who may post, it is the app's admins.

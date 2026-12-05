@@ -44,16 +44,30 @@ export async function typeAddress(page: Page, form: Locator, name: [label: strin
   await form.getByLabel('ZIP code').fill('60614')
 }
 
-/** Adds one photo to a family's room, dated now. */
-export async function addPhoto(page: Page, familyId: string) {
+/**
+ * Adds one photo to a family's room, dated now, and returns each room's answer.
+ * Someone in several rooms is asked which rooms get it: `alsoIn` are the
+ * others to tick, and passing it (even empty) says the question will come.
+ */
+export async function addPhoto(
+  page: Page,
+  familyId: string,
+  alsoIn?: { id: string; name: string }[],
+): Promise<number[]> {
   await open(page, `/room/${familyId}`)
-  const uploaded = page.waitForResponse(
-    (response) =>
-      response.url().endsWith(`/api/room/${familyId}/photos`) &&
-      response.request().method() === 'POST',
+  const posted = [familyId, ...(alsoIn ?? []).map((room) => room.id)].map((id) =>
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/room/${id}/photos`) && response.request().method() === 'POST',
+    ),
   )
   await page
     .getByLabel('Choose photos to add')
     .setInputFiles({ name: 'plums.png', mimeType: 'image/png', buffer: PNG })
-  return (await uploaded).status()
+  if (alsoIn) {
+    const sheet = page.getByRole('dialog', { name: 'Add a photo' })
+    for (const room of alsoIn) await sheet.getByLabel(room.name).check()
+    await sheet.getByRole('button', { name: 'Add the photo' }).click()
+  }
+  return Promise.all(posted.map(async (response) => (await response).status()))
 }

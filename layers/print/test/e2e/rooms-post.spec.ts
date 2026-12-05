@@ -91,9 +91,8 @@ test('a month for every room: a proof each, one step for all, and a failure that
     (url) => /\/family\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.endsWith(north),
   )
   const south = new URL(ann.url()).pathname.split('/').pop()!
-  // Photos dated now: this month's gazette, as it stands.
-  expect(await addPhoto(ann, north)).toBe(201)
-  expect(await addPhoto(ann, south)).toBe(201)
+  // One upload for both rooms, dated now: this month's gazette, as it stands.
+  expect(await addPhoto(ann, north, [{ id: south, name: SOUTH }])).toEqual([201, 201])
 
   const session = (await (await ann.request.get('/api/_auth/session')).json()) as {
     user: { email: string }
