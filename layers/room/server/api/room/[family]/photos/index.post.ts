@@ -1,11 +1,15 @@
 // POST /api/room/<family>/photos — one photo per request, as a form: `file`
 // and `thumb` (both JPEGs the browser already made smaller, which also drops
-// where the picture was taken), `width`, `height`, and an optional `albumId`.
+// where the picture was taken), `width`, `height`, and optionally `albumId`,
+// `caption` and `uploadId`. A photo for several rooms is sent here once per
+// room, so each room checks who is in it and what it can hold; `uploadId`, the
+// same in every one of them, makes sending it to a room again add nothing.
 
 import { db } from '@nuxthub/db'
 import { z } from 'zod'
 
 import {
+  ROOM_CAPTION_MAX,
   ROOM_PHOTO_BYTES_MAX,
   ROOM_PHOTO_EDGE,
   ROOM_THUMB_BYTES_MAX,
@@ -15,7 +19,13 @@ import { addRoomPhoto } from '../../../../utils/room-photos'
 import { roomStore } from '../../../../utils/room-store'
 
 const edge = z.coerce.number().int().min(1).max(ROOM_PHOTO_EDGE)
-const fieldsSchema = z.object({ width: edge, height: edge, albumId: z.string().uuid().optional() })
+const fieldsSchema = z.object({
+  width: edge,
+  height: edge,
+  albumId: z.string().uuid().optional(),
+  caption: z.string().trim().max(ROOM_CAPTION_MAX).optional(),
+  uploadId: z.string().uuid().optional(),
+})
 const FORM_BYTES_MAX = ROOM_PHOTO_BYTES_MAX + ROOM_THUMB_BYTES_MAX + 16_384
 
 export default defineEventHandler(async (event) => {
@@ -32,6 +42,8 @@ export default defineEventHandler(async (event) => {
     width: form?.get('width'),
     height: form?.get('height'),
     albumId: form?.get('albumId') || undefined,
+    caption: form?.get('caption') || undefined,
+    uploadId: form?.get('uploadId') || undefined,
   })
   if (!file || typeof file === 'string' || !thumb || typeof thumb === 'string' || !fields.success) {
     throw createError({ statusCode: 400, message: 'That is not a photo.' })
@@ -64,6 +76,6 @@ export default defineEventHandler(async (event) => {
   if (result.status !== 'added') {
     throw createError({ statusCode: 400, message: 'That is not a photo.' })
   }
-  setResponseStatus(event, 201)
+  setResponseStatus(event, result.again ? 200 : 201)
   return result.photo
 })
