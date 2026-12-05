@@ -156,7 +156,7 @@ write needs a restart. The rest are in [`.claude/docs/gotchas.md`](.claude/docs/
 | KV Store     | **Cloudflare KV**          | Caching, sessions, config                                        |
 | File Storage | **Cloudflare R2**          | `BLOB` binding: letter photos (encrypted in the browser), room photos, print proofs |
 | Auth         | **nuxt-auth-utils**        | Sealed cookie sessions; sign-in is password and passkey (`layers/credentials`) |
-| CI/CD        | **GitHub Actions**         | `.github/workflows/deploy.yml` on GitHub-hosted runners: `gate` runs `bun run ci` on every PR; on `main`, typecheck + build, then `bun run deploy:ci`. Browser suites run in `browser-suites.yml` |
+| CI/CD        | **GitHub Actions**         | `.github/workflows/deploy.yml` on GitHub-hosted runners: `gate` runs `bun run ci` on every PR; on `main`, build, then `bun run deploy:ci`. Browser suites run in `browser-suites.yml` |
 | Lint/format  | **oxlint**, **oxfmt**      | `.oxlintrc.json`, `.oxfmtrc.json`                                |
 | Validation   | **Zod**                    | All user input + API I/O, client and server (`readValidatedBody`) |
 

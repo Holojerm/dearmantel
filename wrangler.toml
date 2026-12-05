@@ -235,6 +235,9 @@ NUXT_PUBLIC_TURNSTILE_SITE_KEY = "0x4AAAAAAGXNJ-MQXUBuEd4x"
 # token to enable it; a US-region project matches nuxt.config.ts's posthogHost
 # default (https://us.i.posthog.com) with no further change.
 NUXT_PUBLIC_POSTHOG_KEY = ""
+# Analytics are cookieless, always (app/utils/analytics-privacy.ts). Before the
+# first deploy with a key, turn on Settings › Project › Web analytics ›
+# "Enable cookieless tracking" in PostHog, or every event is dropped.
 # The gazette by post (layers/billing + layers/room): the Stripe product and
 # its two prices, a month and a year. Ids, not secrets. EMPTY = NOT FOR SALE:
 # the room shows no offer and checkout answers 503. They stay empty here until
