@@ -1,0 +1,7 @@
+{{heading}}
+
+{{name}}, {{#stays}}{{other}} is no longer taking over paying for the gazette posted to {{recipient}}. It stays with you.{{/stays}}{{#kept}}{{other}} keeps paying for the gazette posted to {{recipient}}, so you do not take it over. Your card is not charged.{{/kept}}{{#ended}}the gazette posted to {{recipient}} ended before {{day}}, so there is nothing to take over. Your card is not charged.{{/ended}}{{#renews}} It renews on {{day}} and your card is charged that day, as before. Cancelling is one button on the gazette page.{{/renews}}{{#ends}} It ends on {{day}}, as you had chosen, and nothing more is charged.{{/ends}}
+
+Open the gazette page: {{url}}
+
+{{appUrl}}
