@@ -10,6 +10,7 @@ import type { ExtensionDb } from '#server/utils/extensions'
 
 import { gazetteByline, gazetteStops } from '../../shared/utils/gazette-copy'
 import { layoutGazette } from '../../shared/utils/gazette-layout'
+import { gazetteMayBePosted } from '../../shared/utils/gazette-postable'
 import type { ProofRequest, ProofView } from '../../shared/utils/print-types'
 import { gazetteHtml, type GazettePhoto } from './gazette-html'
 import { pdfPageCount, toBase64 } from './pdf-renderer'
@@ -39,7 +40,16 @@ export const proofKey = (familyId: string, orderId: string) => `print/${familyId
 
 export type ProofResult =
   | { status: 'made'; proof: ProofView }
-  | { status: 'no-household' | 'no-return-address' | 'already' | 'limit' | 'too-large' | 'empty' }
+  | {
+      status:
+        | 'too-old'
+        | 'no-household'
+        | 'no-return-address'
+        | 'already'
+        | 'limit'
+        | 'too-large'
+        | 'empty'
+    }
 
 export async function makeProof(
   db: ExtensionDb,
@@ -49,8 +59,10 @@ export async function makeProof(
   request: ProofRequest,
   /** How many households the family may post an issue to. */
   limit: number,
+  now: Date,
 ): Promise<ProofResult> {
   const { printOrders } = tables
+  if (!gazetteMayBePosted(issue.id, now)) return { status: 'too-old' }
   const familyId = issue.family.id
   const household = await findHousehold(db, userId, familyId, request.householdId)
   if (!household) return { status: 'no-household' }

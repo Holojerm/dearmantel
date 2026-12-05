@@ -14,6 +14,7 @@ import {
   roomMonthOf,
   type RoomIssue,
   type RoomIssueMonth,
+  type RoomIssuePeriod,
   type RoomIssueSummary,
 } from '../../shared/utils/room-issue'
 import type { RoomFamily } from '../../shared/utils/room-types'
@@ -86,9 +87,34 @@ export async function readRoomIssue(
   id: string,
   now: Date,
 ): Promise<RoomIssue | null> {
-  const { roomCheckins, roomPhotos, users } = tables
   const period = roomIssuePeriod(id)
   if (!period || !roomIssueIsOut(period, now)) return null
+  return issueOf(db, family, period)
+}
+
+/**
+ * A month's gazette as it stands, over or not: what is printed when someone
+ * posts this month's before it ends. Null for a month that has not begun, and
+ * when nothing has happened in it. On screen a gazette still waits for the
+ * month to end.
+ */
+export async function readRoomGazetteSoFar(
+  db: RoomDb,
+  family: RoomFamily,
+  id: string,
+  now: Date,
+): Promise<RoomIssue | null> {
+  const period = roomIssuePeriod(id)
+  if (!period || period.kind !== 'gazette' || now < period.from) return null
+  return issueOf(db, family, period)
+}
+
+async function issueOf(
+  db: RoomDb,
+  family: RoomFamily,
+  period: RoomIssuePeriod,
+): Promise<RoomIssue | null> {
+  const { roomCheckins, roomPhotos, users } = tables
 
   const rows = await db
     .select({ photo: roomPhotos, uploaderName: users.name })
@@ -153,5 +179,5 @@ export async function readRoomIssue(
     .toSorted((a, b) => a.name.localeCompare(b.name))
 
   if (months.size === 0 && places.length === 0) return null
-  return { family, id, kind: period.kind, months: [...months.values()], places }
+  return { family, id: period.id, kind: period.kind, months: [...months.values()], places }
 }

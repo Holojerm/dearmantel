@@ -50,6 +50,8 @@ useSeo({
         when one comes out; it is here when you look.
       </p>
       <RoomGazettePostLink :family-id="familyId" />
+      <!-- From layers/print: the room does not know how a gazette is posted. -->
+      <PrintThisMonthLink :family-id="familyId" />
 
       <p v-if="!data.gazettes.length" class="font-serif text-lg text-toned">
         There is no gazette yet. The first one comes out on the first of the month after something
