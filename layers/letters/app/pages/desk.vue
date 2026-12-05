@@ -37,7 +37,7 @@ async function act(path: string, id: string, fallback: string) {
   try {
     await $fetch(path, { method: 'POST', body: { id } })
   } catch (error) {
-    failure.value = (error as { data?: { message?: string } }).data?.message ?? fallback
+    failure.value = apiErrorMessage(error, fallback)
   } finally {
     await refresh()
   }

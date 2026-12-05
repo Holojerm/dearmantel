@@ -36,8 +36,7 @@ const busy = ref(false)
 const query = ref('')
 const options = ref<City[]>([])
 
-const message = (error: unknown) =>
-  (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+const message = (error: unknown) => apiErrorMessage(error, 'That did not work. Try again.')
 
 async function load() {
   try {

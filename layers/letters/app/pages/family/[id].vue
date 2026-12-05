@@ -21,8 +21,7 @@ const busy = ref(false)
 const email = ref('')
 const link = ref<string | null>(null)
 
-const message = (error: unknown) =>
-  (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+const message = (error: unknown) => apiErrorMessage(error, 'That did not work. Try again.')
 const organising = computed(() => family.value?.organiserId === family.value?.me)
 
 async function load() {

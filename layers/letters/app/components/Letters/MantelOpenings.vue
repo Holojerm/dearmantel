@@ -56,8 +56,7 @@ async function save() {
     saved.value = true
     emit('changed')
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
   } finally {
     busy.value = false
   }

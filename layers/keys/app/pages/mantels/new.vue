@@ -43,9 +43,7 @@ async function create() {
       ...(kind.value === 'child' ? { handoverOn: handoverOn.value } : {}),
     })
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ??
-      'The mantel could not be opened. Try again.'
+    failure.value = apiErrorMessage(error, 'The mantel could not be opened. Try again.')
   } finally {
     pending.value = false
   }

@@ -39,8 +39,17 @@ function dosStamp(at: Date): { time: number; date: number } {
 const UTF8_NAMES = 0x0800
 const VERSION = 20
 
-/** The archive's parts in order, ready to hand to a `Blob`. */
+/** The classic format's own limits: 65,535 files and 4 GB. */
+export const ZIP_FILES_MAX = 65_535
+export const ZIP_BYTES_MAX = 0xffffffff
+
+/**
+ * The archive's parts in order, ready to hand to a `Blob`. Throws past the
+ * format's limits, because the 16- and 32-bit fields would wrap and the
+ * archive would come out unreadable without any error.
+ */
 export function zipParts(files: ZipFile[], at: Date): Bytes[] {
+  if (files.length > ZIP_FILES_MAX) throw new RangeError('zip_too_many_files')
   const encoder = new TextEncoder()
   const stamp = dosStamp(at)
   const parts: Bytes[] = []
@@ -82,6 +91,7 @@ export function zipParts(files: ZipFile[], at: Date): Bytes[] {
     directory.push(new Uint8Array(central.buffer), name)
 
     offset += 30 + name.length + size
+    if (offset > ZIP_BYTES_MAX) throw new RangeError('zip_too_large')
   }
 
   const directorySize = directory.reduce((total, part) => total + part.length, 0)
@@ -93,10 +103,6 @@ export function zipParts(files: ZipFile[], at: Date): Bytes[] {
   end.setUint32(16, offset, true)
   return [...parts, ...directory, new Uint8Array(end.buffer)]
 }
-
-/** The classic format's own limits: 65,535 files and 4 GB. */
-export const ZIP_FILES_MAX = 65_535
-export const ZIP_BYTES_MAX = 0xffffffff
 
 export const zipBlob = (files: ZipFile[], at: Date) =>
   new Blob(zipParts(files, at), { type: 'application/zip' })

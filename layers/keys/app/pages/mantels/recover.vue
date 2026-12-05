@@ -30,8 +30,7 @@ async function submit() {
       code.value = ''
     }
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
   } finally {
     pending.value = false
   }

@@ -138,9 +138,10 @@ async function send() {
     state.value = 'sent'
     sendOff.playing.value = false
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ??
-      'The letter was not sent. Check your connection and try again.'
+    failure.value = apiErrorMessage(
+      error,
+      'The letter was not sent. Check your connection and try again.',
+    )
     challenge.reset()
   } finally {
     sending.value = false

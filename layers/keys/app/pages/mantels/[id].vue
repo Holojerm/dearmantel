@@ -85,8 +85,7 @@ const ROLE: Record<KeeperRole, string> = {
   successor: 'Successor',
 }
 const ROLES = KEEPER_ROLES.map((value) => ({ value, label: ROLE[value] }))
-const message = (error: unknown) =>
-  (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+const message = (error: unknown) => apiErrorMessage(error, 'That did not work. Try again.')
 
 const fetchView = () =>
   $fetch<MantelView>('/api/mantels/view', {
