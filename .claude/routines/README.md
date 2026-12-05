@@ -35,8 +35,6 @@ so the repo ships the *definitions* and a sync command:
 | `marketing-content.md` | Weekly Thu 14:00 | Drafts changelog + marketing copy into `ops/marketing/` for review; off-site links in drafts are tagged | GitHub connector |
 | `growth-review.md` | Weekly Mon 13:30 | Judges last week's `growth-bet`s by type (channel, activation, monetisation, retention), turns every open `growth-idea` issue (filed by any routine or the owner: `_shared.md` › Growth ideas) and its own picks into bets against `fleet.json` › `product`, giving each idea an outcome every run, and ships each as a flagged (default-off) or content PR. Under 200 signups in 28 days it picks channel bets first, judged on visits and signups from one tagged source; never paid traffic. On an operator repo it starts and ends the rollout of its own `growth-…` flags (`scripts/flags.ts`) and submits free directory listings under the product's own name | GitHub connector (+ D1 read token); tier 2 |
 | `seo-content.md` | Weekly Tue 13:00, gated on new commits, left-over work or search numbers | Keeps `seo:check` green, adds pages from the product's own data (page collections: rows or one new collection a run), and refreshes up to three pages losing clicks once fleet's scoreboard carries `search`; without it, skips that step and says so. Content PRs only; never buys links or posts off the site | GitHub connector (+ D1 read token) + FLEET_SCOREBOARD_URL / FLEET_SCOREBOARD_TOKEN env vars; tier 2 |
-| `x-post.md` | Tue/Thu 15:00 | One post about something that shipped, from the product's X account (`scripts/x-post.ts`), with a tagged link that carries the open channel bet's campaign when there is one; drafts without a tier-3 grant | GitHub connector + `X_*` env vars; tier 3 |
-| `x-replies.md` | Twice daily 09:00, 17:00, gated on a new reply or mention | Answers people who replied to or mentioned the product's X account (a few a run at most), escalates support/billing/press, skips the rest (`scripts/x-replies.ts`); a link it gives is tagged; drafts without a tier-3 grant | GitHub connector + `X_*` env vars; tier 3 |
 | `ops-triage.md` | API, fired by fleet on new ops events or a deploy that never landed; daily backstop 06:37, gated | Reads the ops spool (`GET /api/ops/events`), retriggers a deploy that never landed, fixes **Mechanical fixes** classes, files the rest as triaged issues | GitHub connector + OPS_BASE_URL / OPS_TOKEN env vars (+ optional deploy hook URL); API trigger token in fleet; tier 2 |
 | `dependency-merge.md` | Weekly Mon 15:15 | Merges Dependabot minor/patch PRs that touch only the manifest and lockfile once every check is green; majors and red checks go to the owner | GitHub connector; tier 2; `scope: fleet` (one all-repos routine) |
 | `pr-shepherd.md` | Every 2 h at :23 | Gets stuck PRs moving: retries a check that failed on infrastructure once, requeues a PR that fell out of the merge queue, queues an ops-triage fix held only for scope once its row covers it, escalates the rest. Never writes code or merges | GitHub connector; tier 2; `scope: fleet` (one all-repos routine) |
@@ -46,9 +44,9 @@ so the repo ships the *definitions* and a sync command:
 ## Triggers
 
 Triage routines run when something happened, not every day. A product with no new issues,
-feedback, mail, X replies or ops events costs no run between the weekly reviews, or at most a
+feedback, mail or ops events costs no run between the weekly reviews, or at most a
 gated run that ends at its first check. The weekly routines (`analytics-review`,
-`growth-review`, `marketing-content`, `template-sync`, `x-post`) stay on their schedules.
+`growth-review`, `marketing-content`, `template-sync`) stay on their schedules.
 
 Routines support three triggers, and one routine may combine them (claude.ai routines docs,
 checked 2026-11-22):
@@ -181,7 +179,7 @@ routine's model.
   lists it higher. What each tier allows is in `_shared.md`.
 - **Outbound gates** — support replies are drafts, code changes are PRs, marketing copy goes to a
   review folder. Without a grant, the only autonomous outbound action is the daily digest email to
-  the owner; with one, `growth-review` may merge flag-off or content PRs, `x-post` may post, and `x-replies` may answer people who addressed the X account.
+  the owner; with one, `growth-review` may merge flag-off or content PRs.
 - **Operator grant** — off in the template. A fork the owner hands to its routines sets
   `routines.config.md` › Operator to Mode `grow` and fills in its caps. On that repo there is no
   draft period (each routine acts at the tier its frontmatter declares), and four acts that are

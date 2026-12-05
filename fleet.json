@@ -61,7 +61,6 @@
       "server/utils/blog-routes.ts",
       "server/utils/blog.ts",
       "server/utils/email-templates.ts",
-      "server/utils/lifecycle-emails.ts",
       "server/utils/magic-link.ts",
       "server/utils/mcp-connect.ts",
       "server/utils/oauth-callback.ts",
