@@ -1,34 +1,36 @@
 # Template divergence
 
-Dear Mantel is a fork of [nuxt-cf-template](https://github.com/Holojerm/nuxt-cf-template). Every template-owned file under `app/`, `server/`, `shared/` and `scripts/` (fleet's core set, less `server/db/migrations/`, `layers/` and the template's `app-owned.json`) is either byte-identical to the template or listed in `fleet.json` › `template.customized`, with its reason here. Fleet reports anything else as `core_undeclared`, and a missing file nobody declared as `core_missing_undeclared`. An entry ending in `/` declares a whole directory, including template files removed on purpose.
+Dear Mantel is a fork of [nuxt-cf-template](https://github.com/Holojerm/nuxt-cf-template). Every template-owned file under `app/`, `server/`, `shared/`, `scripts/` and `.github/workflows/` (fleet's core set, less `server/db/migrations/`, `layers/` and the template's `app-owned.json`) is either byte-identical to the template or listed in `fleet.json` › `template.customized`, with its reason here. Fleet reports anything else as `core_undeclared`, and a missing file nobody declared as `core_missing_undeclared`. An entry ending in `/` declares a whole directory, including template files removed on purpose.
 
 Keep the two in step: a path added to `template.customized` gets a row here in the same commit.
 
-Most rows trace to the teardown: billing, referrals, the MCP worker, the blog and the template's sign-in providers are gone. Sign-in comes from the vendored `credentials` layer (password and passkey) instead.
+Most rows trace to the teardown: referrals, the MCP worker, the blog and the template's sign-in providers are gone. Sign-in comes from the vendored `credentials` layer (password and passkey) instead. Billing went too, then came back as the vendored `billing` layer to sell one thing, the gazette by post, from the family room (`layers/room/README.md`); an account has no plan, so the template's plan, pricing and cancellation UI stays out.
 
 | Path | Why it differs |
 | --- | --- |
+| `.github/workflows/deploy.yml` | Runs on GitHub-hosted runners, not the owner's Mac mini: the repo is public, so hosted minutes cost nothing, and the mini never takes a public repo's jobs. |
 | `app/components/Account/SignInMethods.vue` | No provider sign-in to link: sign-in is the credentials layer's (TEARDOWN › Credentials only). |
-| `app/components/Auth/UserMenu.vue` | No billing: Dashboard is shown to everyone signed in, and there is no Pricing link. |
-| `app/pages/account.vue` | Dear Mantel's account page: a sign-in section linking to the credentials layer's settings, no plan or cancellation panel (no billing), no MCP connect code, and no email preferences (the only optional mail is the welcome email, gone before this page is reachable; Dear Mantel sends no tips or product mail). |
-| `app/pages/admin/users/[id].vue` | Support view without billing, comps or referral panels. |
+| `app/components/Auth/UserMenu.vue` | Dashboard is shown to everyone signed in (no subscription gates it), and there is no Pricing link: the gazette by post is bought from its family room. |
+| `app/pages/account.vue` | Dear Mantel's account page: a sign-in section linking to the credentials layer's settings, no plan or cancellation panel (an account has no plan; the gazette by post is managed from its family room), no MCP connect code, and no email preferences (the only optional mail is the welcome email, gone before this page is reachable; Dear Mantel sends no tips or product mail). |
+| `app/pages/admin/users/[id].vue` | Support view without the billing section, comps or referral panels: an account has no plan to show or grant. |
 | `app/pages/auth/mcp.vue` | No MCP worker. |
 | `app/pages/auth/verify.vue` | Sign-in is the credentials layer's (`layers/credentials/app/pages/auth/`); no magic-link verify page. |
 | `app/pages/blog/` | No blog: @nuxt/content and the blog were torn down. |
 | `app/pages/dashboard.vue` | No subscription gate: the page needs a session only, and its copy says so. |
 | `app/pages/glossary/` | The template's sample glossary is removed: its terms are the template's, not Dear Mantel's (TEARDOWN › Glossary). The page-collection engine stays, with an empty list. |
 | `app/pages/login.vue` | Sign-in is the credentials layer's `/auth/sign-in`. |
-| `app/pages/privacy.vue` | Dear Mantel's privacy policy: encrypted letters, the family room, no payment processor. |
-| `app/pages/terms.vue` | Dear Mantel's terms: no payments, its own content section. |
+| `app/pages/privacy.vue` | Dear Mantel's privacy policy: encrypted letters, the family room, and Stripe and Lob only for whoever pays for or posts a gazette. |
+| `app/pages/terms.vue` | Dear Mantel's terms, with its own content section. The template's Payment and Cancellation sections went with billing and have not come back, so the terms do not yet cover the gazette by post. |
 | `app/plugins/attribution.client.ts` | No referral codes, so the first-touch exception for them is gone. |
-| `app/utils/admin.ts` | No plan badge: no billing. |
+| `app/utils/admin.ts` | No plan badge: an account has no plan. |
 | `app/utils/changelog.ts` | Template changelog entries about billing removed. |
-| `app/utils/faq.ts` | Billing FAQ: no billing. |
+| `app/utils/faq.ts` | The billing layer's `/pricing`, which reads it, is removed from this app's routes; the gazette by post is sold from the family room. |
 | `scripts/check-forkless.ts` | Template-only gate that proves a teardown works on a temp copy; this fork is that teardown, so its own `bun run ci` is the proof. |
-| `scripts/check-mirrors.ts` | No MCP worker, so no mirrored rules; billing access pins absent with the billing layer. The gate stays, empty, for a future second Worker. |
+| `scripts/check-mirrors.ts` | No MCP worker, so no mirrored rules and no access-predicate pins (they pin the billing layer against the MCP worker's SQL). The gate stays, empty, for a future second Worker. |
 | `scripts/ci.ts` | No `forkless:check` step (see `scripts/check-forkless.ts`). |
 | `scripts/lib/mcp-build.ts` | No MCP worker, so no Workers Build for one. |
 | `scripts/mcp-build-setup.ts` | No MCP worker, so no Workers Build for one. |
+| `server/api/account/delete.post.ts` | Takes `mantelRecoveryProofs`, the proof a kept mantel's only keeper gives that they hold its recovery code, passes it to `deleteAccount`, and rate-limits the route (`layers/keys/README.md` › Custodial mantels). |
 | `server/api/account/export.get.ts` | Comment only: no MCP connect-code limiter to name. |
 | `server/api/account/identities/` | No provider sign-in to link (TEARDOWN › Credentials only). The `user_identities` table and `user-identities.ts` stay, idle. |
 | `server/api/admin/users/[id].get.ts` | No referral columns. |
@@ -44,14 +46,13 @@ Most rows trace to the teardown: billing, referrals, the MCP worker, the blog an
 | `server/plugins/script-nonce.ts` | Not brought over: `layers/keys/server/plugins/script-nonce.ts` already nonces every rendered page (the template upstreamed it from this app). Two plugins would each set a different nonce and break every page's scripts. Delete the keys layer's plugin and util to take core's instead. |
 | `server/routes/llms.txt.get.ts` | No blog posts to append. |
 | `server/routes/sitemap.xml.get.ts` | No blog posts to list. |
-| `server/tasks/lifecycle-email.ts` | Comment only: no billing step (`pass_expiring`). |
+| `server/tasks/lifecycle-email.ts` | Comment only: no billing step (`pass_expiring`) in the lifecycle sequence. |
 | `server/tasks/purge-expired-tokens.ts` | Description only: no MCP connect codes or billing event ids to purge. |
 | `server/utils/account.ts` | Deletion and export without MCP connect codes or referral codes. |
 | `server/utils/auth-providers.ts` | No provider list: one sign-in method. |
 | `server/utils/blog-routes.ts` | No blog. |
 | `server/utils/blog.ts` | No blog. |
-| `server/utils/email-templates.ts` | No purchase, payment-failed or access-ended email: no billing. |
-| `server/utils/lifecycle-emails.ts` | Removed: the template keeps only the billing pass-expiring email here, and there is no billing. |
+| `server/utils/email-templates.ts` | The purchase and payment-failed emails speak of the gazette by post, and `gazetteRenewalEmail` is its yearly renewal reminder. |
 | `server/utils/magic-link.ts` | No referral code carried on a link. |
 | `server/utils/mcp-connect.ts` | No MCP worker, so no connect codes. |
 | `server/utils/oauth-callback.ts` | No OAuth provider routes to finish (TEARDOWN › Credentials only). |
@@ -63,5 +64,5 @@ Most rows trace to the teardown: billing, referrals, the MCP worker, the blog an
 | `shared/utils/blog.ts` | No blog. |
 | `shared/utils/fleet-manifest.ts` | Comment only: no MCP worker. |
 | `shared/utils/notifications.ts` | No `referral` notification type. |
-| `shared/utils/onboarding-steps.ts` | No "Pick a plan" step: no billing. |
+| `shared/utils/onboarding-steps.ts` | No "Pick a plan" step: an account has no plan. |
 | `shared/utils/referral-code.ts` | No referrals. |
