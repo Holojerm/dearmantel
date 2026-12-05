@@ -51,7 +51,7 @@ export function useMantelRecoveryCode() {
       })
       return { status: 'made', code }
     } catch (error) {
-      const reason = (error as { data?: { data?: { reason?: string } } }).data?.data?.reason
+      const reason = apiErrorReason(error)
       if (reason === 'rekey-due' || reason === 'changed') {
         writePendingCode('recovery', mantel.id, null)
         return { status: reason }

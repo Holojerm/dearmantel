@@ -3,8 +3,10 @@
 // rules as a person's own post: a new city applies at once, new days and
 // hour from tomorrow, and letters already on their way keep their day.
 import {
-  ALL_MAIL_DAYS,
+  DELIVERY_HOURS,
+  MAIL_WEEKDAYS,
   mailDaysFromWeekdays,
+  mailRhythm,
   weekdaysFromMailDays,
 } from '#layers/post/shared/utils/mail-days'
 
@@ -13,28 +15,11 @@ import type { KeptPost } from '../../../shared/utils/kept'
 const props = defineProps<{ mantelId: string; post: KeptPost }>()
 const emit = defineEmits<{ changed: [] }>()
 
-interface City {
-  id: number
-  name: string
-  region: string | null
-  country: string
-}
-
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(
-  (label, index) => ({ value: String(index + 1), label }),
-)
-const HOURS = Array.from({ length: 16 }, (_, index) => index + 6).map((hour) => ({
-  value: hour,
-  label: `${hour % 12 || 12} ${hour < 12 ? 'am' : 'pm'}`,
-}))
-
 const open = ref(false)
 const days = ref<string[]>([])
 const hour = ref(10)
-const query = ref('')
-const options = ref<City[]>([])
-const busy = ref(false)
-const failure = ref<string | null>(null)
+const { query, options, clear } = useCitySearch()
+const { busy, failure, run } = useInlineAction()
 
 watch(
   () => props.post,
@@ -45,54 +30,22 @@ watch(
   { immediate: true },
 )
 
-const when = computed(() => {
-  const on = weekdaysFromMailDays(props.post.mailDays)
-  const named =
-    on.length === WEEKDAYS.length
-      ? 'Monday to Saturday'
-      : on.map((day) => WEEKDAYS[day - 1]!.label).join(', ')
-  const at = HOURS.find((option) => option.value === props.post.deliveryHour)?.label
-  return at ? `${named}, at ${at}` : named
-})
+const when = computed(() =>
+  mailRhythm(weekdaysFromMailDays(props.post.mailDays), props.post.deliveryHour),
+)
 
-let latest = 0
-watch(query, async (text) => {
-  const request = (latest += 1)
-  if (text.trim().length < 2) {
-    options.value = []
-    return
-  }
-  const found = await $fetch<{ cities: City[] }>('/api/post/cities', { query: { q: text } })
-  if (request === latest) options.value = found.cities
-})
-const place = (city: City) => [city.name, city.region, city.country].filter(Boolean).join(', ')
-
-async function change(body: Record<string, number>) {
-  busy.value = true
-  failure.value = null
-  try {
+const change = (body: Record<string, number>) =>
+  run(async () => {
     await $fetch('/api/letters/kept/post-change', {
       method: 'PUT',
       body: { mantelId: props.mantelId, ...body },
     })
-    query.value = ''
-    options.value = []
+    clear()
     emit('changed')
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'Could not save that. Try again.')
-  } finally {
-    busy.value = false
-  }
-}
+  }, 'Could not save that. Try again.')
 
 const saveMail = () =>
-  change({
-    mailDays:
-      days.value.length === WEEKDAYS.length
-        ? ALL_MAIL_DAYS
-        : mailDaysFromWeekdays(days.value.map(Number)),
-    deliveryHour: hour.value,
-  })
+  change({ mailDays: mailDaysFromWeekdays(days.value.map(Number)), deliveryHour: hour.value })
 </script>
 
 <template>
@@ -115,13 +68,7 @@ const saveMail = () =>
     </UButton>
 
     <div v-if="open" class="flex flex-col gap-6 rounded-md border border-default p-4">
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="failure"
-      />
+      <FailureAlert :message="failure" />
       <form class="flex flex-col gap-4" @submit.prevent="saveMail">
         <UFormField
           label="Mail days"
@@ -130,12 +77,12 @@ const saveMail = () =>
         >
           <UCheckboxGroup
             v-model="days"
-            :items="WEEKDAYS"
+            :items="MAIL_WEEKDAYS"
             :ui="{ item: 'items-center', label: 'pointer-coarse:py-3' }"
           />
         </UFormField>
         <UFormField label="Delivery hour" name="mantel-hour" help="The mantel's local time.">
-          <USelect v-model="hour" :items="HOURS" size="lg" class="w-full" />
+          <USelect v-model="hour" :items="DELIVERY_HOURS" size="lg" class="w-full" />
         </UFormField>
         <UButton
           type="submit"
@@ -156,21 +103,12 @@ const saveMail = () =>
         name="mantel-move"
         help="Start typing and pick it. The mantel's time zone changes straight away."
       >
-        <UInput v-model="query" autocomplete="off" size="lg" class="w-full" />
-        <ul v-if="options.length" class="mt-2 flex flex-col divide-y divide-default">
-          <li v-for="city in options" :key="city.id">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              block
-              class="justify-start"
-              :loading="busy"
-              @click="change({ cityId: city.id })"
-            >
-              {{ place(city) }}
-            </UButton>
-          </li>
-        </ul>
+        <CityPicker
+          v-model="query"
+          :options="options"
+          :loading="busy"
+          @pick="(city) => change({ cityId: city.id })"
+        />
       </UFormField>
     </div>
   </div>

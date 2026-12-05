@@ -87,13 +87,7 @@ useSeo({
       </p>
     </div>
 
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <UCard v-if="!hasPassword && passkeys.isSupported.value">
       <UButton

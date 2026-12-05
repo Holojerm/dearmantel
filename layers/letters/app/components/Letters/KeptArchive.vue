@@ -7,7 +7,7 @@ import type { KeptMantel } from '#layers/keys/app/composables/useMantelKeys'
 import { saveFile } from '#layers/post/app/utils/save-file'
 
 import { fileSafe, type ArchiveSealed, type KeptArchive } from '../../../shared/utils/archive'
-import { buildArchive } from '../../utils/archive-build'
+import { archiveDay, buildArchive, letterCount } from '../../utils/archive-build'
 import { unwrapContentKey } from '../../utils/letter-crypto'
 
 // `wrote`: a child's mantel that has written back, whose own letters go in too.
@@ -24,14 +24,6 @@ const what = computed(() =>
     ? `The letters that have been opened here and the letters ${props.name} wrote`
     : 'The letters that have been opened here',
 )
-
-const count = (n: number) => `${n} ${n === 1 ? 'letter' : 'letters'}`
-
-function today(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
 
 async function keep() {
   working.value = true
@@ -50,7 +42,7 @@ async function keep() {
       outcome.value = { text: "This device cannot open the mantel's key.", failed: true }
       return
     }
-    const day = today()
+    const day = archiveDay()
     const built = await buildArchive(
       {
         correspondenceId: props.mantelId,
@@ -85,14 +77,14 @@ async function keep() {
     }
     saveFile(built.blob, `${fileSafe(site.appName)} ${fileSafe(props.name)} ${day}.zip`)
     const left = [
-      archive.unopened ? `${count(archive.unopened)} not yet opened` : '',
-      archive.sealed ? `${count(archive.sealed)} still sealed` : '',
-      built.skipped ? `${count(built.skipped)} this device could not open` : '',
+      archive.unopened ? `${letterCount(archive.unopened)} not yet opened` : '',
+      archive.sealed ? `${letterCount(archive.sealed)} still sealed` : '',
+      built.skipped ? `${letterCount(built.skipped)} this device could not open` : '',
     ].filter(Boolean)
     outcome.value = {
       text: left.length
-        ? `Saved ${count(built.letters)}. Left out: ${left.join(', ')}.`
-        : `Saved ${count(built.letters)}.`,
+        ? `Saved ${letterCount(built.letters)}. Left out: ${left.join(', ')}.`
+        : `Saved ${letterCount(built.letters)}.`,
       failed: false,
     }
   } catch {

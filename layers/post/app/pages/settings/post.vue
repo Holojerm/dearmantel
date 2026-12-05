@@ -2,7 +2,8 @@
 // Where and when mail arrives, after sign-up. Mail days and the hour change
 // from tomorrow; a new city changes the time zone at once.
 import {
-  ALL_MAIL_DAYS,
+  DELIVERY_HOURS,
+  MAIL_WEEKDAYS,
   mailDaysFromWeekdays,
   weekdaysFromMailDays,
 } from '../../../shared/utils/mail-days'
@@ -13,23 +14,9 @@ definePageMeta({ middleware: 'auth' })
 const postal = usePostalProfile()
 const profile = computed(() => postal.profile.value ?? null)
 
-const WEEKDAYS = [
-  { value: '1', label: 'Monday' },
-  { value: '2', label: 'Tuesday' },
-  { value: '3', label: 'Wednesday' },
-  { value: '4', label: 'Thursday' },
-  { value: '5', label: 'Friday' },
-  { value: '6', label: 'Saturday' },
-]
-const HOURS = Array.from({ length: 16 }, (_, index) => index + 6).map((hour) => ({
-  value: hour,
-  label: `${hour % 12 || 12} ${hour < 12 ? 'am' : 'pm'}`,
-}))
-
 const days = ref<string[]>([])
 const hour = ref(10)
-const query = ref('')
-const options = ref<CityOption[]>([])
+const { query, options, clear } = useCitySearch()
 const pending = ref<'mail' | 'city' | null>(null)
 const failure = ref<string | null>(null)
 const saved = ref<string | null>(null)
@@ -46,29 +33,8 @@ onMounted(async () => {
 })
 
 const startsOn = computed(() =>
-  profile.value?.pendingFrom
-    ? new Date(`${profile.value.pendingFrom}T12:00:00Z`).toLocaleDateString(undefined, {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        timeZone: 'UTC',
-      })
-    : null,
+  profile.value?.pendingFrom ? longDay(profile.value.pendingFrom) : null,
 )
-
-let latest = 0
-watch(query, async (text) => {
-  const request = (latest += 1)
-  if (text.trim().length < 2) {
-    options.value = []
-    return
-  }
-  const found = await $fetch<{ cities: CityOption[] }>('/api/post/cities', { query: { q: text } })
-  if (request === latest) options.value = found.cities
-})
-
-const place = (option: CityOption) =>
-  [option.name, option.region, option.country].filter(Boolean).join(', ')
 
 async function put(kind: 'mail' | 'city', body: Record<string, unknown>, done: string) {
   pending.value = kind
@@ -93,10 +59,7 @@ const saveMail = () =>
   put(
     'mail',
     {
-      mailDays:
-        days.value.length === WEEKDAYS.length
-          ? ALL_MAIL_DAYS
-          : mailDaysFromWeekdays(days.value.map(Number)),
+      mailDays: mailDaysFromWeekdays(days.value.map(Number)),
       deliveryHour: hour.value,
     },
     'Saved. Changes to your days and hour start tomorrow.',
@@ -104,8 +67,7 @@ const saveMail = () =>
 
 async function move(option: CityOption) {
   await put('city', { cityId: option.id }, `Moved to ${option.name}.`)
-  query.value = ''
-  options.value = []
+  clear()
 }
 
 useSeo({
@@ -125,13 +87,7 @@ useSeo({
       </p>
     </div>
 
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
     <UAlert
       v-if="saved"
       color="success"
@@ -149,12 +105,12 @@ useSeo({
         >
           <UCheckboxGroup
             v-model="days"
-            :items="WEEKDAYS"
+            :items="MAIL_WEEKDAYS"
             :ui="{ item: 'items-center', label: 'pointer-coarse:py-3' }"
           />
         </UFormField>
         <UFormField label="Delivery hour" name="hour" help="Your local time.">
-          <USelect v-model="hour" :items="HOURS" size="lg" class="w-full" />
+          <USelect v-model="hour" :items="DELIVERY_HOURS" size="lg" class="w-full" />
         </UFormField>
         <p v-if="startsOn" class="text-sm text-muted">
           A change is waiting. It starts on {{ startsOn }}.
@@ -181,21 +137,12 @@ useSeo({
           name="city"
           help="Start typing and pick it from the list. Your time zone changes straight away."
         >
-          <UInput v-model="query" autocomplete="off" size="lg" class="w-full" />
-          <ul v-if="options.length" class="mt-2 flex flex-col divide-y divide-default">
-            <li v-for="option in options" :key="option.id">
-              <UButton
-                color="neutral"
-                variant="ghost"
-                block
-                class="justify-start"
-                :loading="pending === 'city'"
-                @click="move(option)"
-              >
-                {{ place(option) }}
-              </UButton>
-            </li>
-          </ul>
+          <CityPicker
+            v-model="query"
+            :options="options"
+            :loading="pending === 'city'"
+            @pick="move"
+          />
         </UFormField>
       </div>
     </UCard>

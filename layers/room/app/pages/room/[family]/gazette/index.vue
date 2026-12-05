@@ -29,13 +29,7 @@ useSeo({
 
 <template>
   <div class="mx-auto flex max-w-3xl flex-col gap-6 py-8 sm:py-12">
-    <UAlert
-      v-if="error || !data"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      description="You are not in that family."
-    />
+    <FailureAlert v-if="error || !data" message="You are not in that family." />
 
     <template v-else>
       <header>

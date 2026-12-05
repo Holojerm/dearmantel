@@ -30,9 +30,6 @@ onMounted(load)
 const write = (query: Record<string, string>) =>
   navigateTo({ path: '/write', query: { as: props.mantelId, ...query } })
 
-const edited = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
-
 function describe(letter: DeskLetter): string {
   const status = letter.status
   const zone = outbox.value?.zone ?? 'UTC'
@@ -41,7 +38,7 @@ function describe(letter: DeskLetter): string {
   }
   if (status.kind === 'in_transit') return `In transit, arrives ${longDay(status.arrives)}.`
   if (status.kind === 'posted') return `Postmarked ${longDay(status.postmark)}.`
-  return `Draft, edited ${edited(letter.updatedAt)}.`
+  return `Draft, edited ${stampDay(letter.updatedAt)}.`
 }
 
 async function act(path: string, id: string) {
@@ -64,13 +61,7 @@ async function act(path: string, id: string) {
       letter comes from {{ name }}'s mantel and is signed with their name. It is encrypted on this
       device, and every keeper can read it.
     </p>
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
     <template v-if="outbox">
       <p v-if="outbox.people.length === 0" class="text-muted">Nobody writes to {{ name }} yet.</p>
       <div v-else class="flex flex-wrap gap-2">

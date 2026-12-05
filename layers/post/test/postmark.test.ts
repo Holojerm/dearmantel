@@ -13,6 +13,7 @@ import {
   isMailDay,
   isValidMailDays,
   mailDaysFromWeekdays,
+  mailRhythm,
   nextMailDay,
 } from '../shared/utils/mail-days'
 import {
@@ -91,6 +92,17 @@ describe('mail days', () => {
     expect(isValidMailDays(0)).toBe(false)
     expect(isValidMailDays(64)).toBe(false)
     expect(isValidMailDays(SATURDAYS_ONLY)).toBe(true)
+  })
+
+  it('makes every weekday ticked the whole mask', () => {
+    expect(mailDaysFromWeekdays([1, 2, 3, 4, 5, 6])).toBe(ALL_MAIL_DAYS)
+    expect(mailDaysFromWeekdays([6, 1, 5, 2, 4, 3])).toBe(ALL_MAIL_DAYS)
+  })
+
+  it('says when post comes', () => {
+    expect(mailRhythm([1, 2, 3, 4, 5, 6], 10)).toBe('Monday to Saturday, at 10 am')
+    expect(mailRhythm([6, 1], 12)).toBe('Monday, Saturday, at 12 pm')
+    expect(mailRhythm([3], 30)).toBe('Wednesday')
   })
 
   it('finds the next mail day on or after a date', () => {

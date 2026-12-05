@@ -37,28 +37,24 @@ const albumItems = computed(() => [
   ...props.albums.map((album) => ({ label: album.name, value: album.id })),
 ])
 
-const busy = ref<'save' | 'delete' | null>(null)
-const failure = ref<string | null>(null)
+const { busy, failure, run } = useInlineAction()
+// Which button shows the busy spinner.
+const doing = ref<'save' | 'delete'>('save')
 // `as const` keeps the template-literal type, so the typed-route matcher finds
 // the [family]/photos/[id] routes and their methods.
 const address = computed(() => `/api/room/${props.familyId}/photos/${props.photo.id}` as const)
 
-async function run(action: 'save' | 'delete', request: () => Promise<unknown>) {
-  busy.value = action
-  failure.value = null
-  try {
+function act(action: 'save' | 'delete', request: () => Promise<unknown>) {
+  doing.value = action
+  return run(async () => {
     await request()
     if (action === 'delete') open.value = false
     emit('changed')
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
-  } finally {
-    busy.value = null
-  }
+  })
 }
 
 const save = () =>
-  run('save', () =>
+  act('save', () =>
     $fetch(address.value, {
       method: 'PATCH',
       body: {
@@ -67,7 +63,7 @@ const save = () =>
       },
     }),
   )
-const remove = () => run('delete', () => $fetch(address.value, { method: 'DELETE' }))
+const remove = () => act('delete', () => $fetch(address.value, { method: 'DELETE' }))
 </script>
 
 <template>
@@ -86,13 +82,7 @@ const remove = () => run('delete', () => $fetch(address.value, { method: 'DELETE
           :height="photo.height"
           class="max-h-[70dvh] w-full rounded-sm bg-muted object-contain"
         />
-        <UAlert
-          v-if="failure"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-alert"
-          :description="failure"
-        />
+        <FailureAlert :message="failure" />
         <form v-if="canEdit" class="flex flex-col gap-4" @submit.prevent="save">
           <UFormField label="Caption" name="caption">
             <UInput v-model="caption" :maxlength="ROOM_CAPTION_MAX" size="lg" class="w-full" />
@@ -101,12 +91,12 @@ const remove = () => run('delete', () => $fetch(address.value, { method: 'DELETE
             <USelect v-model="albumId" :items="albumItems" size="lg" class="w-full" />
           </UFormField>
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <UButton type="submit" :loading="busy === 'save'">Save</UButton>
+            <UButton type="submit" :loading="busy && doing === 'save'">Save</UButton>
             <UButton
               color="error"
               variant="ghost"
               icon="i-lucide-trash-2"
-              :loading="busy === 'delete'"
+              :loading="busy && doing === 'delete'"
               @click="remove"
             >
               Delete photo
