@@ -45,9 +45,7 @@ async function invite() {
     email.value = ''
     await refresh()
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ??
-      'Could not send that invitation. Try again.'
+    failure.value = apiErrorMessage(error, 'Could not send that invitation. Try again.')
   } finally {
     pending.value = false
   }
@@ -64,13 +62,18 @@ async function copyLink() {
 }
 
 const stopping = ref<string | null>(null)
+const stopFailure = ref<string | null>(null)
+const withdrawFailure = ref<string | null>(null)
 
 async function stopWriting(correspondenceId: string) {
+  stopFailure.value = null
   try {
     await $fetch('/api/letters/correspondences/close', {
       method: 'POST',
       body: { id: correspondenceId },
     })
+  } catch (error) {
+    stopFailure.value = apiErrorMessage(error, 'That did not work. Try again.')
   } finally {
     stopping.value = null
     await refresh()
@@ -78,8 +81,11 @@ async function stopWriting(correspondenceId: string) {
 }
 
 async function withdraw(id: string) {
+  withdrawFailure.value = null
   try {
     await $fetch('/api/letters/invites/withdraw', { method: 'POST', body: { id } })
+  } catch (error) {
+    withdrawFailure.value = apiErrorMessage(error, 'That did not work. Try again.')
   } finally {
     await refresh()
   }
@@ -175,6 +181,13 @@ useSeo({
           </p>
         </li>
       </ul>
+      <UAlert
+        v-if="stopFailure"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
+        :description="stopFailure"
+      />
     </section>
 
     <section v-if="name" aria-labelledby="invite-heading" class="flex flex-col gap-3">
@@ -264,6 +277,13 @@ useSeo({
           </UButton>
         </li>
       </ul>
+      <UAlert
+        v-if="withdrawFailure"
+        color="error"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
+        :description="withdrawFailure"
+      />
     </section>
 
     <PeopleNews v-if="name" />
