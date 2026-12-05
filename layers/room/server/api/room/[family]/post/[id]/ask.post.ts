@@ -70,7 +70,7 @@ export default defineEventHandler(async (event) => {
         name: asked,
         from: names.get(user.id) ?? user.name,
         familyName: family.name,
-        recipient: household.recipient,
+        recipient: (household.forUser && names.get(household.forUser)) || 'a household',
         day: plan.startsAt,
         url: `${brand.appUrl}/room/${family.id}/gazette/post`,
       }),

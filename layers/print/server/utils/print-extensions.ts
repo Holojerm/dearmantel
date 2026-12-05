@@ -1,11 +1,15 @@
-// What print adds to an account, and what it does not keep. Addresses leave
-// with the account and 90 days after they were last posted with; a proof
-// leaves after a day. A posted copy stays as a row with no person and no
+// What print adds to an account, and what it does not keep. A person's
+// address leaves with the account, and PRINT_ADDRESS_DAYS after it was last
+// saved or posted with, unless a gazette is paid for them and has not ended;
+// a proof leaves after a day. That is the one rule for addresses: the room's
+// households hold none. A posted copy stays as a row with no person and no
 // address on it, so the same issue is not posted twice and the printer's
 // bill can be checked.
 
-import { and, count, eq, inArray, isNull, lt, or } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull, lt, notInArray, or } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
+
+import { gazetteRecipientsKept } from '#layers/room/server/utils/room-gazette-post'
 
 import { registerAccountContributor, registerPurgeContributor } from '#server/utils/extensions'
 
@@ -68,6 +72,7 @@ export function registerPrintExtensions(store: Pick<PrintStore, 'remove'>): void
         .update(printOrders)
         .set({ userId: null, householdId: null })
         .where(eq(printOrders.userId, userId)),
+      db.update(printOrders).set({ recipientId: null }).where(eq(printOrders.recipientId, userId)),
       db.delete(printAddresses).where(eq(printAddresses.userId, userId)),
     ],
     async exportSection(db, userId) {
@@ -127,21 +132,21 @@ export function registerPrintExtensions(store: Pick<PrintStore, 'remove'>): void
         .select({ id: printAddresses.id })
         .from(printAddresses)
         .where(
-          or(
-            lt(printAddresses.usedAt, cutoff),
-            and(isNull(printAddresses.usedAt), lt(printAddresses.updatedAt, cutoff)),
+          and(
+            // Last saved and last posted with, both before the cutoff.
+            lt(printAddresses.updatedAt, cutoff),
+            or(isNull(printAddresses.usedAt), lt(printAddresses.usedAt, cutoff)),
+            notInArray(printAddresses.userId, gazetteRecipientsKept(db)),
           ),
         )
         .limit(limit)
       if (old.length) {
-        const ids = old.map((row) => row.id)
-        await db.batch([
-          db
-            .update(printOrders)
-            .set({ householdId: null })
-            .where(inArray(printOrders.householdId, ids)),
-          db.delete(printAddresses).where(inArray(printAddresses.id, ids)),
-        ])
+        await db.delete(printAddresses).where(
+          inArray(
+            printAddresses.id,
+            old.map((row) => row.id),
+          ),
+        )
       }
       return {
         count: proofs.length + old.length,

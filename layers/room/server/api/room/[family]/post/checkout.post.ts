@@ -1,6 +1,14 @@
 // POST /api/room/<family>/post/checkout — start paying for one household's
 // gazette. Answers with the address of Stripe's checkout page, which asks for
-// the card and the address it is posted to.
+// the card.
+//
+// The household is a member of the family, named in the body (`for`), and it
+// is posted to that member's own saved address: they must have one before
+// checkout, and one member gets one copy, whoever pays. Stripe's page asks for
+// no shipping address, so the payer never sees or edits the member's there.
+// Stripe Tax works from the billing address the payer gives on that page: a
+// destination address on the subscription would print on the payer's receipt,
+// and only the member may see theirs (owner, 2026-12-05).
 //
 // The body names a plan and whether to renew, never a price or a family: the
 // price comes from this server's config and the family from the address, after
@@ -28,17 +36,21 @@ import { checkoutOptionsFromConfig } from '#layers/billing/server/utils/stripe-p
 import { logEvent } from '#server/utils/log'
 
 import { requireRoom } from '../../../../utils/room-access'
+import { roomMembers } from '../../../../utils/room-families'
+import { gazetteAddressStates } from '../../../../utils/room-gazette-addresses'
 import {
   GAZETTE_FAMILY_KEY,
+  GAZETTE_FOR_KEY,
   GAZETTE_PLAN_KEY,
   GAZETTE_PRICE_KEY,
 } from '../../../../utils/room-gazette-checkout'
 import { gazettePriceId } from '../../../../utils/room-gazette-plans'
-import { gazetteFurtherHousehold } from '../../../../utils/room-gazette-post'
+import { gazetteFurtherHousehold, gazetteRecipients } from '../../../../utils/room-gazette-post'
 
 const bodySchema = z.object({
   plan: z.enum(['monthly', 'yearly']),
   renew: z.boolean(),
+  for: z.string().min(1).max(128),
 })
 
 const ONCE = {
@@ -54,9 +66,18 @@ const RENEWS = {
 
 export default defineEventHandler(async (event) => {
   const { user, family } = await requireRoom(event)
-  const { plan, renew } = await readValidatedBody(event, bodySchema.parse)
+  const { plan, renew, for: forUser } = await readValidatedBody(event, bodySchema.parse)
   if (family.closed) {
     throw createError({ statusCode: 409, message: 'This family is closed.' })
+  }
+  if (!(await roomMembers(db, family.id)).some((member) => member.id === forUser)) {
+    throw createError({ statusCode: 400, message: 'Choose someone in this family.' })
+  }
+  if (!(await gazetteAddressStates(db, [forUser])).has(forUser)) {
+    throw createError({ statusCode: 409, message: 'Add the address it goes to first.' })
+  }
+  if ((await gazetteRecipients(db, family.id)).includes(forUser)) {
+    throw createError({ statusCode: 409, message: 'The gazette is already posted to them.' })
   }
 
   const config = useRuntimeConfig(event)
@@ -85,8 +106,10 @@ export default defineEventHandler(async (event) => {
       successUrl: `${back}?checkout=success`,
       cancelUrl: `${back}?checkout=canceled`,
       ...checkoutOptionsFromConfig(config.billing),
+      shippingCountries: [],
       metadata: {
         [GAZETTE_FAMILY_KEY]: family.id,
+        [GAZETTE_FOR_KEY]: forUser,
         [GAZETTE_PLAN_KEY]: plan,
         [GAZETTE_PRICE_KEY]: priceId,
         ...(renew ? {} : { renew: RENEW_OFF }),

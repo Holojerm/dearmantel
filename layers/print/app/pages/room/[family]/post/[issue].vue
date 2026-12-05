@@ -1,7 +1,9 @@
 <script setup lang="ts">
-// Posting one month's gazette on paper to one household: choose the photos,
-// say where it goes and where it came from, read the proof, then one step
-// that hands it to the printer. Nothing leaves before that step.
+// Posting one month's gazette on paper to someone in the family: choose the
+// photos, say who it goes to, read the proof, then one step that hands it to
+// the printer. Nothing leaves before that step. It goes to that person's own
+// saved address, which the poster is never shown: only their name and state.
+// The poster's own address goes on the envelope.
 import { roomIssueLabel } from '#layers/room/shared/utils/room-issue'
 
 import { GAZETTE_PAGE_CHOICES, type GazettePostView } from '../../../../../shared/utils/print-types'
@@ -24,8 +26,8 @@ const {
   chosen,
   leadId,
   maxPages,
-  householdId,
-  household,
+  recipientId,
+  recipient,
   plan,
   size,
   proof,
@@ -77,12 +79,13 @@ useSeo({
         <p class="text-sm text-muted">The room of {{ view.issue.family.name }}</p>
         <h1 class="text-3xl text-highlighted">Post the gazette, {{ label }}</h1>
         <p class="font-serif text-lg text-toned">
-          The month's gazette, printed in colour and posted in an envelope to one household.
+          The month's gazette, printed in colour and posted in an envelope to someone in the family.
         </p>
       </header>
       <WhoReads>
         Everyone in the family sees the room, and we could read it. A gazette you post is also read
-        by the printer. Only you see the addresses you type here.
+        by the printer, Lob, which gets the address it goes to and yours. You see who it goes to and
+        their state; only they see their address.
       </WhoReads>
 
       <p v-if="!view.allowed" class="font-serif text-lg text-toned">
@@ -129,7 +132,7 @@ useSeo({
             </p>
             <p v-if="unfinished" class="text-default">
               {{ label }} is not over. This copy prints the photos chosen now: photos added later
-              this month will not be in this copy, and each household gets one copy of a month.
+              this month will not be in this copy, and each person gets one copy of a month.
             </p>
             <p v-if="!photos.length" class="text-muted">
               Nobody added a photo in {{ label }}. The gazette says where people were.
@@ -158,13 +161,25 @@ useSeo({
             </p>
           </section>
 
-          <PrintAddresses
-            v-model:household-id="householdId"
+          <PrintRecipients
+            v-model:recipient-id="recipientId"
             :family-id="familyId"
-            :households="view.households"
-            :return-address="view.returnAddress"
-            @changed="refresh()"
+            :recipients="view.recipients"
           />
+
+          <PrintMyAddress
+            :family-id="familyId"
+            :address="view.myAddress"
+            heading="Your address, on the envelope"
+            @changed="refresh()"
+          >
+            <p class="text-muted">
+              Your own name and address go on the envelope, so it arrives as post from you, and
+              comes back to you if it cannot be delivered. It has to be in the United States. If you
+              live somewhere else you cannot post a gazette yet: we will not put a company's address
+              on your family's post.
+            </p>
+          </PrintMyAddress>
 
           <section aria-labelledby="proof-heading" class="flex flex-col gap-4">
             <h2 id="proof-heading" class="text-2xl text-highlighted">
@@ -178,8 +193,8 @@ useSeo({
               :description="failure"
             />
             <p v-if="alreadyPosted" class="text-muted">
-              This gazette has already gone to {{ household?.name }}. Each household gets one copy
-              of an issue.
+              This gazette has already gone to {{ recipient?.name }}. Each person gets one copy of
+              an issue.
             </p>
             <p v-else-if="full" class="text-muted">
               This gazette has gone to {{ count(view.posted, 'household', 'households') }}, which is
@@ -199,13 +214,13 @@ useSeo({
                 Make the proof
               </UButton>
               <p v-if="!ready && view.mode !== 'off'" class="text-sm text-muted">
-                Choose a household and add your return address first.
+                Choose who it goes to and add your own address first.
               </p>
             </template>
             <template v-else>
               <p class="text-default">
                 The proof is ready: {{ count(proof.pageCount, 'page', 'pages') }} for
-                {{ household?.name }}. Open it and read it through before you post it.
+                {{ recipient?.name }}. Open it and read it through before you post it.
               </p>
               <div class="flex flex-wrap items-center gap-4">
                 <UButton
@@ -226,12 +241,12 @@ useSeo({
           </section>
 
           <PrintConfirm
-            v-if="proof && household && view.returnAddress"
+            v-if="proof && recipient && view.myAddress"
             v-model:open="confirming"
             :label="label"
             :pages="count(proof.pageCount, 'page', 'pages')"
-            :household="household"
-            :return-name="view.returnAddress.name"
+            :recipient="recipient"
+            :return-name="view.myAddress.name"
             :test="view.mode === 'test'"
             :busy="busy === 'post'"
             @post="post"

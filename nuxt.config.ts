@@ -327,13 +327,13 @@ export default defineNuxtConfig({
     captureSignOut: true,
     // Billing (layers/billing, vendored) sells one thing here: the gazette by
     // post, a printed gazette posted to a household. It is a physical good, so
-    // it goes through ordinary Stripe Checkout with Stripe Tax and a shipping
-    // address, never Managed Payments. Prices and the product id are
-    // wrangler.toml vars; with none set nothing is offered.
+    // it goes through ordinary Stripe Checkout with Stripe Tax, never Managed
+    // Payments. Checkout asks for no shipping address: each copy goes to a
+    // family member's own saved address (layers/room › checkout.post.ts).
+    // Prices and the product id are wrangler.toml vars; with none set nothing
+    // is offered.
     billing: {
       managedPayments: false,
-      // Where the gazette can be posted (ISO codes, comma separated).
-      shippingCountries: 'US',
       // Deleting an account cancels its subscription at Stripe first.
       cancelOnDeletion: true,
       // The layer's own emails (bought, payment failed, ended) are off: Stripe

@@ -75,18 +75,26 @@ export const roomCheckins = sqliteTable(
 )
 
 // A household the printed gazette is posted to: one row per paid subscription.
-// One person pays; nobody else in the family is asked to. The address is here
-// only to post the gazette, and the row is deleted when it is no longer needed
-// (room-gazette-post.ts › purgeGazetteHouseholds). Whether the subscription is
-// live is not stored here: it is read from billing's row for `billing_ref`.
+// A household is a member of the family (`for_user`), never a typed address:
+// each copy goes to that person's own saved address (layers/print ›
+// print-addresses.ts), read when it is posted. One person pays; nobody else in
+// the family is asked to. Whether the subscription is live is not stored here:
+// it is read from billing's row for `billing_ref`. The row is deleted
+// GAZETTE_HOUSEHOLD_KEPT_DAYS after its subscription ends
+// (room-gazette-post.ts › purgeGazetteHouseholds).
 export const roomGazetteHouseholds = sqliteTable(
   'room_gazette_households',
   {
     id: id(),
     familyId: text('family_id').notNull(),
     paidBy: text('paid_by').notNull(),
+    // The member it is posted to. Null once they delete their account.
+    forUser: text('for_user'),
     // The Stripe subscription (`sub_…`), which is also billing's ref for it.
     billingRef: text('billing_ref').notNull().unique(),
+    // From when Stripe's checkout asked for an address. Written blank since
+    // migration 0028 and never read; dropped once norandel, which shares this
+    // database, runs the code that stopped reading them.
     recipient: text('recipient').notNull(),
     line1: text('line1').notNull(),
     line2: text('line2'),
@@ -107,6 +115,7 @@ export const roomGazetteHouseholds = sqliteTable(
   (table) => [
     index('room_gazette_households_family_idx').on(table.familyId),
     index('room_gazette_households_payer_idx').on(table.paidBy),
+    index('room_gazette_households_for_idx').on(table.forUser),
   ],
 )
 

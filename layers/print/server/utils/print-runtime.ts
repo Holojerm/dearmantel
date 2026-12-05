@@ -13,7 +13,12 @@ import { GAZETTE_FONT_FILES } from './gazette-html'
 import type { PrintStore } from './gazette-proof'
 import { lobProvider } from './lob'
 import { renderPdf, toBase64 } from './pdf-renderer'
-import { gazetteHouseholdsAllowed, parseAllowList } from './print-entitlement'
+import {
+  PRINT_HOUSEHOLDS_OPEN,
+  familyLimit,
+  parseAllowList,
+  postsWithoutPaying,
+} from './print-entitlement'
 import type { PrintProvider } from './print-provider'
 
 export const printStore: PrintStore = {
@@ -55,27 +60,35 @@ export async function gazetteFonts(): Promise<Record<string, string>> {
   return loaded
 }
 
-/** A signed-in member of the family in the address, and how many households they may post an issue to. */
+/**
+ * A signed-in member of the family in the address, how many households they
+ * may post an issue to, and whether they may post without a subscription.
+ */
 export async function requirePrintRoom(event: H3Event) {
   const { user, family } = await requireRoom(event)
-  const limit = await gazetteHouseholdsAllowed(
+  const open = await postsWithoutPaying(
     db,
     user,
-    family.id,
     parseAllowList(useRuntimeConfig().print.allowEmails),
   )
-  return { user, family, limit }
+  const limit = open ? PRINT_HOUSEHOLDS_OPEN : await familyLimit(db, family.id)
+  return { user, family, limit, open }
 }
 
-/** The same, refusing anyone who may not post, and any step with no printer set up. */
-export async function requirePoster(event: H3Event) {
-  const { user, family, limit } = await requirePrintRoom(event)
-  if (limit === 0) {
-    throw createError({ statusCode: 403, message: 'Posting a gazette is not open to you yet.' })
-  }
+/** The printer, which checks every address before it is kept. */
+export function requirePrinter(): PrintProvider {
   const provider = printProvider()
   if (!provider) {
     throw createError({ statusCode: 503, message: 'The printer is not set up yet.' })
   }
-  return { user, family, provider, limit }
+  return provider
+}
+
+/** The same, refusing anyone who may not post, and any step with no printer set up. */
+export async function requirePoster(event: H3Event) {
+  const { user, family, limit, open } = await requirePrintRoom(event)
+  if (limit === 0) {
+    throw createError({ statusCode: 403, message: 'Posting a gazette is not open to you yet.' })
+  }
+  return { user, family, provider: requirePrinter(), limit, open }
 }

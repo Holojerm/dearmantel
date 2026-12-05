@@ -46,12 +46,13 @@ const processors = [
   {
     name: 'Stripe',
     purpose: 'Takes the payment for the gazette by post, only if you pay for one',
-    data: 'Your name, email address, card details and the address the gazette is posted to',
+    data: 'Your name, email address, card details and billing address. Not the address the gazette is posted to',
   },
   {
     name: 'Lob',
-    purpose: 'Prints a gazette and gives it to the post office, only if you post one',
-    data: 'The photos and captions you chose, where people said they were, and the names and postal addresses it is posted to and from',
+    purpose:
+      'Prints a gazette and gives it to the post office, when one is posted to you or you post one',
+    data: 'The photos and captions chosen, where people said they were, and the names and postal addresses it is posted to and from',
   },
   {
     name: "Your browser's push service (Google, Apple, Mozilla or Microsoft)",

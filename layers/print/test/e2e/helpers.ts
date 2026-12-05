@@ -35,13 +35,22 @@ export const write = (sql: string, values: Value[]) =>
 export const read = <T>(sql: string, values: Value[]) =>
   withDb((db) => db.prepare(sql).all(...values) as T[])
 
-export async function typeAddress(page: Page, form: Locator, name: [label: string, value: string]) {
+export const CHICAGO = { line1: '2418 N Burling St', city: 'Chicago', state: 'IL', zip: '60614' }
+export const OAKLAND = { line1: '185 Berry St', city: 'Oakland', state: 'CA', zip: '94607' }
+
+export async function typeAddress(
+  page: Page,
+  form: Locator,
+  name: [label: string, value: string],
+  where: typeof CHICAGO = CHICAGO,
+  stateName = 'Illinois',
+) {
   await form.getByLabel(name[0]).fill(name[1])
-  await form.getByLabel('Street address').fill('2418 N Burling St')
-  await form.getByLabel('City').fill('Chicago')
+  await form.getByLabel('Street address').fill(where.line1)
+  await form.getByLabel('City').fill(where.city)
   await form.getByLabel('State').click()
-  await page.getByRole('option', { name: 'Illinois' }).click()
-  await form.getByLabel('ZIP code').fill('60614')
+  await page.getByRole('option', { name: stateName }).click()
+  await form.getByLabel('ZIP code').fill(where.zip)
 }
 
 /**

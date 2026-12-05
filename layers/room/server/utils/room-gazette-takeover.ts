@@ -1,7 +1,7 @@
 // Someone else takes over paying for a household (owner, 2026-12-05).
 //
 // A member who is not paying presses "Pay for this myself", or the payer asks
-// one to. The household and its address stay; only who pays changes, and
+// one to. The household and the member it is posted to stay; only who pays changes, and
 // nobody is refunded: the new payer's subscription first charges at the
 // moment the old payer's paid time ends, and the old one is set to end then.
 //
@@ -59,8 +59,8 @@ export interface GazetteTakeoverNotice {
   /** True when the person told is the one who was paying. */
   toOldPayer: boolean
   familyId: string
-  /** The name the gazette is posted to; null when the household is gone. */
-  recipient: string | null
+  /** The member the gazette is posted to; null when the household is gone or they are. */
+  forUser: string | null
   /** The day paying changes hands, or would have. */
   startsAt: Date
   /** Whether the old subscription renews on that day once this is undone. */
@@ -210,7 +210,7 @@ export async function scheduleGazetteTakeover(
     other: paid.userId,
     toOldPayer: true,
     familyId: household.familyId,
-    recipient: household.recipient,
+    forUser: household.forUser,
     startsAt: plan.startsAt,
     renews: plan.renews,
   })

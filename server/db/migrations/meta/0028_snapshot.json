@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "aef7679c-974c-4de2-ad2a-6deb77e78007",
+  "id": "a098a8ed-3327-450d-bbb0-0dcd75f60de5",
   "prevId": "6b241e02-a50d-4cf5-a5b4-0c74bbdfc640",
   "tables": {
     "announcement_runs": {
@@ -1497,6 +1497,13 @@
         },
         "path": {
           "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "replay_url": {
+          "name": "replay_url",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -3715,6 +3722,14 @@
             "kind"
           ],
           "isUnique": false
+        },
+        "print_addresses_person_idx": {
+          "name": "print_addresses_person_idx",
+          "columns": [
+            "user_id"
+          ],
+          "isUnique": true,
+          "where": "\"print_addresses\".\"kind\" = 'return'"
         }
       },
       "foreignKeys": {},
@@ -3755,6 +3770,13 @@
         },
         "household_id": {
           "name": "household_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recipient_id": {
+          "name": "recipient_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -3873,6 +3895,13 @@
           "name": "print_orders_user_idx",
           "columns": [
             "user_id"
+          ],
+          "isUnique": false
+        },
+        "print_orders_recipient_idx": {
+          "name": "print_orders_recipient_idx",
+          "columns": [
+            "recipient_id"
           ],
           "isUnique": false
         },
@@ -4201,6 +4230,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "for_user": {
+          "name": "for_user",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "billing_ref": {
           "name": "billing_ref",
           "type": "text",
@@ -4305,6 +4341,13 @@
           "name": "room_gazette_households_payer_idx",
           "columns": [
             "paid_by"
+          ],
+          "isUnique": false
+        },
+        "room_gazette_households_for_idx": {
+          "name": "room_gazette_households_for_idx",
+          "columns": [
+            "for_user"
           ],
           "isUnique": false
         }
