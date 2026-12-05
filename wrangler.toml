@@ -235,6 +235,16 @@ NUXT_PUBLIC_TURNSTILE_SITE_KEY = "0x4AAAAAAGXNJ-MQXUBuEd4x"
 # token to enable it; a US-region project matches nuxt.config.ts's posthogHost
 # default (https://us.i.posthog.com) with no further change.
 NUXT_PUBLIC_POSTHOG_KEY = ""
+# The gazette by post (layers/billing + layers/room): the Stripe product and
+# its two prices, a month and a year. Ids, not secrets. EMPTY = NOT FOR SALE:
+# the room shows no offer and checkout answers 503. They stay empty here until
+# the owner has set prices, the gazette can be printed and posted, and the
+# Worker has NUXT_STRIPE_SECRET_KEY and NUXT_STRIPE_WEBHOOK_SECRET (see
+# .env.example, which also has the test-mode ids for local use). Test mode and
+# live mode have different ids.
+NUXT_STRIPE_PRODUCT_ID = ""
+NUXT_PUBLIC_STRIPE_PRICE_MONTHLY = ""
+NUXT_PUBLIC_STRIPE_PRICE_YEARLY = ""
 
 # ─── Preview environment ─────────────────────────────────────────────────────
 #

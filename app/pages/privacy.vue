@@ -21,7 +21,7 @@ definePageMeta({
 
 const config = useRuntimeConfig()
 
-const LAST_UPDATED = '2026-11-01'
+const LAST_UPDATED = '2026-12-05'
 
 const app = computed(() => config.public.appName)
 const entity = computed(() => config.public.legalEntity)
@@ -42,6 +42,11 @@ const processors = [
     name: 'Resend',
     purpose: 'Transactional email delivery',
     data: 'Your email address and the message content',
+  },
+  {
+    name: 'Stripe',
+    purpose: 'Takes the payment for the gazette by post, only if you pay for one',
+    data: 'Your name, email address, card details and the address the gazette is posted to',
   },
   {
     name: "Your browser's push service (Google, Apple, Mozilla or Microsoft)",

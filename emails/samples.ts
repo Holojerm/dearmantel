@@ -11,6 +11,7 @@ export type EmailSample = Record<string, unknown>
 const brand = { appName: 'My App', appUrl: 'https://my-app.example' }
 
 export const SAMPLES: Record<string, EmailSample> = {
+  'access-ended': { ...brand, name: 'Ada', canceled: true },
   'account-deleted': { ...brand, name: 'Ada' },
   'feedback-reply': {
     ...brand,
@@ -94,11 +95,14 @@ export const SAMPLES: Record<string, EmailSample> = {
     button: { label: 'See what changed', url: `${brand.appUrl}/changelog` },
     footnote: 'You’re receiving this because you have an account at My App.',
   },
+  'pass-expiring': { ...brand, name: 'Ada', date: 'October 7' },
+  'payment-failed': { ...brand, name: 'Ada' },
   'password-reset': {
     ...brand,
     url: `${brand.appUrl}/auth/reset#token=8a1b3c`,
     expiresMinutes: 30,
   },
+  purchase: { ...brand, name: 'Ada', ends: 'January 5, 2027' },
   'subscribe-confirm': {
     ...brand,
     url: `${brand.appUrl}/updates/confirm#t=9e2f`,

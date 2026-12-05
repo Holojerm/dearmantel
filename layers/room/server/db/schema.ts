@@ -73,5 +73,34 @@ export const roomCheckins = sqliteTable(
   ],
 )
 
+// A household the printed gazette is posted to: one row per paid subscription.
+// One person pays; nobody else in the family is asked to. The address is here
+// only to post the gazette, and the row is deleted when it is no longer needed
+// (room-gazette-post.ts › purgeGazetteHouseholds). Whether the subscription is
+// live is not stored here: it is read from billing's row for `billing_ref`.
+export const roomGazetteHouseholds = sqliteTable(
+  'room_gazette_households',
+  {
+    id: id(),
+    familyId: text('family_id').notNull(),
+    paidBy: text('paid_by').notNull(),
+    // The Stripe subscription (`sub_…`), which is also billing's ref for it.
+    billingRef: text('billing_ref').notNull().unique(),
+    recipient: text('recipient').notNull(),
+    line1: text('line1').notNull(),
+    line2: text('line2'),
+    city: text('city').notNull(),
+    region: text('region'),
+    postalCode: text('postal_code').notNull(),
+    country: text('country').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('room_gazette_households_family_idx').on(table.familyId),
+    index('room_gazette_households_payer_idx').on(table.paidBy),
+  ],
+)
+
+export type RoomGazetteHouseholdRow = typeof roomGazetteHouseholds.$inferSelect
 export type RoomAlbumRow = typeof roomAlbums.$inferSelect
 export type RoomPhotoRow = typeof roomPhotos.$inferSelect

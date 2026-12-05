@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The part of the privacy page that is about the family room. It is the one
 // place in the app that is not end-to-end encrypted, and it says so.
+import { GAZETTE_ADDRESS_KEPT_DAYS } from '../../../shared/utils/room-gazette-post'
 </script>
 
 <template>
@@ -31,6 +32,16 @@
       they were in. An issue is put together when someone reads it, from what is in the room then. A
       photo you delete, or a city you take back, is gone from every issue too. Nobody is emailed
       when one comes out.
+    </p>
+    <p>
+      <strong class="text-highlighted">The gazette by post.</strong> One person in a family can pay
+      to have the gazette printed and posted to a household. Stripe takes the payment and asks for
+      the address; we never see the card. We keep the name and address it is posted to, the family
+      it is for and who pays, and we show the address to nobody but the person who pays. We keep it
+      only to post the gazette: it is deleted {{ GAZETTE_ADDRESS_KEPT_DAYS }} days after the
+      subscription ends, so the last issue paid for can still be posted, and at once if the person
+      who pays deletes their account. Stripe keeps its own record of the payment and the address, as
+      tax law requires of it.
     </p>
     <p>
       <strong class="text-highlighted">Removing photos.</strong> Whoever added a photo can delete
