@@ -1,0 +1,73 @@
+// POST /api/print/<family>/gazette/<issue>/proof — lays the chosen photos
+// out, renders the PDF and keeps it as the proof. Nothing reaches the printer.
+
+import { db } from '@nuxthub/db'
+
+import { findRoomPhoto } from '#layers/room/server/utils/room-photos'
+import { readRoomIssue } from '#layers/room/server/utils/room-issues'
+
+import { proofRequestSchema } from '../../../../../../shared/utils/print-types'
+import { makeProof } from '../../../../../utils/gazette-proof'
+import { PdfRenderError } from '../../../../../utils/pdf-renderer'
+import {
+  gazetteFonts,
+  printStore,
+  renderGazettePdf,
+  requirePoster,
+} from '../../../../../utils/print-runtime'
+
+const REFUSALS = {
+  'no-household': [400, 'Choose the household it goes to.'],
+  'no-return-address': [400, 'Add your return address first.'],
+  already: [409, 'This gazette has already been posted to that address.'],
+  limit: [409, 'This gazette has gone to every household the family may post it to.'],
+  'too-large': [413, 'These photos are too large to print together. Leave a few out.'],
+  empty: [400, 'Choose at least one photo.'],
+} as const
+
+export default defineEventHandler(async (event) => {
+  const { user, family, limit } = await requirePoster(event)
+  // Each proof is a real browser printing a page: a handful is plenty.
+  await rateLimit(event, {
+    name: 'print-proof',
+    limit: 12,
+    windowSeconds: 600,
+    identifier: user.id,
+  })
+  const request = await readValidatedBody(event, proofRequestSchema.parse)
+  const issue = await readRoomIssue(db, family, getRouterParam(event, 'issue') ?? '', new Date())
+  if (!issue || issue.kind !== 'gazette') {
+    throw createError({ statusCode: 404, message: 'There is no gazette for that month.' })
+  }
+  try {
+    const result = await makeProof(
+      db,
+      {
+        store: printStore,
+        render: renderGazettePdf,
+        photoKey: async (id) => (await findRoomPhoto(db, family.id, id))?.storageKey ?? null,
+        fonts: await gazetteFonts(),
+        site: new URL(useRuntimeConfig().public.appUrl).host,
+      },
+      user.id,
+      issue,
+      request,
+      limit,
+    )
+    if (result.status !== 'made') {
+      const [statusCode, message] = REFUSALS[result.status]
+      throw createError({ statusCode, message })
+    }
+    return result.proof
+  } catch (error) {
+    if (!(error instanceof PdfRenderError)) throw error
+    console.error(JSON.stringify({ kind: 'print_render_failed', code: error.code }))
+    throw createError({
+      statusCode: 503,
+      message:
+        error.code === 'busy'
+          ? 'The press is busy. Wait a minute, then try again.'
+          : 'The proof could not be made. Try again.',
+    })
+  }
+})

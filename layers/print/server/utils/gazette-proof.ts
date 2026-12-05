@@ -1,0 +1,166 @@
+// Makes the proof of a gazette: the exact PDF that will be printed, kept
+// until the person posts it or for a day. The row beside it names the issue
+// and the household; the photos are only ever in the file.
+
+import { and, eq, inArray } from 'drizzle-orm'
+import * as tables from '@nuxthub/db/schema'
+
+import type { RoomIssue } from '#layers/room/shared/utils/room-issue'
+import type { ExtensionDb } from '#server/utils/extensions'
+
+import { gazetteByline, gazetteStops } from '../../shared/utils/gazette-copy'
+import { layoutGazette } from '../../shared/utils/gazette-layout'
+import type { ProofRequest, ProofView } from '../../shared/utils/print-types'
+import { gazetteHtml, type GazettePhoto } from './gazette-html'
+import { pdfPageCount, toBase64 } from './pdf-renderer'
+import { addressKey, findHousehold, findReturnAddress } from './print-addresses'
+import { householdsPosted } from './print-orders'
+
+/** Object storage, as much of it as print needs. */
+export interface PrintStore {
+  get(key: string): Promise<Uint8Array | null>
+  put(key: string, bytes: Uint8Array, contentType: string): Promise<void>
+  remove(keys: string[]): Promise<void>
+}
+
+export interface ProofDeps {
+  store: PrintStore
+  render: (html: string) => Promise<Uint8Array>
+  /** Where the room keeps a photo's full-size file, or null if it is gone. */
+  photoKey: (photoId: string) => Promise<string | null>
+  fonts: Record<string, string>
+  site: string
+}
+
+/** Every photo in one PDF, before base64. Past this the render request is refused. */
+export const PRINT_PHOTO_BYTES_MAX = 22 * 1024 * 1024
+
+export const proofKey = (familyId: string, orderId: string) => `print/${familyId}/${orderId}.pdf`
+
+export type ProofResult =
+  | { status: 'made'; proof: ProofView }
+  | { status: 'no-household' | 'no-return-address' | 'already' | 'limit' | 'too-large' | 'empty' }
+
+export async function makeProof(
+  db: ExtensionDb,
+  deps: ProofDeps,
+  userId: string,
+  issue: RoomIssue,
+  request: ProofRequest,
+  /** How many households the family may post an issue to. */
+  limit: number,
+): Promise<ProofResult> {
+  const { printOrders } = tables
+  const familyId = issue.family.id
+  const household = await findHousehold(db, userId, familyId, request.householdId)
+  if (!household) return { status: 'no-household' }
+  if (!(await findReturnAddress(db, userId))) return { status: 'no-return-address' }
+  const key = await addressKey(familyId, household)
+  const [taken] = await db
+    .select({ id: printOrders.id })
+    .from(printOrders)
+    .where(
+      and(
+        eq(printOrders.familyId, familyId),
+        eq(printOrders.issueId, issue.id),
+        eq(printOrders.addressKey, key),
+      ),
+    )
+  if (taken) return { status: 'already' }
+  if ((await householdsPosted(db, familyId, issue.id)) >= limit) return { status: 'limit' }
+
+  const month = issue.months[0]
+  const inIssue = new Map((month?.photos ?? []).map((photo) => [photo.id, photo]))
+  const chosen = [...new Set(request.photoIds)]
+    .map((id) => inIssue.get(id))
+    .filter((photo) => !!photo)
+  const people = issue.places.map((person) => ({
+    name: person.name,
+    stops: gazetteStops(person.stops),
+  }))
+  if (chosen.length === 0 && people.length === 0) return { status: 'empty' }
+
+  const plan = layoutGazette({
+    photos: chosen,
+    leadId: request.leadId,
+    people: people.map((person) => person.stops),
+    maxPages: request.maxPages,
+    unchosen: (month?.total ?? 0) - chosen.length,
+  })
+
+  const photos = new Map<string, GazettePhoto>()
+  let bytesUsed = 0
+  for (const id of plan.placed) {
+    const photo = inIssue.get(id)!
+    const storageKey = await deps.photoKey(id)
+    const bytes = storageKey ? await deps.store.get(storageKey) : null
+    // Deleted between the page loading and now: the gazette goes without it.
+    if (!bytes) continue
+    bytesUsed += bytes.length
+    if (bytesUsed > PRINT_PHOTO_BYTES_MAX) return { status: 'too-large' }
+    photos.set(id, {
+      id,
+      src: `data:image/jpeg;base64,${toBase64(bytes)}`,
+      width: photo.width,
+      height: photo.height,
+      caption: photo.caption,
+      byline: gazetteByline(photo),
+    })
+  }
+
+  const pdf = await deps.render(
+    gazetteHtml(
+      {
+        familyName: issue.family.name,
+        issueId: issue.id,
+        total: month?.total ?? 0,
+        photos,
+        people,
+        site: deps.site,
+        fonts: deps.fonts,
+      },
+      plan,
+    ),
+  )
+  const pageCount = pdfPageCount(pdf)
+  // The printer charges by the sheet and the layout promised a count. A
+  // difference means a page overflowed or came out blank: never post that.
+  if (pageCount !== plan.pages.length) {
+    throw new Error(`gazette_page_mismatch planned=${plan.pages.length} rendered=${pageCount}`)
+  }
+
+  // One proof at a time per issue: making another replaces the last.
+  const mine = and(
+    eq(printOrders.userId, userId),
+    eq(printOrders.familyId, familyId),
+    eq(printOrders.issueId, issue.id),
+    eq(printOrders.status, 'proof'),
+  )
+  const stale = await db
+    .select({ id: printOrders.id, key: printOrders.proofKey })
+    .from(printOrders)
+    .where(mine)
+  const orderId = crypto.randomUUID()
+  await deps.store.put(proofKey(familyId, orderId), pdf, 'application/pdf')
+  await db.insert(printOrders).values({
+    id: orderId,
+    familyId,
+    issueId: issue.id,
+    userId,
+    householdId: household.id,
+    proofKey: proofKey(familyId, orderId),
+    pageCount,
+    status: 'proof',
+    provider: 'lob',
+  })
+  if (stale.length) {
+    await db.delete(printOrders).where(
+      inArray(
+        printOrders.id,
+        stale.map((row) => row.id),
+      ),
+    )
+    await deps.store.remove(stale.map((row) => row.key).filter((value) => !!value) as string[])
+  }
+  return { status: 'made', proof: { orderId, pageCount, leftOut: plan.leftOut } }
+}

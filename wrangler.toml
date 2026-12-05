@@ -250,6 +250,11 @@ NUXT_PUBLIC_STRIPE_PRICE_YEARLY = ""
 NUXT_PUBLIC_STRIPE_PRICE_MONTHLY_FURTHER = ""
 NUXT_PUBLIC_STRIPE_PRICE_YEARLY_FURTHER = ""
 
+# Printing and posting the gazette (layers/print). The account whose Browser Rendering lays out
+# the PDF: this one. It goes with the secret NUXT_PRINT_RENDER_TOKEN; the
+# printer's key and who may post are secrets too, in the list below.
+NUXT_PRINT_RENDER_ACCOUNT = "02b5bde905578525005534de7fdfe3c8"
+
 # ─── Preview environment ─────────────────────────────────────────────────────
 #
 # Selected at BUILD time with `CLOUDFLARE_ENV=preview`, NOT with `wrangler
@@ -410,6 +415,17 @@ NUXT_PUBLIC_TURNSTILE_SITE_KEY = ""
 #                                widget nobody verifies (server/utils/turnstile.ts
 #                                logs `turnstile_half_configured` when it sees that).
 #                                Both from dash.cloudflare.com → Turnstile → Add site.
+#   NUXT_PRINT_LOB_KEY           Lob's secret key (layers/print): prints and posts the
+#                                gazette. Unset = nothing can be posted. A `test_` key
+#                                makes proofs at Lob and prints nothing; a `live_` key
+#                                costs paper and postage on every post. The owner sets
+#                                the live one himself.
+#   NUXT_PRINT_RENDER_TOKEN      Cloudflare API token with "Browser Rendering: Edit" on
+#                                this account, for the PDF endpoint that lays out the
+#                                gazette. Unset = no proof can be made.
+#   NUXT_PRINT_ALLOW_EMAILS      comma-separated account emails that may post a gazette,
+#                                until billing decides it. Admins always may. A secret
+#                                so that no address is written in this repository.
 #   NUXT_FLEET_TOKEN             bearer the portfolio dashboard presents to /api/fleet.
 #                                32+ chars (`openssl rand -base64 32`). Unset = the
 #                                route 404s and the app is simply not on the dashboard.
