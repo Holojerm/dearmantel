@@ -1,0 +1,12 @@
+The gazette by post is paid for
+
+Thank you, {{name}}. Each month's gazette will be printed and posted to the address you gave at checkout{{#ends}}. It is paid until {{ends}}{{/ends}}.
+
+The family room's gazette page shows whether it renews, and has one button to cancel it or to turn renewal on. Stripe sends the receipt in a separate email.
+
+Go to your family rooms: {{appUrl}}/rooms
+
+—
+Questions about the charge? Reply to this email.
+
+{{appUrl}}

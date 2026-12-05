@@ -2,6 +2,11 @@
   "_comment": "Written by `bun run layers:pull`. Each entry is a layer copied from `repo` at `sha`; `hash` fingerprints the copy so `bun run layers:check` fails if anyone edits it. Change behaviour by shadowing a component/page/route from the app, through an extension point, or upstream in the template, then re-pull. Commit it.",
   "repo": "Holojerm/nuxt-cf-template",
   "layers": {
+    "billing": {
+      "ref": "main",
+      "sha": "9942a83371ad2f07a2ebe62cac39025a3366d035",
+      "hash": "dd4ad47a909113790819628843fd7aa91b9131c4b0c610a51182b7a5cea23f6b"
+    },
     "credentials": {
       "ref": "main",
       "sha": "2dd3d6647b8608e6ee37578459df677a22c5db72",

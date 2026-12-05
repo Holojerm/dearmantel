@@ -28,7 +28,36 @@ export interface EventDefinition {
   description: string
 }
 
+// The webhook records every `subscription.*` notification as
+// `billing_subscription_<suffix>`. The billing layer's own three event types
+// (layers/billing/server/utils/stripe-events.ts), so the names are registered
+// rather than built from whatever string arrives.
+const BILLING_SUBSCRIPTION_SUFFIXES = ['canceled', 'created', 'updated'] as const
+
+type BillingSubscriptionEvent =
+  `billing_subscription_${(typeof BILLING_SUBSCRIPTION_SUFFIXES)[number]}`
+
+const BILLING_SUBSCRIPTION_EVENTS = Object.fromEntries(
+  BILLING_SUBSCRIPTION_SUFFIXES.map((suffix) => [
+    `billing_subscription_${suffix}`,
+    { origin: 'server', description: `The billing webhook applied subscription.${suffix}.` },
+  ]),
+) as Record<BillingSubscriptionEvent, EventDefinition>
+
+/**
+ * The event name for a `subscription.*` billing event. An event type
+ * added later is recorded as `billing_subscription_updated` (the webhook
+ * logs the raw type) instead of minting an unregistered name.
+ */
+export function billingSubscriptionEvent(eventType: string): BillingSubscriptionEvent {
+  const suffix = eventType.replace(/^subscription\./, '')
+  return (BILLING_SUBSCRIPTION_SUFFIXES as readonly string[]).includes(suffix)
+    ? (`billing_subscription_${suffix}` as BillingSubscriptionEvent)
+    : 'billing_subscription_updated'
+}
+
 export const TEMPLATE_EVENTS = {
+  ...BILLING_SUBSCRIPTION_EVENTS,
   $pageview: { origin: 'client', description: 'A page was viewed (SPA navigations included).' },
   $exception: { origin: 'server', description: 'An unhandled server error.' },
 
@@ -41,6 +70,29 @@ export const TEMPLATE_EVENTS = {
   user_activated: {
     origin: 'server',
     description: 'The user finished onboarding — the template’s activation moment.',
+  },
+
+  checkout_started: { origin: 'client', description: 'A checkout was opened.' },
+  checkout_unavailable: {
+    origin: 'client',
+    description: 'A checkout was requested and could not be started.',
+  },
+  checkout_completed: {
+    origin: 'client',
+    description: 'The buyer returned from a paid checkout. A UX signal: the webhook decides money.',
+  },
+  checkout_abandoned: {
+    origin: 'client',
+    description: 'The buyer came back from checkout without paying.',
+  },
+
+  billing_transaction_completed: {
+    origin: 'server',
+    description: 'A one-time payment was confirmed and access was granted.',
+  },
+  billing_access_revoked: {
+    origin: 'server',
+    description: 'Access was withdrawn (refund, chargeback, or cancellation taking effect).',
   },
 
   feedback_submitted: {

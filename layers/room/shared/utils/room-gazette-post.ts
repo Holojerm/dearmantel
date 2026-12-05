@@ -1,0 +1,67 @@
+// The gazette by post: a printed gazette posted to one household each month.
+// Shared by the server and the page.
+
+import type { RoomFamily } from './room-types'
+
+export type GazettePlanId = 'monthly' | 'yearly'
+
+export interface GazettePlan {
+  id: GazettePlanId
+  /** What Stripe charges, in the currency's smallest unit, before tax. */
+  amount: number
+  /** Lowercase ISO 4217. */
+  currency: string
+}
+
+/**
+ * - `starting`: paid for; the subscription has not reached us yet.
+ * - `running`: paid up to `until`.
+ * - `late`: a renewal payment failed and is being tried again.
+ * - `ended`: over. The address is deleted `GAZETTE_ADDRESS_KEPT_DAYS` later.
+ */
+export type GazetteHouseholdState = 'starting' | 'running' | 'late' | 'ended'
+
+/** One household, as the person who pays for it sees it. */
+export interface GazetteHousehold {
+  id: string
+  recipient: string
+  line1: string
+  line2: string | null
+  city: string
+  region: string | null
+  postalCode: string
+  country: string
+  state: GazetteHouseholdState
+  /** The day the paid period ends. Null until the subscription reaches us. */
+  until: string | null
+  /** Whether it will be charged again on `until`. */
+  renews: boolean
+}
+
+export interface GazettePost {
+  family: RoomFamily
+  /** False when nothing is for sale here: no prices are set. */
+  available: boolean
+  plans: GazettePlan[]
+  /** ISO codes of the countries it can be posted to. */
+  countries: string[]
+  /** The households this person pays for. Nobody sees another person's. */
+  mine: GazetteHousehold[]
+}
+
+/**
+ * How long an address is kept after its subscription ends, so the last issue
+ * that was paid for can still be posted. The privacy page says this number.
+ */
+export const GAZETTE_ADDRESS_KEPT_DAYS = 45
+
+/** "$10" or "$10.50": the amount as a person reads it. */
+export function gazettePrice(plan: Pick<GazettePlan, 'amount' | 'currency'>): string {
+  const whole = plan.amount % 100 === 0
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: plan.currency.toUpperCase(),
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(plan.amount / 100)
+}

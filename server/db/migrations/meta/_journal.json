@@ -169,6 +169,13 @@
       "when": 1795810334587,
       "tag": "0023_identities_landing_subscribers",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796484326579,
+      "tag": "0024_gazette_by_post",
+      "breakpoints": true
     }
   ]
 }

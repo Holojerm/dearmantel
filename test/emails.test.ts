@@ -16,6 +16,10 @@ const NAMES = Object.keys(EMAILS) as EmailName[]
 
 /** The link each email exists to put in front of someone, as the sample builds it. */
 const ACTION_URL: Record<EmailName, (data: Record<string, unknown>) => string> = {
+  'access-ended': (d) => `${d.appUrl}/rooms`,
+  'pass-expiring': (d) => `${d.appUrl}/account`,
+  'payment-failed': (d) => `${d.appUrl}/rooms`,
+  purchase: (d) => `${d.appUrl}/rooms`,
   'account-deleted': (d) => `${d.appUrl}`,
   'feedback-reply': (d) => `${d.appUrl}`,
   'family-invite': (d) => String(d.url),
