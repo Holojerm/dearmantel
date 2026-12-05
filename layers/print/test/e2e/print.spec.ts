@@ -4,44 +4,12 @@
 // is told plainly when the proof cannot be made. The proof and the hand-off
 // are covered against stand-ins in print-orders.test.ts.
 
-import { DatabaseSync } from 'node:sqlite'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-import type { Locator, Page } from '@playwright/test'
-
 import { expect, test } from '../../../../test/e2e/fixtures'
 import { scanPage } from '../../../../test/lib/axe'
 
 import { makePair, open } from '../../../letters/test/e2e/helpers'
 
-const DB_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../.data/db/sqlite.db')
-
-// A 1 × 1 PNG.
-const PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64',
-)
-
-// One statement on its own connection: the dev server has the file open too.
-function write(sql: string, values: (string | number)[]) {
-  const db = new DatabaseSync(DB_PATH)
-  try {
-    db.exec('PRAGMA busy_timeout = 5000')
-    db.prepare(sql).run(...values)
-  } finally {
-    db.close()
-  }
-}
-
-async function typeAddress(page: Page, form: Locator, name: [label: string, value: string]) {
-  await form.getByLabel(name[0]).fill(name[1])
-  await form.getByLabel('Street address').fill('2418 N Burling St')
-  await form.getByLabel('City').fill('Chicago')
-  await form.getByLabel('State').click()
-  await page.getByRole('option', { name: 'Illinois' }).click()
-  await form.getByLabel('ZIP code').fill('60614')
-}
+import { addPhoto, typeAddress, write } from './helpers'
 
 test('a gazette on paper: found, curated by default, addressed, and honest without a printer', async ({
   browser,
@@ -54,16 +22,7 @@ test('a gazette on paper: found, curated by default, addressed, and honest witho
   await ann.getByRole('button', { name: 'Start the family' }).click()
   await ann.waitForURL(/\/family\/[0-9a-f-]{36}$/)
   const familyId = new URL(ann.url()).pathname.split('/').pop()!
-  await open(ann, `/room/${familyId}`)
-  const uploaded = ann.waitForResponse(
-    (response) =>
-      response.url().endsWith(`/api/room/${familyId}/photos`) &&
-      response.request().method() === 'POST',
-  )
-  await ann
-    .getByLabel('Choose photos to add')
-    .setInputFiles({ name: 'plums.png', mimeType: 'image/png', buffer: PNG })
-  expect((await uploaded).status()).toBe(201)
+  expect(await addPhoto(ann, familyId)).toEqual([201])
 
   // A gazette is of a finished month, so the photo is moved into last month.
   // And until billing decides who may post, it is the app's admins.
