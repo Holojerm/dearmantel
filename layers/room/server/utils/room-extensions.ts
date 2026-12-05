@@ -2,11 +2,12 @@
 // they delete their account, files included, and are listed in their data
 // export. Albums they made stay, since other people's photos may be in them.
 
-import { count, desc, eq } from 'drizzle-orm'
+import { and, count, desc, eq, ne, or } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
 import { registerAccountContributor, registerPurgeContributor } from '#server/utils/extensions'
 
+import { purgeGazetteTakeovers } from './room-gazette-handover'
 import { purgeGazetteHouseholds } from './room-gazette-post'
 import type { RoomStore } from './room-photos'
 import { roomStore } from './room-store'
@@ -45,7 +46,8 @@ declare module '#server/utils/extensions' {
 }
 
 export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomStore): void {
-  const { roomPhotos, roomAlbums, roomCheckins, roomGazetteHouseholds } = tables
+  const { roomPhotos, roomAlbums, roomCheckins, roomGazetteHouseholds, roomGazetteTakeovers } =
+    tables
   const mine = (userId: string) => eq(roomPhotos.uploadedBy, userId)
 
   registerAccountContributor({
@@ -94,8 +96,20 @@ export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomSt
   // Billing cancels the subscription itself (`billing.cancelOnDeletion`).
   registerAccountContributor({
     key: 'roomGazetteHouseholds',
+    // A takeover still waiting stays: billing cancels this person's
+    // subscription, and Stripe saying so is what calls the takeover off for
+    // the other person (room-gazette-handover.ts). It holds two account ids
+    // and no address, and is purged with the rest once settled.
     deletionStatements: (db, userId) => [
       db.delete(roomGazetteHouseholds).where(eq(roomGazetteHouseholds.paidBy, userId)),
+      db
+        .delete(roomGazetteTakeovers)
+        .where(
+          and(
+            ne(roomGazetteTakeovers.state, 'scheduled'),
+            or(eq(roomGazetteTakeovers.fromUser, userId), eq(roomGazetteTakeovers.toUser, userId)),
+          ),
+        ),
     ],
     async exportSection(db, userId) {
       const rows = await db
@@ -119,4 +133,5 @@ export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomSt
   // An address is kept only to post the gazette: gone some weeks after the
   // subscription ends (room-gazette-post.ts).
   registerPurgeContributor({ key: 'roomGazetteHouseholds', run: purgeGazetteHouseholds })
+  registerPurgeContributor({ key: 'roomGazetteTakeovers', run: purgeGazetteTakeovers })
 }

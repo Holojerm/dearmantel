@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // The gazette by post: a printed gazette posted to one household each month.
-// One person pays for a household; nobody else in the family is asked to. The
-// page shows a person only the households they pay for.
+// One person pays for a household; nobody else in the family has to. The page
+// shows a person the households they pay for, address and all, and of the
+// running households others pay for only the name each is posted to and who
+// pays, so that they can take over paying (RoomGazetteTakeover).
 import type { GazettePost } from '../../../../../shared/utils/room-gazette-post'
 
 definePageMeta({ middleware: 'auth' })
@@ -16,9 +18,14 @@ const { data, error, refresh } = await useFetch<GazettePost>(`/api/room/${family
 // server it was paid, which can be a moment later.
 const returned = computed(() => {
   const value = route.query.checkout
-  return value === 'success' || value === 'canceled' ? value : null
+  return value === 'success' || value === 'canceled' || value === 'taken' ? value : null
 })
 const waiting = computed(() => returned.value === 'success' && !data.value?.mine.length)
+const takingOver = computed(
+  () =>
+    returned.value === 'taken' &&
+    !data.value?.others.some((household) => household.takeover === 'mine'),
+)
 
 useSeo({
   title: 'The gazette by post',
@@ -66,6 +73,17 @@ useSeo({
         ]"
       />
 
+      <UAlert
+        v-else-if="takingOver"
+        color="neutral"
+        variant="subtle"
+        title="Done. Nothing was charged."
+        description="It can take a minute to show here."
+        :actions="[
+          { label: 'Look again', color: 'neutral', variant: 'outline', onClick: () => refresh() },
+        ]"
+      />
+
       <section v-if="data.mine.length" aria-labelledby="mine-heading" class="flex flex-col gap-4">
         <h2 id="mine-heading" class="text-xl text-highlighted">
           {{ data.mine.length === 1 ? 'The household you pay for' : 'The households you pay for' }}
@@ -75,8 +93,28 @@ useSeo({
           :key="household.id"
           :family-id="familyId"
           :household="household"
+          :members="data.members"
           @changed="refresh()"
         />
+      </section>
+
+      <section
+        v-if="data.others.length"
+        aria-labelledby="others-heading"
+        class="flex flex-col gap-4"
+      >
+        <h2 id="others-heading" class="text-xl text-highlighted">Paid for by someone else</h2>
+        <RoomGazetteTakeover
+          v-for="household in data.others"
+          :key="household.id"
+          :family-id="familyId"
+          :household="household"
+          @changed="refresh()"
+        />
+        <WhoReads>
+          Everyone in this family sees the name a gazette is posted to and who pays for it. Only
+          whoever pays sees the address.
+        </WhoReads>
       </section>
 
       <RoomGazetteOffer
@@ -89,7 +127,7 @@ useSeo({
         :pays-already="data.paysAlready"
         :further-plans="data.furtherPlans"
       />
-      <p v-else-if="!data.mine.length" class="font-serif text-lg text-toned">
+      <p v-else-if="!data.mine.length && !data.others.length" class="font-serif text-lg text-toned">
         The gazette by post is not for sale yet.
       </p>
     </template>

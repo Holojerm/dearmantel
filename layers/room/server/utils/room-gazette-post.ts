@@ -11,7 +11,7 @@
 // GAZETTE_ADDRESS_KEPT_DAYS after the subscription ends (the nightly purge),
 // and at once when the person who pays deletes their account.
 
-import { and, count, eq, inArray, isNull, lt, or } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull, lt, ne, or } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
 import {
@@ -114,7 +114,7 @@ export async function gazetteHouseholdsPaidBy(
   db: RoomDb,
   familyId: string,
   userId: string,
-): Promise<(GazetteHousehold & { billingRef: string })[]> {
+): Promise<(Omit<GazetteHousehold, 'takeover'> & { billingRef: string })[]> {
   const rows = await joined(db)
     .where(and(eq(households.familyId, familyId), eq(households.paidBy, userId)))
     .orderBy(households.createdAt, households.id)
@@ -142,12 +142,23 @@ export async function gazetteHouseholdsPaidBy(
  * gazette by post, whoever pays for it. One of the two things that make a
  * household started now a further one (`gazetteFurtherHousehold`).
  */
-export async function familyGazetteRunning(db: RoomDb, familyId: string): Promise<boolean> {
+export async function familyGazetteRunning(
+  db: RoomDb,
+  familyId: string,
+  /** A household to leave out: the one being taken over (room-gazette-takeover.ts). */
+  except?: string,
+): Promise<boolean> {
   const [row] = await db
     .select({ id: households.id })
     .from(households)
     .innerJoin(entitlements, eq(entitlements.billingRef, households.billingRef))
-    .where(and(eq(households.familyId, familyId), inArray(entitlements.status, ACTIVE_STATUSES)))
+    .where(
+      and(
+        eq(households.familyId, familyId),
+        inArray(entitlements.status, ACTIVE_STATUSES),
+        except ? ne(households.id, except) : undefined,
+      ),
+    )
     .limit(1)
   return Boolean(row)
 }
@@ -173,14 +184,21 @@ export async function payerGazetteRunning(db: RoomDb, userId: string): Promise<b
  * running household in any family, or a household of this family is already
  * running, whoever pays for it. The page and the checkout route both ask here,
  * so what is shown is what is charged.
+ *
+ * `except` is a household this person is taking over paying for: it is the
+ * one being priced, so it does not make itself a further one.
  */
 export async function gazetteFurtherHousehold(
   db: RoomDb,
   familyId: string,
   userId: string,
+  except?: string,
 ): Promise<{ further: boolean; paysAlready: boolean }> {
   const paysAlready = await payerGazetteRunning(db, userId)
-  return { further: paysAlready || (await familyGazetteRunning(db, familyId)), paysAlready }
+  return {
+    further: paysAlready || (await familyGazetteRunning(db, familyId, except)),
+    paysAlready,
+  }
 }
 
 /**
@@ -201,7 +219,8 @@ export async function familyGazetteHouseholds(db: RoomDb, familyId: string): Pro
  * The entitlement the room reads: a family with a running subscription to the
  * gazette by post has no photo cap.
  */
-export const roomPhotoCapLifted = familyGazetteRunning
+export const roomPhotoCapLifted = (db: RoomDb, familyId: string): Promise<boolean> =>
+  familyGazetteRunning(db, familyId)
 
 /**
  * Delete the households whose subscription ended more than

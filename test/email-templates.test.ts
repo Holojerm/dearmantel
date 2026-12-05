@@ -7,6 +7,11 @@
 import { describe, expect, it } from 'vitest'
 import { noteEmail, subscribeConfirmEmail } from '../server/utils/email-notes'
 import { feedbackReplyEmail, gazetteRenewalEmail } from '../server/utils/email-templates'
+import {
+  gazetteTakeoverAskEmail,
+  gazetteTakeoverEmail,
+  gazetteTakeoverOffEmail,
+} from '../server/utils/email-templates-takeover'
 
 const BRAND = { appName: 'My App', appUrl: 'https://example.com' }
 
@@ -116,5 +121,80 @@ describe('gazetteRenewalEmail', () => {
     const email = gazetteRenewalEmail(BRAND, { ...opts, familyName: null })
     expect(email.text).toContain('the yearly gazette by post you pay for renews on')
     expect(email.html).not.toContain(' in  ')
+  })
+})
+
+describe('the gazette takeover emails', () => {
+  const common = {
+    recipient: 'Robert Lee',
+    day: new Date('2027-01-05T02:30:00Z'),
+    url: 'https://example.com/room/f1/gazette/post',
+  }
+  const DAY = 'Tuesday, January 5, 2027'
+
+  it('asks a member to pay: who asks, from which day, and that doing nothing changes nothing', () => {
+    const email = gazetteTakeoverAskEmail(BRAND, {
+      ...common,
+      name: 'Robert',
+      from: 'Ada',
+      familyName: 'The Lees',
+    })
+    expect(email.subject).toBe('Ada asks you to pay for a gazette by post')
+    expect(email.text).toContain(
+      'Robert, Ada pays for the gazette posted to Robert Lee from the room of The Lees, and asks whether you would pay for it from now on.',
+    )
+    expect(email.text).toContain(`you pay from ${DAY}, the day what Ada has paid for runs out`)
+    expect(email.text).toContain('Nothing is charged before that day, and nobody pays twice.')
+    expect(email.text).toContain('If you would rather not, do nothing. Ada keeps paying.')
+    expect(email.text).toContain('Pay for this myself: https://example.com/room/f1/gazette/post')
+    expect(email.html).toContain('href="https://example.com/room/f1/gazette/post"')
+  })
+
+  it('tells the payer who takes over, from which day, and how to undo it', () => {
+    const email = gazetteTakeoverEmail(BRAND, {
+      ...common,
+      name: 'Ada',
+      by: 'Robert',
+      familyName: null,
+    })
+    expect(email.subject).toBe(`Robert pays for the gazette by post from ${DAY}`)
+    expect(email.text).toContain(
+      `Ada, Robert has taken over paying for the gazette posted to Robert Lee. It changes hands on ${DAY}`,
+    )
+    expect(email.text).toContain('Your card is not charged again, and nothing is refunded')
+    expect(email.text).toContain('From that day Robert can see the address')
+    expect(email.text).toContain(
+      `"Keep paying for it myself" on the gazette page undoes it in one step, any day before ${DAY}.`,
+    )
+  })
+
+  it('tells the payer it stays with them, and whether it renews', () => {
+    const stays = { ...common, name: 'Ada', other: 'Robert', outcome: 'stays' as const }
+    const renews = gazetteTakeoverOffEmail(BRAND, { ...stays, renews: true })
+    expect(renews.subject).toBe('You still pay for the gazette by post')
+    expect(renews.text).toContain(
+      `Ada, Robert is no longer taking over paying for the gazette posted to Robert Lee. It stays with you. It renews on ${DAY} and your card is charged that day, as before.`,
+    )
+    const ends = gazetteTakeoverOffEmail(BRAND, { ...stays, renews: false })
+    expect(ends.text).toContain(
+      `It stays with you. It ends on ${DAY}, as you had chosen, and nothing more is charged.`,
+    )
+    expect(ends.text).not.toContain('It renews')
+    expect(ends.html).not.toContain('It renews')
+  })
+
+  it('tells the person who was taking over that nothing is charged, and why', () => {
+    const to = { ...common, name: 'Robert', other: 'Ada', renews: true }
+    const kept = gazetteTakeoverOffEmail(BRAND, { ...to, outcome: 'kept' })
+    expect(kept.subject).toBe('You are not taking over the gazette by post')
+    expect(kept.text).toContain(
+      'Robert, Ada keeps paying for the gazette posted to Robert Lee, so you do not take it over. Your card is not charged.',
+    )
+    // What the old payer's subscription does is not this person's to be told.
+    expect(kept.text).not.toContain('It renews')
+    const ended = gazetteTakeoverOffEmail(BRAND, { ...to, outcome: 'ended' })
+    expect(ended.text).toContain(
+      `Robert, the gazette posted to Robert Lee ended before ${DAY}, so there is nothing to take over. Your card is not charged.`,
+    )
   })
 })

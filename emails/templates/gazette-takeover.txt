@@ -1,0 +1,11 @@
+{{by}} pays for the gazette by post from {{day}}
+
+{{name}}, {{by}} has taken over paying for the gazette posted to {{recipient}}{{#familyName}} from the room of {{familyName}}{{/familyName}}. It changes hands on {{day}}, the day what you have paid for runs out.
+
+Your card is not charged again, and nothing is refunded: the gazette comes on what you paid until {{day}}, and from then {{by}} pays. The household and its address stay as they are. From that day {{by}} can see the address, as whoever pays does.
+
+If this is not what you want, "Keep paying for it myself" on the gazette page undoes it in one step, any day before {{day}}.
+
+Open the gazette page: {{url}}
+
+{{appUrl}}
