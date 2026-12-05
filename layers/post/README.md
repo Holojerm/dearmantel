@@ -7,6 +7,18 @@ break first; this file is the detail.
 Also the two browser helpers every layer may use to hand a person a file made on their device:
 `layers/post/app/utils/zip.ts` and `layers/post/app/utils/save-file.ts`.
 
+And the UI pieces every layer shares, so a page says things the same way as the next:
+
+- `useInlineAction` (`layers/post/app/composables/useInlineAction.ts`) runs an action and
+  keeps its busy flag and failure; `<FailureAlert>` shows that failure. Pages that toast
+  instead use the template's `useAsyncAction`. `apiErrorReason` reads the `reason` a route
+  refused with.
+- `useCitySearch` and `<CityPicker>`: finding a city in the list as someone types.
+- `layers/post/app/utils/dates.ts`: `longDay` and `yearDay` for calendar days, `stampDay`
+  and `stampYearDay` for timestamps.
+- `MAIL_WEEKDAYS`, `DELIVERY_HOURS` and `mailRhythm` in
+  `layers/post/shared/utils/mail-days.ts`, for any page that sets or shows mail days.
+
 ## The clock
 
 Scheduling functions are pure, live in `layers/post/shared/`, and take `now` as an argument;

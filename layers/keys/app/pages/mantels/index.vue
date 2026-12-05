@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // The mantels this person keeps for someone else, and seats they have been
 // offered. Their own mantel is `/mantel`.
+import { MANTEL_KIND_LABEL, type MantelKind } from '../../../shared/utils/mantel-format'
+
 definePageMeta({ middleware: ['auth', 'keys'] })
 
 interface Kept {
   id: string
-  kind: 'child' | 'anniversary'
+  kind: MantelKind
   name: string
   role: string
   closedAt: string | null
@@ -27,7 +29,7 @@ interface Handover {
 interface Offer {
   id: string
   mantelName: string
-  kind: 'child' | 'anniversary'
+  kind: MantelKind
   role: string | null
   accepted: boolean
 }
@@ -41,25 +43,15 @@ const { data, refresh } = await useFetch<{
 }>('/api/mantels')
 const handovers = computed(() => data.value?.handovers ?? [])
 const recoveries = computed(() => data.value?.recoveries ?? [])
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+const { failure, run } = useInlineAction()
 
 async function recovery(id: string, action: 'finish' | 'cancel') {
-  failure.value = null
-  try {
-    await $fetch('/api/mantels/recover/act', { method: 'POST', body: { id, action } })
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
-  } finally {
-    await refresh()
-  }
+  await run(() => $fetch('/api/mantels/recover/act', { method: 'POST', body: { id, action } }))
+  await refresh()
 }
 const kept = computed(() => data.value?.mantels ?? [])
 const offers = computed(() => data.value?.offers ?? [])
-const failure = ref<string | null>(null)
 const fingerprint = ref<string | null>(null)
-
-const KIND = { child: "A child's mantel", anniversary: 'Anniversary letters' } as const
 
 onMounted(async () => {
   if (offers.value.some((offer) => offer.accepted)) {
@@ -68,15 +60,11 @@ onMounted(async () => {
 })
 
 async function act(id: string, action: 'accept' | 'withdraw') {
-  failure.value = null
-  try {
+  await run(async () => {
     await $fetch('/api/mantels/proposals/act', { method: 'POST', body: { id, action } })
     if (action === 'accept') fingerprint.value = await mantelKeys.myFingerprint()
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
-  } finally {
-    await refresh()
-  }
+  })
+  await refresh()
 }
 
 useSeo({
@@ -96,13 +84,7 @@ useSeo({
       </p>
     </div>
 
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <section
       v-if="handovers.length"
@@ -124,7 +106,7 @@ useSeo({
         <div class="flex flex-col gap-3">
           <p>
             <span class="text-highlighted">{{ offer.mantelName }}</span>
-            <span class="text-muted"> · {{ KIND[offer.kind] }}</span>
+            <span class="text-muted"> · {{ MANTEL_KIND_LABEL[offer.kind] }}</span>
           </p>
           <template v-if="offer.accepted">
             <p class="text-sm text-muted">
@@ -169,8 +151,8 @@ useSeo({
             <p class="text-sm text-muted">
               {{
                 claim.unkept
-                  ? `Nobody keeps ${claim.mantelName}'s mantel now, so nobody can cancel this. You can become its keeper on ${day(claim.readyAt)}.`
-                  : `Its keepers can cancel this until ${day(claim.readyAt)}.`
+                  ? `Nobody keeps ${claim.mantelName}'s mantel now, so nobody can cancel this. You can become its keeper on ${stampYearDay(claim.readyAt)}.`
+                  : `Its keepers can cancel this until ${stampYearDay(claim.readyAt)}.`
               }}
             </p>
           </ClientOnly>
@@ -194,7 +176,7 @@ useSeo({
           <div>
             <p class="text-highlighted">{{ mantel.name }}</p>
             <p class="text-sm text-muted">
-              {{ KIND[mantel.kind] }}{{ mantel.closedAt ? ' · Closed' : '' }}
+              {{ MANTEL_KIND_LABEL[mantel.kind] }}{{ mantel.closedAt ? ' · Closed' : '' }}
             </p>
           </div>
           <UButton

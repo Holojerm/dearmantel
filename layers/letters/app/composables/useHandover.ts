@@ -24,9 +24,6 @@ export type TakeOutcome = 'taken' | 'cannot-open' | 'busy' | 'failed'
 // one, the new ones are wrapped and it tries again.
 const ATTEMPTS = 5
 
-const reason = (error: unknown) =>
-  (error as { data?: { data?: { reason?: string } } }).data?.data?.reason
-
 export function useHandover() {
   const { user } = useUserSession()
   const keys = useKeys()
@@ -39,7 +36,7 @@ export function useHandover() {
     try {
       await send()
     } catch (error) {
-      if (reason(error)) throw error
+      if (apiErrorReason(error)) throw error
       await send()
     }
   }
@@ -89,7 +86,7 @@ export function useHandover() {
           await close(mantelId)
           return 'taken'
         } catch (error) {
-          if (reason(error) !== 'letters-left') throw error
+          if (apiErrorReason(error) !== 'letters-left') throw error
           next = await take(mantelId)
         }
       }

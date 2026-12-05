@@ -8,18 +8,15 @@ definePageMeta({ middleware: ['auth', 'keys'] })
 
 const mantelKeys = useMantelKeys()
 const code = ref('')
-const pending = ref(false)
-const failure = ref<string | null>(null)
+const { busy: pending, failure, run } = useInlineAction()
 const done = ref<
   | { status: 'restored'; mantelId: string; name: string }
   | { status: 'waiting'; readyAt: string; name: string }
   | null
 >(null)
 
-async function submit() {
-  pending.value = true
-  failure.value = null
-  try {
+const submit = () =>
+  run(async () => {
     const result = await mantelKeys.recover(code.value)
     if (result.status === 'bad-code') {
       failure.value = 'That does not look like a recovery code. It is eight groups of four.'
@@ -29,21 +26,10 @@ async function submit() {
       done.value = result
       code.value = ''
     }
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
-  } finally {
-    pending.value = false
-  }
-}
+  })
 
 const readyOn = computed(() =>
-  done.value?.status === 'waiting'
-    ? new Date(done.value.readyAt).toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      })
-    : '',
+  done.value?.status === 'waiting' ? stampYearDay(done.value.readyAt) : '',
 )
 
 useSeo({
@@ -63,13 +49,7 @@ useSeo({
       </p>
     </div>
 
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <template v-if="done?.status === 'restored'">
       <UAlert

@@ -221,13 +221,7 @@ useSeo({
         it is sent, so we cannot read it. You do not need an account.
       </p>
 
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="failure"
-      />
+      <FailureAlert :message="failure" />
 
       <div
         class="ph-no-capture flex flex-col gap-6 rounded-md border border-default px-6 py-8 sm:px-10 sm:py-12"

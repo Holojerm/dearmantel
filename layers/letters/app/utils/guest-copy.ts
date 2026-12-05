@@ -5,7 +5,7 @@
 import { fileSafe } from '../../shared/utils/archive'
 import type { LetterDoc } from '../../shared/utils/letter-doc'
 import { richDocToText } from '../../shared/utils/rich-plain'
-import { yearDay } from './stationery'
+import { yearDay } from '#layers/post/app/utils/dates'
 import { zipBlob } from '#layers/post/app/utils/zip'
 
 export function guestCopy(

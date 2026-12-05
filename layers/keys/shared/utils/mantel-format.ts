@@ -9,6 +9,12 @@ import { PUBLIC_KEY_PATTERN, WRAPPED_KEY_PATTERN } from './key-format'
 export const MANTEL_KINDS = ['child', 'anniversary'] as const
 export type MantelKind = (typeof MANTEL_KINDS)[number]
 
+/** What each kind is called where mantels are listed. */
+export const MANTEL_KIND_LABEL: Record<MantelKind, string> = {
+  child: "A child's mantel",
+  anniversary: 'Anniversary letters',
+}
+
 export const KEEPER_ROLES = ['guardian', 'partner', 'successor'] as const
 export type KeeperRole = (typeof KEEPER_ROLES)[number]
 

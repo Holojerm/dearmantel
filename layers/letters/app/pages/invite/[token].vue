@@ -34,13 +34,7 @@ const heading = computed(() => {
     : `${sender.value} would like to write to you`
 })
 const until = computed(() =>
-  invite.value?.expiresAt
-    ? new Date(invite.value.expiresAt).toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      })
-    : null,
+  invite.value?.expiresAt ? stampYearDay(invite.value.expiresAt) : null,
 )
 
 onMounted(async () => {
@@ -134,13 +128,7 @@ useSeo({
           <p v-if="until" class="text-sm text-muted">This invitation is good until {{ until }}.</p>
         </div>
 
-        <UAlert
-          v-if="failure"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-alert"
-          :description="failure"
-        />
+        <FailureAlert :message="failure" />
 
         <div v-if="!loggedIn" class="flex flex-col gap-3">
           <UButton to="/auth/sign-up" size="lg" block @click="remember(true)">

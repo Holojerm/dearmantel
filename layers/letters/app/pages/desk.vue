@@ -12,10 +12,7 @@ const zone = computed(() => data.value?.zone ?? 'UTC')
 const letters = computed(() => data.value?.letters ?? [])
 const drafts = computed(() => letters.value.filter((letter) => letter.status.kind === 'draft'))
 const sent = computed(() => letters.value.filter((letter) => letter.status.kind !== 'draft'))
-const failure = ref<string | null>(null)
-
-const edited = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
+const { failure, run } = useInlineAction()
 
 function describe(letter: DeskLetter): string {
   const sent = whenSent(letter)
@@ -29,18 +26,12 @@ function whenSent(letter: DeskLetter): string {
   }
   if (status.kind === 'in_transit') return `In transit, arrives ${longDay(status.arrives)}.`
   if (status.kind === 'posted') return `Postmarked ${longDay(status.postmark)}.`
-  return `Draft, edited ${edited(letter.updatedAt)}.`
+  return `Draft, edited ${stampDay(letter.updatedAt)}.`
 }
 
 async function act(path: string, id: string, fallback: string) {
-  failure.value = null
-  try {
-    await $fetch(path, { method: 'POST', body: { id } })
-  } catch (error) {
-    failure.value = apiErrorMessage(error, fallback)
-  } finally {
-    await refresh()
-  }
+  await run(() => $fetch(path, { method: 'POST', body: { id } }), fallback)
+  await refresh()
 }
 const recall = (id: string) => act('/api/letters/recall', id, 'Could not recall that letter.')
 const discard = (id: string) =>
@@ -61,13 +52,7 @@ useSeo({
       <UButton to="/people">Write a letter</UButton>
     </div>
 
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <section aria-labelledby="drafts-heading" class="flex flex-col gap-3">
       <h2 id="drafts-heading" class="text-xl text-highlighted">Drafts</h2>

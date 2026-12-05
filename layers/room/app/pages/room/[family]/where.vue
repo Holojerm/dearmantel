@@ -5,12 +5,6 @@ import type { RoomFamily, RoomMap, RoomWhereabouts } from '../../../../shared/ut
 
 definePageMeta({ middleware: 'auth' })
 
-interface City {
-  id: number
-  name: string
-  region: string | null
-  country: string
-}
 interface WhereView {
   family: RoomFamily
   me: string
@@ -27,38 +21,16 @@ const family = computed(() => data.value?.family ?? null)
 const people = computed(() => data.value?.people ?? [])
 const mine = computed(() => people.value.find((person) => person.userId === data.value?.me))
 
-const query = ref('')
-const options = ref<City[]>([])
-const busy = ref(false)
-const failure = ref<string | null>(null)
+const { query, options, clear } = useCitySearch()
+const { busy, failure, run } = useInlineAction()
 
-let latest = 0
-watch(query, async (text) => {
-  const request = (latest += 1)
-  if (text.trim().length < 2) {
-    options.value = []
-    return
-  }
-  const found = await $fetch<{ cities: City[] }>('/api/post/cities', { query: { q: text } })
-  if (request === latest) options.value = found.cities
-})
-const place = (city: City) => [city.name, city.region, city.country].filter(Boolean).join(', ')
-
-async function act(request: () => Promise<unknown>) {
-  busy.value = true
-  failure.value = null
-  try {
+const act = (request: () => Promise<unknown>) =>
+  run(async () => {
     await request()
-    query.value = ''
-    options.value = []
+    clear()
     await refresh()
-  } catch (caught) {
-    failure.value = apiErrorMessage(caught, 'That did not work. Try again.')
-  } finally {
-    busy.value = false
-  }
-}
-const say = (city: Pick<City, 'id'>) =>
+  })
+const say = (city: { id: number }) =>
   act(async () => {
     await $fetch(`${base}/checkins`, { method: 'POST', body: { cityId: city.id } })
   })
@@ -78,9 +50,6 @@ const forget = () =>
     await $fetch(`${base}/checkins/forget`, { method: 'POST' })
   })
 
-const since = (at: string) =>
-  new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
-
 useSeo({
   title: 'Where everyone is',
   description: 'Where the people in a family say they are.',
@@ -90,13 +59,7 @@ useSeo({
 
 <template>
   <div class="mx-auto flex max-w-3xl flex-col gap-6 py-8 sm:py-12">
-    <UAlert
-      v-if="error || !family"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      description="You are not in that family."
-    />
+    <FailureAlert v-if="error || !family" message="You are not in that family." />
 
     <template v-else>
       <header>
@@ -105,13 +68,7 @@ useSeo({
       </header>
       <RoomTabs :family-id="familyId" />
       <RoomNotice />
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="failure"
-      />
+      <FailureAlert :message="failure" />
 
       <RoomFamilyMap v-if="data?.map" :map="data.map" />
 
@@ -127,7 +84,7 @@ useSeo({
           <p v-if="person.city && person.at" class="text-right text-sm text-muted">
             <span class="text-default">{{ person.city }}, {{ person.country }}</span>
             <br />
-            since {{ since(person.at) }}
+            since {{ stampYearDay(person.at) }}
           </p>
           <p v-else class="text-sm text-muted">Has not said</p>
         </li>
@@ -159,21 +116,7 @@ useSeo({
           name="where-city"
           help="Start typing and pick it."
         >
-          <UInput v-model="query" autocomplete="off" size="lg" class="w-full" />
-          <ul v-if="options.length" class="mt-2 flex flex-col divide-y divide-default">
-            <li v-for="city in options" :key="city.id">
-              <UButton
-                color="neutral"
-                variant="ghost"
-                block
-                class="justify-start"
-                :loading="busy"
-                @click="say(city)"
-              >
-                {{ place(city) }}
-              </UButton>
-            </li>
-          </ul>
+          <CityPicker v-model="query" :options="options" :loading="busy" @pick="say" />
         </UFormField>
         <UButton
           v-if="mine?.city"

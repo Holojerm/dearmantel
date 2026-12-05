@@ -16,12 +16,8 @@ interface FamilyView {
 const route = useRoute()
 const family = ref<FamilyView | null>(null)
 const loading = ref(true)
-const failure = ref<string | null>(null)
-const busy = ref(false)
-const email = ref('')
-const link = ref<string | null>(null)
+const { busy, failure, run } = useInlineAction()
 
-const message = (error: unknown) => apiErrorMessage(error, 'That did not work. Try again.')
 const organising = computed(() => family.value?.organiserId === family.value?.me)
 
 async function load() {
@@ -39,62 +35,30 @@ async function load() {
 }
 onMounted(load)
 
-async function invite() {
-  busy.value = true
-  failure.value = null
-  link.value = null
-  try {
-    const sent = await $fetch<{ link: string }>('/api/letters/invites', {
-      method: 'POST',
-      body: { email: email.value, familyId: family.value!.id },
-    })
-    link.value = sent.link
-    email.value = ''
-    await load()
-  } catch (error) {
-    failure.value = message(error)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function leave(memberId?: string) {
-  busy.value = true
-  failure.value = null
-  try {
+const leave = (memberId?: string) =>
+  run(async () => {
     await $fetch('/api/letters/families/leave', {
       method: 'POST',
       body: { familyId: family.value!.id, memberId },
     })
     if (!memberId) return await navigateTo('/people')
     await load()
-  } catch (error) {
-    failure.value = message(error)
-  } finally {
-    busy.value = false
-  }
-}
+  })
 
 const newName = ref('')
 const confirming = ref(false)
 
-async function rename() {
-  busy.value = true
-  failure.value = null
-  try {
+const rename = () =>
+  run(async () => {
     await $fetch('/api/letters/families/rename', {
       method: 'POST',
       body: { familyId: family.value!.id, name: newName.value },
     })
     newName.value = ''
     await load()
-  } catch (error) {
-    failure.value = message(error)
-  } finally {
-    busy.value = false
-  }
-}
+  })
 
+// A failure here also closes the confirmation, before busy clears.
 async function close() {
   busy.value = true
   failure.value = null
@@ -105,7 +69,7 @@ async function close() {
     })
     await navigateTo('/people')
   } catch (error) {
-    failure.value = message(error)
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
     confirming.value = false
   } finally {
     busy.value = false
@@ -120,13 +84,7 @@ useSeo({ title: 'A family', description: 'A family you write with.', noindex: tr
     <h1 class="text-3xl text-highlighted">{{ family ? family.name : 'A family' }}</h1>
 
     <p v-if="loading" class="text-muted" role="status">Opening…</p>
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <template v-if="family">
       <div class="flex flex-col gap-3">
@@ -188,22 +146,17 @@ useSeo({ title: 'A family', description: 'A family you write with.', noindex: tr
 
       <section v-if="organising" aria-labelledby="invite-heading" class="flex flex-col gap-3">
         <h2 id="invite-heading" class="text-xl text-highlighted">Invite someone</h2>
-        <form class="flex flex-col gap-3" @submit.prevent="invite">
-          <UFormField
-            label="Their email"
-            name="email"
-            help="They will read what is written from the day they join, not what came before."
-          >
-            <UInput v-model="email" type="email" size="lg" class="w-full" autocomplete="off" />
-          </UFormField>
-          <UButton type="submit" class="self-start" :loading="busy" :disabled="!email.trim()">
-            Send invitation
-          </UButton>
-        </form>
-        <p v-if="link" class="text-sm text-muted">
-          Sent. You can also pass this link on yourself:
-          <span class="break-all text-default" data-testid="family-invite-link">{{ link }}</span>
-        </p>
+        <LettersInviteForm
+          :to="{ familyId: family.id }"
+          label="Their email"
+          name="email"
+          help="They will read what is written from the day they join, not what came before."
+          submit-label="Send invitation"
+          test-id="family-invite-link"
+          :busy="busy"
+          :run="run"
+          :reload="load"
+        />
       </section>
 
       <section v-if="organising" aria-labelledby="name-heading" class="flex flex-col gap-3">

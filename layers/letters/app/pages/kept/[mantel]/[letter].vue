@@ -111,13 +111,7 @@ useSeo({ title: 'A letter', description: 'A letter on a mantel you keep.', noind
           Postmarked {{ longDay(opened.postmark) }}
         </p>
       </div>
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="failure"
-      />
+      <FailureAlert :message="failure" />
       <UAlert
         v-if="opened?.sealed"
         color="info"

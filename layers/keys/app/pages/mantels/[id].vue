@@ -3,7 +3,7 @@
 // closing it and changing its key among them.
 // Seating a new keeper happens here, in a keeper's browser, after the two
 // people have compared the new keeper's key by voice.
-import { KEEPER_ROLES, type KeeperRole } from '../../../shared/utils/mantel-format'
+import { KEEPER_ROLES, type KeeperRole, type MantelKind } from '../../../shared/utils/mantel-format'
 
 definePageMeta({ middleware: ['auth', 'keys'] })
 
@@ -28,7 +28,7 @@ interface Proposal {
 }
 interface MantelView {
   id: string
-  kind: 'child' | 'anniversary'
+  kind: MantelKind
   name: string
   me: string
   publicKey: string
@@ -68,7 +68,7 @@ const { appName } = useRuntimeConfig().public
 const mantelKeys = useMantelKeys()
 const mantel = ref<MantelView | null>(null)
 const loading = ref(true)
-const failure = ref<string | null>(null)
+const { busy, failure, run: attempt } = useInlineAction()
 const canOpen = ref<boolean | null>(null)
 // Another keeper changed the key and this visit took the new one.
 const keyChanged = ref(false)
@@ -76,7 +76,6 @@ const keyChanged = ref(false)
 const codeReplacedAt = ref<string | null>(null)
 const email = ref('')
 const role = ref<KeeperRole>('guardian')
-const busy = ref(false)
 const seats = reactive<Record<string, Seat>>({})
 
 const ROLE: Record<KeeperRole, string> = {
@@ -85,7 +84,6 @@ const ROLE: Record<KeeperRole, string> = {
   successor: 'Successor',
 }
 const ROLES = KEEPER_ROLES.map((value) => ({ value, label: ROLE[value] }))
-const message = (error: unknown) => apiErrorMessage(error, 'That did not work. Try again.')
 
 const fetchView = () =>
   $fetch<MantelView>('/api/mantels/view', {
@@ -119,17 +117,10 @@ async function load() {
 }
 onMounted(load)
 
+// Whatever happened, the page is shown again as the server now has it.
 async function run(work: () => Promise<unknown>) {
-  busy.value = true
-  failure.value = null
-  try {
-    await work()
-  } catch (error) {
-    failure.value = message(error)
-  } finally {
-    busy.value = false
-    await load()
-  }
+  await attempt(work)
+  await load()
 }
 
 const propose = () =>
@@ -160,8 +151,6 @@ const cancelRecovery = (id: string) =>
   run(async () => {
     await $fetch('/api/mantels/recover/act', { method: 'POST', body: { id, action: 'cancel' } })
   })
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 const grant = (id: string) =>
   run(async () => {
     const seat = seats[id]
@@ -189,15 +178,7 @@ async function agree(proposal: Proposal) {
 }
 
 const subject = (proposal: Proposal) => proposal.name ?? proposal.email ?? 'someone'
-const onDay = (on: string | null) =>
-  on
-    ? new Date(`${on}T12:00:00Z`).toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      })
-    : ''
+const onDay = (on: string | null) => (on ? yearDay(on) : '')
 function describe(proposal: Proposal): string {
   if (proposal.kind === 'close') return `Close ${mantel.value?.name ?? 'this'}'s mantel`
   if (proposal.kind === 'rekey') return `Change ${mantel.value?.name ?? 'this'}'s key`
@@ -216,18 +197,12 @@ useSeo({ title: 'A mantel you keep', description: 'Who keeps this mantel.', noin
     <h1 class="text-3xl text-highlighted">{{ mantel ? mantel.name : 'A mantel you keep' }}</h1>
 
     <p v-if="loading" class="text-muted" role="status">Opening…</p>
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <template v-if="mantel">
       <p v-if="mantel.closedAt" class="text-muted" data-testid="mantel-closed">
-        This mantel closed on {{ day(mantel.closedAt) }}. Nobody can write to it now, its keepers
-        included. Its letters stay here, to read and keep a copy of.
+        This mantel closed on {{ stampYearDay(mantel.closedAt) }}. Nobody can write to it now, its
+        keepers included. Its letters stay here, to read and keep a copy of.
         <template v-if="mantel.kind === 'child'">
           It is still handed over to {{ mantel.name }} on its handover day.
         </template>
@@ -264,7 +239,7 @@ useSeo({ title: 'A mantel you keep', description: 'Who keeps this mantel.', noin
         variant="subtle"
         icon="i-lucide-key-round"
         title="This mantel's recovery code was replaced"
-        :description="`Another keeper made a new recovery code on ${day(codeReplacedAt)}. The code printed before no longer works: ask them for the new one. The key is the same, and you need do nothing else.`"
+        :description="`Another keeper made a new recovery code on ${stampYearDay(codeReplacedAt)}. The code printed before no longer works: ask them for the new one. The key is the same, and you need do nothing else.`"
       />
       <LettersMantelRekey
         v-if="canOpen"
@@ -280,7 +255,7 @@ useSeo({ title: 'A mantel you keep', description: 'Who keeps this mantel.', noin
         variant="subtle"
         icon="i-lucide-key-round"
         title="This mantel's recovery code was used"
-        :description="`${claim.name ?? 'Someone'} used the printed code and will become a keeper on ${day(claim.readyAt)} unless a keeper cancels it. If you did not expect this, cancel it.`"
+        :description="`${claim.name ?? 'Someone'} used the printed code and will become a keeper on ${stampYearDay(claim.readyAt)} unless a keeper cancels it. If you did not expect this, cancel it.`"
         :actions="[{ label: 'Cancel it', onClick: () => cancelRecovery(claim.id) }]"
       />
 
@@ -350,12 +325,18 @@ useSeo({ title: 'A mantel you keep', description: 'Who keeps this mantel.', noin
         @done="load"
       />
       <!-- A keeper whose device cannot open the key can still ask the others. -->
-      <MantelChangeKey
+      <MantelProposal
         v-if="!mantel.rekeyDue && !changingKey && (canOpen || mantel.keepers.length > 1)"
+        kind="rekey"
         :mantel="mantel"
         :keepers="mantel.keepers.length"
         @done="keyChangeProposed"
-      />
+      >
+        Change the key if someone who should not have it may have {{ mantel.name }}'s key: a lost or
+        stolen device that was signed in, for instance, or a recovery code someone used before it
+        was replaced. A new recovery code does not help then; a new key does. Afterwards the old key
+        opens nothing kept here.
+      </MantelProposal>
 
       <section
         v-if="mantel.proposals.length"
@@ -434,12 +415,20 @@ useSeo({ title: 'A mantel you keep', description: 'Who keeps this mantel.', noin
         </UCard>
       </section>
 
-      <MantelClose
+      <MantelProposal
         v-if="!mantel.closedAt && !closing"
+        kind="close"
         :mantel="mantel"
         :keepers="mantel.keepers.length"
         @done="load"
-      />
+      >
+        Nobody can write to {{ mantel.name }}'s mantel afterwards, its keepers included. Letters
+        still on their way to it go back to whoever sent them, and everyone who writes to it is
+        told. What has arrived stays here: its keepers can still read it and keep a copy.
+        <template v-if="mantel.kind === 'child'">
+          It is still handed over to {{ mantel.name }} on its handover day.
+        </template>
+      </MantelProposal>
     </template>
   </div>
 </template>

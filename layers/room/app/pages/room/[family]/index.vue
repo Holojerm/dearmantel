@@ -50,7 +50,9 @@ watch(
 )
 const photos = computed(() => [...firstPage.value.photos, ...more.value])
 
-const failure = ref<string | null>(null)
+// One failure line for the page: saving an album runs through the action, and
+// loading more and deleting an album set it themselves.
+const { busy: savingName, failure, run } = useInlineAction()
 const loadingMore = ref(false)
 async function loadMore() {
   if (!cursor.value) return
@@ -116,12 +118,8 @@ const nameModalOpen = computed({
     if (!open) nameModal.value = null
   },
 })
-const savingName = ref(false)
-
-async function saveName(name: string) {
-  savingName.value = true
-  failure.value = null
-  try {
+function saveName(name: string) {
+  return run(async () => {
     if (nameModal.value === 'create') {
       const created = await $fetch<{ id: string }>(`${base}/albums`, {
         method: 'POST',
@@ -133,11 +131,7 @@ async function saveName(name: string) {
     }
     await refreshRoom()
     nameModal.value = null
-  } catch (caught) {
-    failure.value = apiErrorMessage(caught, 'Could not save that album.')
-  } finally {
-    savingName.value = false
-  }
+  }, 'Could not save that album.')
 }
 
 async function deleteAlbum() {
@@ -179,13 +173,7 @@ useSeo({ title: 'Family room', description: "A family's shared photos.", noindex
 
 <template>
   <div class="mx-auto flex max-w-3xl flex-col gap-6 py-8 sm:py-12">
-    <UAlert
-      v-if="error || !family"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      description="You are not in that family."
-    />
+    <FailureAlert v-if="error || !family" message="You are not in that family." />
 
     <template v-else>
       <WelcomeNote />
@@ -236,13 +224,7 @@ useSeo({ title: 'Family room', description: "A family's shared photos.", noindex
         icon="i-lucide-archive"
         description="This family is closed. Its photos stay here for its members; nothing new can be added."
       />
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="failure"
-      />
+      <FailureAlert :message="failure" />
 
       <RoomAlbumFilters
         :albums="albums"
