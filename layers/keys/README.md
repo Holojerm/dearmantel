@@ -18,6 +18,11 @@ such an account's first wrap is the passkey's, it has no password until it sets 
 cannot remove its last passkey. `SecondWayIn` on the mantel offers the other way in once per
 person per device: a password to a Face ID account, Face ID to a password account.
 
+Script injected into a page could read that private key, so every rendered page names a script
+nonce in place of `'unsafe-inline'` (pentest DP-15). That is core's job, not this layer's:
+`server/plugins/script-nonce.ts` and `shared/script-nonce.ts`, tested by
+`test/script-nonce.test.ts` and in a browser by `test/csp/csp.spec.ts`.
+
 ## Custodial mantels
 
 Custodial mantels (`layers/keys`): a child's or anniversary mantel has its own key pair, made
