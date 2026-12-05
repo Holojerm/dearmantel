@@ -32,6 +32,7 @@ import {
   type PrintJobState,
   type PrintProvider,
 } from '../server/utils/print-provider'
+import { gazetteMayBePosted, postableGazetteIds } from '../shared/utils/gazette-postable'
 import type { PostalAddress } from '../shared/utils/print-types'
 
 const db = drizzle(env.DB, { schema })
@@ -41,6 +42,8 @@ const LEES = 'aaaaaaaa-0000-4000-8000-000000000001'
 const STONES = 'bbbbbbbb-0000-4000-8000-000000000002'
 const NOW = new Date('2026-12-05T16:00:00Z')
 const LATER = new Date('2026-12-05T20:00:00Z')
+/** A month on, when November's gazette is two back. */
+const JANUARY = new Date('2027-01-05T16:00:00Z')
 
 const rose: PostalAddress = {
   name: 'Rose Lee',
@@ -144,7 +147,15 @@ async function ready(count = 3) {
   await saveReturnAddress(db, provider, 'ann', anns)
   if (household.status !== 'saved') throw new Error(household.status)
   const gazette = issue(count, files)
-  const made = await makeProof(db, deps, 'ann', gazette, request(gazette, household.address.id), 12)
+  const made = await makeProof(
+    db,
+    deps,
+    'ann',
+    gazette,
+    request(gazette, household.address.id),
+    12,
+    NOW,
+  )
   if (made.status !== 'made') throw new Error(made.status)
   return { provider, jobs, state, files, deps, gazette, household: household.address, ...made }
 }
@@ -254,12 +265,14 @@ describe('making the proof', () => {
     const household = await saveHousehold(db, provider, 'ann', LEES, rose)
     if (household.status !== 'saved') throw new Error(household.status)
     const asked = request(gazette, household.address.id)
-    expect(await makeProof(db, deps, 'bob', gazette, asked, 12)).toEqual({ status: 'no-household' })
-    expect(await makeProof(db, deps, 'ann', gazette, asked, 12)).toEqual({
+    expect(await makeProof(db, deps, 'bob', gazette, asked, 12, NOW)).toEqual({
+      status: 'no-household',
+    })
+    expect(await makeProof(db, deps, 'ann', gazette, asked, 12, NOW)).toEqual({
       status: 'no-return-address',
     })
     await saveReturnAddress(db, provider, 'ann', anns)
-    expect(await makeProof(db, deps, 'ann', issue(0, files), asked, 12)).toEqual({
+    expect(await makeProof(db, deps, 'ann', issue(0, files), asked, 12, NOW)).toEqual({
       status: 'empty',
     })
   })
@@ -287,7 +300,7 @@ describe('making the proof', () => {
 
   it('replaces the last proof of the issue, file and row', async () => {
     const { files, deps, gazette, household, proof } = await ready()
-    const again = await makeProof(db, deps, 'ann', gazette, request(gazette, household.id), 12)
+    const again = await makeProof(db, deps, 'ann', gazette, request(gazette, household.id), 12, NOW)
     if (again.status !== 'made') throw new Error(again.status)
     expect(files.has(`print/${LEES}/${proof.orderId}.pdf`)).toBe(false)
     expect(files.has(`print/${LEES}/${again.proof.orderId}.pdf`)).toBe(true)
@@ -299,13 +312,13 @@ describe('making the proof', () => {
   it('says which photos did not fit, and refuses more than the printer takes', async () => {
     const { files, deps, household } = await ready()
     const big = issue(30, files)
-    const made = await makeProof(db, deps, 'ann', big, request(big, household.id), 12)
+    const made = await makeProof(db, deps, 'ann', big, request(big, household.id), 12, NOW)
     if (made.status !== 'made') throw new Error(made.status)
     expect(made.proof.pageCount).toBe(4)
     expect(made.proof.leftOut.length).toBeGreaterThan(0)
 
     files.set(`room/${LEES}/${photoId(0)}.jpg`, new Uint8Array(PRINT_PHOTO_BYTES_MAX + 1))
-    expect(await makeProof(db, deps, 'ann', big, request(big, household.id), 12)).toEqual({
+    expect(await makeProof(db, deps, 'ann', big, request(big, household.id), 12, NOW)).toEqual({
       status: 'too-large',
     })
   })
@@ -315,7 +328,7 @@ describe('making the proof', () => {
     const before = files.size
     const wrong = { ...deps, render: async () => new TextEncoder().encode('<</Type /Page>>') }
     await expect(
-      makeProof(db, wrong, 'ann', gazette, request(gazette, household.id), 12),
+      makeProof(db, wrong, 'ann', gazette, request(gazette, household.id), 12, NOW),
     ).rejects.toThrow('gazette_page_mismatch')
     expect(files.size).toBe(before)
   })
@@ -365,7 +378,15 @@ describe('posting it', () => {
     })
     await saveReturnAddress(db, provider, 'bob', anns)
     if (bobs.status !== 'saved') throw new Error(bobs.status)
-    const his = await makeProof(db, deps, 'bob', gazette, request(gazette, bobs.address.id), 12)
+    const his = await makeProof(
+      db,
+      deps,
+      'bob',
+      gazette,
+      request(gazette, bobs.address.id),
+      12,
+      NOW,
+    )
     if (his.status !== 'made') throw new Error(his.status)
 
     const sink = { provider, store: deps.store, limit: 12 }
@@ -375,12 +396,22 @@ describe('posting it', () => {
     })
     expect(jobs).toHaveLength(1)
     // And no new proof for it either.
-    expect(await makeProof(db, deps, 'ann', gazette, request(gazette, household.id), 12)).toEqual({
+    expect(
+      await makeProof(db, deps, 'ann', gazette, request(gazette, household.id), 12, NOW),
+    ).toEqual({
       status: 'already',
     })
     // Another month to the same house is another gazette.
     const december = { ...gazette, id: '2026-12' }
-    const next = await makeProof(db, deps, 'ann', december, request(december, household.id), 12)
+    const next = await makeProof(
+      db,
+      deps,
+      'ann',
+      december,
+      request(december, household.id),
+      12,
+      JANUARY,
+    )
     expect(next.status).toBe('made')
   })
 
@@ -394,7 +425,7 @@ describe('posting it', () => {
       const home = await saveHousehold(db, provider, userId, LEES, { ...rose, line1 })
       await saveReturnAddress(db, provider, userId, anns)
       if (home.status !== 'saved') throw new Error(home.status)
-      return makeProof(db, deps, userId, gazette, request(gazette, home.address.id), 2)
+      return makeProof(db, deps, userId, gazette, request(gazette, home.address.id), 2, NOW)
     }
     const second = await next('bob', '9 Elm St')
     if (second.status !== 'made') throw new Error(second.status)
@@ -417,9 +448,8 @@ describe('posting it', () => {
     })
     const december = { ...gazette, id: '2026-12' }
     const home = (await listHouseholds(db, 'ann', LEES))[0]!
-    expect((await makeProof(db, deps, 'ann', december, request(december, home.id), 2)).status).toBe(
-      'made',
-    )
+    const later = await makeProof(db, deps, 'ann', december, request(december, home.id), 2, JANUARY)
+    expect(later.status).toBe('made')
   })
 
   it('goes back to a proof when the printer fails, and tries again under the same key', async () => {
@@ -451,6 +481,91 @@ describe('posting it', () => {
   })
 })
 
+describe('which month may be posted', () => {
+  it('is this month and the one before it, by the calendar in UTC', () => {
+    expect(postableGazetteIds(NOW)).toEqual(['2026-12', '2026-11'])
+    expect(postableGazetteIds(new Date('2026-12-01T00:00:00Z'))).toEqual(['2026-12', '2026-11'])
+    expect(postableGazetteIds(new Date('2026-11-30T23:59:59Z'))).toEqual(['2026-11', '2026-10'])
+    expect(postableGazetteIds(JANUARY)).toEqual(['2027-01', '2026-12'])
+    expect(gazetteMayBePosted('2026-10', NOW)).toBe(false)
+    expect(gazetteMayBePosted('2027-01', NOW)).toBe(false)
+  })
+
+  it('posts this month before it is over', async () => {
+    const { provider, jobs, deps, gazette, household } = await ready()
+    const december = { ...gazette, id: '2026-12' }
+    const made = await makeProof(db, deps, 'ann', december, request(december, household.id), 1, NOW)
+    if (made.status !== 'made') throw new Error(made.status)
+    const sink = { provider, store: deps.store, limit: 1 }
+    expect(await postProof(db, sink, 'ann', LEES, made.proof.orderId, NOW)).toEqual({
+      status: 'posted',
+    })
+    expect(jobs[0]!.description).toBe('Gazette 2026-12')
+  })
+
+  it('posts last month', async () => {
+    const { provider, jobs, deps, gazette, proof } = await ready()
+    expect(gazette.id).toBe(postableGazetteIds(NOW)[1])
+    const sink = { provider, store: deps.store, limit: 1 }
+    expect(await postProof(db, sink, 'ann', LEES, proof.orderId, NOW)).toEqual({ status: 'posted' })
+    expect(jobs[0]!.description).toBe('Gazette 2026-11')
+  })
+
+  it('refuses a month two back, to a paying family and to an admin alike', async () => {
+    const { provider, jobs, deps, gazette, household, proof } = await ready()
+    const october = { ...gazette, id: '2026-10' }
+    const asked = request(october, household.id)
+    for (const limit of [1, PRINT_HOUSEHOLDS_OPEN]) {
+      expect(await makeProof(db, deps, 'ann', october, asked, limit, NOW)).toEqual({
+        status: 'too-old',
+      })
+    }
+    expect(await db.$count(printOrders, eq(printOrders.issueId, '2026-10'))).toBe(0)
+
+    // A proof of November is still good in December, and too old in January.
+    const sink = { provider, store: deps.store, limit: PRINT_HOUSEHOLDS_OPEN }
+    expect(await postProof(db, sink, 'ann', LEES, proof.orderId, JANUARY)).toEqual({
+      status: 'too-old',
+    })
+    expect(jobs).toHaveLength(0)
+    expect(await listOrders(db, 'ann', LEES, '2026-11')).toEqual([])
+  })
+
+  it('posts each of the two to a household once, and not a second copy of either', async () => {
+    const { provider, jobs, deps, gazette, household, proof } = await ready()
+    const december = { ...gazette, id: '2026-12' }
+    const sink = { provider, store: deps.store, limit: 1 }
+    const early = await makeProof(
+      db,
+      deps,
+      'ann',
+      december,
+      request(december, household.id),
+      1,
+      NOW,
+    )
+    if (early.status !== 'made') throw new Error(early.status)
+    expect(await postProof(db, sink, 'ann', LEES, proof.orderId, NOW)).toEqual({ status: 'posted' })
+    expect(await postProof(db, sink, 'ann', LEES, early.proof.orderId, NOW)).toEqual({
+      status: 'posted',
+    })
+    expect(jobs.map((job) => job.description)).toEqual(['Gazette 2026-11', 'Gazette 2026-12'])
+
+    // Photos added later in December do not earn the household a second copy.
+    for (const issue of [gazette, december]) {
+      expect(await makeProof(db, deps, 'ann', issue, request(issue, household.id), 1, NOW)).toEqual(
+        {
+          status: 'already',
+        },
+      )
+    }
+    expect(
+      await makeProof(db, deps, 'ann', december, request(december, household.id), 1, JANUARY),
+    ).toEqual({ status: 'already' })
+    expect(jobs).toHaveLength(2)
+  })
+})
+
 describe('after it is posted', () => {
   it('stops a copy in time, and the issue may then be posted there again', async () => {
     const { provider, jobs, state, deps, gazette, household, proof } = await ready()
@@ -460,7 +575,7 @@ describe('after it is posted', () => {
     expect(await stopOrder(db, provider, 'ann', LEES, proof.orderId, NOW)).toBe('stopped')
     expect(await stopOrder(db, provider, 'ann', LEES, proof.orderId, NOW)).toBe('gone')
 
-    const again = await makeProof(db, deps, 'ann', gazette, request(gazette, household.id), 12)
+    const again = await makeProof(db, deps, 'ann', gazette, request(gazette, household.id), 12, NOW)
     if (again.status !== 'made') throw new Error(again.status)
     await postProof(db, sink, 'ann', LEES, again.proof.orderId, NOW)
     // The stopped letter must not answer for the new one at the printer.

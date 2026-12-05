@@ -138,6 +138,8 @@ export interface GazettePostView {
   issue: RoomIssue
   /** False when this person may not post a gazette; the rest is then empty. */
   allowed: boolean
+  /** The issues that may be posted now: this month's, then last month's. */
+  postable: string[]
   /** How many households the family may post this issue to, and how many it has. */
   limit: number
   posted: number
@@ -145,6 +147,15 @@ export interface GazettePostView {
   households: SavedAddress[]
   returnAddress: SavedAddress | null
   orders: PrintOrderView[]
+}
+
+/** What a page needs to offer posting, or to say why it cannot. */
+export interface MayPostView {
+  allowed: boolean
+  /** This month's issue, then last month's. */
+  postable: string[]
+  /** Copies this person has posted of the issue asked about. */
+  posted: number
 }
 
 export interface ProofView {

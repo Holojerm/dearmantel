@@ -126,5 +126,43 @@ test('a gazette on paper: found, curated by default, addressed, and honest witho
   await expect(ann.getByText('The proof could not be made.')).toBeVisible()
   await expect(ann.getByRole('button', { name: 'Print and post it' })).toHaveCount(0)
 
+  // This month's and last month's go by post. The same photo two months back
+  // still reads as a gazette, and says why it cannot be sent.
+  const before = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 15))
+  const olderId = before.toISOString().slice(0, 7)
+  const moveTo = (at: Date) =>
+    write('UPDATE room_photos SET created_at = ? WHERE family_id = ?', [
+      Math.floor(at.getTime() / 1000),
+      familyId,
+    ])
+  moveTo(before)
+  const tooOld = "Only this month's gazette and last month's can be posted on paper."
+  await open(ann, `/room/${familyId}/gazette/${olderId}`)
+  await expect(ann.getByText(tooOld)).toBeVisible()
+  await expect(ann.getByRole('link', { name: 'Post this gazette on paper' })).toHaveCount(0)
+  await open(ann, `/room/${familyId}/post/${olderId}`)
+  await expect(ann.getByText('stays in the room to read.')).toBeVisible()
+  await expect(ann.getByRole('button', { name: 'Make the proof' })).toHaveCount(0)
+  expect(await scanPage(ann)).toEqual([])
+  const late = await ann.request.post(`/api/print/${familyId}/gazette/${olderId}/proof`, {
+    data: { photoIds: [], leadId: null, householdId: crypto.randomUUID(), maxPages: 4 },
+    headers: { 'x-requested-with': 'fetch' },
+  })
+  expect(late.status()).toBe(409)
+
+  // And this month's can go before it is over: there is no gazette to read
+  // yet, so the way in is from the list of issues.
+  moveTo(now)
+  const thisMonth = now.toISOString().slice(0, 7)
+  await open(ann, `/room/${familyId}/gazette`)
+  await ann.getByRole('link', { name: "Post this month's gazette on paper" }).click()
+  await ann.waitForURL(`**/room/${familyId}/post/${thisMonth}`)
+  await expect(
+    ann.getByText('photos added later this month will not be in this copy'),
+  ).toBeVisible()
+  await expect(ann.getByRole('checkbox', { name: 'Print it' })).toBeChecked()
+  await expect(ann.getByRole('button', { name: 'Make the proof' })).toBeEnabled()
+  expect(await scanPage(ann)).toEqual([])
+
   await close()
 })

@@ -10,7 +10,7 @@ import * as schema from '~~/server/db/schema'
 
 import { forgetCheckins } from '../server/utils/room-checkins'
 import { registerRoomFamilies } from '../server/utils/room-families'
-import { listRoomIssues, readRoomIssue } from '../server/utils/room-issues'
+import { listRoomIssues, readRoomGazetteSoFar, readRoomIssue } from '../server/utils/room-issues'
 import { roomIssueIsOut, roomIssueLabel, roomIssuePeriod } from '../shared/utils/room-issue'
 import type { RoomFamily } from '../shared/utils/room-types'
 
@@ -143,6 +143,17 @@ describe('what is in an issue', () => {
     expect(await readRoomIssue(db, lees, '2026', NOW)).toBeNull()
     expect(await readRoomIssue(db, lees, '2026-09', NOW)).toBeNull()
     expect(await readRoomIssue(db, lees, 'latest', NOW)).toBeNull()
+  })
+
+  it('can be read as it stands before the month is over, for posting it early', async () => {
+    const soFar = (await readRoomGazetteSoFar(db, lees, '2026-11', NOW))!
+    expect(soFar).toMatchObject({ id: '2026-11', kind: 'gazette' })
+    expect(soFar.months[0]!.photos.map((entry) => entry.id)).toEqual(['nov-1'])
+    expect(await readRoomGazetteSoFar(db, lees, '2026-10', NOW)).toMatchObject({ id: '2026-10' })
+    // Not a month that has not begun, an empty one, or a year.
+    expect(await readRoomGazetteSoFar(db, lees, '2026-12', NOW)).toBeNull()
+    expect(await readRoomGazetteSoFar(db, lees, '2026-09', NOW)).toBeNull()
+    expect(await readRoomGazetteSoFar(db, lees, '2026', utc(2027, 1, 1))).toBeNull()
   })
 
   it('groups an almanac by month and shows a few photos of each', async () => {
