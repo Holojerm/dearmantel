@@ -245,6 +245,10 @@ NUXT_PUBLIC_POSTHOG_KEY = ""
 NUXT_STRIPE_PRODUCT_ID = ""
 NUXT_PUBLIC_STRIPE_PRICE_MONTHLY = ""
 NUXT_PUBLIC_STRIPE_PRICE_YEARLY = ""
+# The lower prices of a further household in a family that already has one.
+# Empty = a further household pays the two prices above.
+NUXT_PUBLIC_STRIPE_PRICE_MONTHLY_FURTHER = ""
+NUXT_PUBLIC_STRIPE_PRICE_YEARLY_FURTHER = ""
 
 # ─── Preview environment ─────────────────────────────────────────────────────
 #

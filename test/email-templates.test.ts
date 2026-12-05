@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { noteEmail, subscribeConfirmEmail } from '../server/utils/email-notes'
-import { feedbackReplyEmail } from '../server/utils/email-templates'
+import { feedbackReplyEmail, gazetteRenewalEmail } from '../server/utils/email-templates'
 
 const BRAND = { appName: 'My App', appUrl: 'https://example.com' }
 
@@ -88,5 +88,33 @@ describe('feedbackReplyEmail', () => {
     const email = feedbackReplyEmail(BRAND, { reply: 'Thanks!', originalMessage: 'Hello' })
     expect(email.text).not.toContain('<')
     expect(email.text).toContain('Thanks!')
+  })
+})
+
+describe('gazetteRenewalEmail', () => {
+  const opts = {
+    name: 'Ada',
+    familyName: 'The Lees',
+    renewsAt: new Date('2027-12-18T02:30:00Z'),
+    amount: '$90',
+    url: 'https://example.com/room/f1/gazette/post',
+  }
+
+  it('says the day, the amount, and that cancelling is one button on the gazette page', () => {
+    const email = gazetteRenewalEmail(BRAND, opts)
+    expect(email.subject).toBe('The gazette by post renews on Saturday, December 18, 2027')
+    expect(email.text).toContain(
+      'Ada, the yearly gazette by post you pay for in The Lees renews on Saturday, December 18, 2027.',
+    )
+    expect(email.text).toContain('Your card is charged $90 that day, plus tax where it applies')
+    expect(email.text).toContain('cancelling is one button on the gazette page of your family room')
+    expect(email.text).toContain('Open the gazette page: https://example.com/room/f1/gazette/post')
+    expect(email.html).toContain('href="https://example.com/room/f1/gazette/post"')
+  })
+
+  it('leaves the family out when the payer is no longer in it', () => {
+    const email = gazetteRenewalEmail(BRAND, { ...opts, familyName: null })
+    expect(email.text).toContain('the yearly gazette by post you pay for renews on')
+    expect(email.html).not.toContain(' in  ')
   })
 })

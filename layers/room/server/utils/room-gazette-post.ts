@@ -23,6 +23,7 @@ import {
   GAZETTE_ADDRESS_KEPT_DAYS,
   type GazetteHousehold,
   type GazetteHouseholdState,
+  type GazettePlanId,
 } from '../../shared/utils/room-gazette-post'
 import type { RoomDb } from './room-families'
 
@@ -47,6 +48,9 @@ export interface NewGazetteHousehold {
   /** The Stripe subscription, `sub_…`. */
   billingRef: string
   shipping: GazetteShipping
+  /** What the checkout route sold: the plan and its Stripe price. */
+  plan?: GazettePlanId | null
+  priceId?: string | null
 }
 
 /**
@@ -73,6 +77,8 @@ export async function recordGazetteHousehold(
       region: state || null,
       postalCode,
       country,
+      plan: input.plan ?? null,
+      priceId: input.priceId ?? null,
     })
     .onConflictDoNothing({ target: households.billingRef })
     .returning({ id: households.id })
@@ -132,11 +138,11 @@ export async function gazetteHouseholdsPaidBy(
 }
 
 /**
- * The entitlement the room reads: true while any household of this family has
- * a running subscription to the gazette by post, whoever pays for it. A family
- * for which this is true has no photo cap.
+ * True while any household of this family has a running subscription to the
+ * gazette by post, whoever pays for it. A household started while this is true
+ * is a further household and pays the lower price (room-gazette-plans.ts).
  */
-export async function roomPhotoCapLifted(db: RoomDb, familyId: string): Promise<boolean> {
+export async function familyGazetteRunning(db: RoomDb, familyId: string): Promise<boolean> {
   const [row] = await db
     .select({ id: households.id })
     .from(households)
@@ -145,6 +151,12 @@ export async function roomPhotoCapLifted(db: RoomDb, familyId: string): Promise<
     .limit(1)
   return Boolean(row)
 }
+
+/**
+ * The entitlement the room reads: a family with a running subscription to the
+ * gazette by post has no photo cap.
+ */
+export const roomPhotoCapLifted = familyGazetteRunning
 
 /**
  * Delete the households whose subscription ended more than

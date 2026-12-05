@@ -23,6 +23,7 @@ const ACTION_URL: Record<EmailName, (data: Record<string, unknown>) => string> =
   'account-deleted': (d) => `${d.appUrl}`,
   'feedback-reply': (d) => `${d.appUrl}`,
   'family-invite': (d) => String(d.url),
+  'gazette-renewal': (d) => String(d.url),
   invite: (d) => String(d.url),
   'mantel-invite': (d) => String(d.url),
   'news-invite': (d) => String(d.url),

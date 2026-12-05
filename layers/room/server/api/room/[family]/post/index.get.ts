@@ -8,24 +8,25 @@ import { checkoutOptionsFromConfig } from '#layers/billing/server/utils/stripe-p
 
 import type { GazettePost } from '../../../../../shared/utils/room-gazette-post'
 import { requireRoom } from '../../../../utils/room-access'
-import { gazettePlans } from '../../../../utils/room-gazette-plans'
-import { gazetteHouseholdsPaidBy } from '../../../../utils/room-gazette-post'
+import { gazetteOffer } from '../../../../utils/room-gazette-plans'
+import { familyGazetteRunning, gazetteHouseholdsPaidBy } from '../../../../utils/room-gazette-post'
 
 export default defineEventHandler(async (event): Promise<GazettePost> => {
   const { user, family } = await requireRoom(event)
   const config = useRuntimeConfig(event)
-  const plans = family.closed
-    ? []
-    : await gazettePlans({
+  const offer = family.closed
+    ? { plans: [], further: false, furtherPlans: [] }
+    : await gazetteOffer({
         secretKey: config.stripe.secretKey,
         apiBase: config.stripe.apiBase,
         prices: config.public,
+        familyRunning: await familyGazetteRunning(db, family.id),
       })
   const mine = await gazetteHouseholdsPaidBy(db, family.id, user.id)
   return {
     family,
-    available: plans.length > 0,
-    plans,
+    available: offer.plans.length > 0,
+    ...offer,
     countries: checkoutOptionsFromConfig(config.billing).shippingCountries,
     mine: mine.map(({ billingRef: _ref, ...household }) => household),
   }

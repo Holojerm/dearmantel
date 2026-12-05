@@ -93,6 +93,14 @@ export const roomGazetteHouseholds = sqliteTable(
     region: text('region'),
     postalCode: text('postal_code').notNull(),
     country: text('country').notNull(),
+    // What was bought, as the checkout route chose it: `monthly` or `yearly`,
+    // and the Stripe price. Billing's row holds neither. Null on a household
+    // from before these columns.
+    plan: text('plan'),
+    priceId: text('price_id'),
+    // The renewal day the payer was last reminded of, so a yearly renewal is
+    // announced once (room-gazette-renewal.ts).
+    renewalRemindedFor: integer('renewal_reminded_for', { mode: 'timestamp' }),
     createdAt: createdAt(),
   },
   (table) => [

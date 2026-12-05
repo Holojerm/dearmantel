@@ -5,4 +5,16 @@
 // through server/utils/room-families.ts.
 export default defineNuxtConfig({
   $meta: { name: 'room' },
+  runtimeConfig: {
+    public: {
+      // The gazette by post for a further household of a family that already
+      // has one: its own, lower Stripe prices (price_…), a month and a year.
+      // Billing grants for them because of their names
+      // (layers/billing/server/utils/stripe-prices.ts › PriceConfig). Empty =
+      // a further household pays what the first one does.
+      // NUXT_PUBLIC_STRIPE_PRICE_MONTHLY_FURTHER, NUXT_PUBLIC_STRIPE_PRICE_YEARLY_FURTHER.
+      stripePriceMonthlyFurther: '',
+      stripePriceYearlyFurther: '',
+    },
+  },
 })
