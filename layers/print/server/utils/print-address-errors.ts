@@ -1,18 +1,19 @@
 // Turns the printer's verdict on an address into what the form says.
 
-import type { SavedAddress } from '../../shared/utils/print-types'
-import type { SaveAddressResult } from './print-addresses'
+import type { AddressRefusal } from './print-addresses'
 import { PrintProviderError } from './print-provider'
 
-const REFUSALS: Record<Exclude<SaveAddressResult['status'], 'saved'>, [number, string]> = {
+const REFUSALS: Record<AddressRefusal['status'], [number, string]> = {
+  'has-one': [409, 'They have an address on file already. Only they can change it.'],
   'missing-unit': [422, 'That building needs a flat or unit number. Add it on the second line.'],
   'unknown-unit': [422, 'The post office does not know that flat or unit number. Check it.'],
   undeliverable: [422, 'The post office does not deliver to that address. Check it and try again.'],
-  'too-many': [409, 'That is as many households as one person can keep. Remove one first.'],
 }
 
-export async function refuseAddress(save: () => Promise<SaveAddressResult>): Promise<SavedAddress> {
-  let result: SaveAddressResult
+export async function refuseAddress<T extends { status: 'saved' }>(
+  save: () => Promise<T | AddressRefusal>,
+): Promise<T> {
+  let result: T | AddressRefusal
   try {
     result = await save()
   } catch (error) {
@@ -23,7 +24,7 @@ export async function refuseAddress(save: () => Promise<SaveAddressResult>): Pro
       message: 'The address could not be checked just now. Try again.',
     })
   }
-  if (result.status === 'saved') return result.address
-  const [statusCode, message] = REFUSALS[result.status]
+  if (result.status === 'saved') return result as T
+  const [statusCode, message] = REFUSALS[(result as AddressRefusal).status]
   throw createError({ statusCode, message })
 }

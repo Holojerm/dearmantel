@@ -1,8 +1,8 @@
 // Makes the proof of a gazette: the exact PDF that will be printed, kept
 // until the person posts it or for a day. The row beside it names the issue
-// and the household; the photos are only ever in the file.
+// and the member it goes to; the photos are only ever in the file.
 
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, or } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
 import type { RoomIssue } from '#layers/room/shared/utils/room-issue'
@@ -14,7 +14,7 @@ import { gazetteMayBePosted } from '../../shared/utils/gazette-postable'
 import type { ProofRequest, ProofView } from '../../shared/utils/print-types'
 import { gazetteHtml, type GazettePhoto } from './gazette-html'
 import { pdfPageCount, toBase64 } from './pdf-renderer'
-import { addressKey, findHousehold, findReturnAddress } from './print-addresses'
+import { addressKey, findAddress } from './print-addresses'
 import { householdsPosted } from './print-orders'
 
 /** Object storage, as much of it as print needs. */
@@ -43,7 +43,8 @@ export type ProofResult =
   | {
       status:
         | 'too-old'
-        | 'no-household'
+        | 'not-recipient'
+        | 'no-address'
         | 'no-return-address'
         | 'already'
         | 'limit'
@@ -57,17 +58,24 @@ export async function makeProof(
   userId: string,
   issue: RoomIssue,
   request: ProofRequest,
-  /** How many households the family may post an issue to. */
-  limit: number,
+  allowance: {
+    /** How many households the family may post an issue to. */
+    limit: number
+    /** The members it may be posted to (print-recipients.ts). */
+    recipients: string[]
+  },
   now: Date,
 ): Promise<ProofResult> {
   const { printOrders } = tables
+  const { limit } = allowance
   if (!gazetteMayBePosted(issue.id, now)) return { status: 'too-old' }
   const familyId = issue.family.id
-  const household = await findHousehold(db, userId, familyId, request.householdId)
-  if (!household) return { status: 'no-household' }
-  if (!(await findReturnAddress(db, userId))) return { status: 'no-return-address' }
-  const key = await addressKey(familyId, household)
+  if (!allowance.recipients.includes(request.recipientId)) return { status: 'not-recipient' }
+  // The member's own address as it is now; the poster is never shown it.
+  const to = await findAddress(db, request.recipientId)
+  if (!to) return { status: 'no-address' }
+  if (!(await findAddress(db, userId))) return { status: 'no-return-address' }
+  const key = await addressKey(familyId, to)
   const [taken] = await db
     .select({ id: printOrders.id })
     .from(printOrders)
@@ -75,7 +83,11 @@ export async function makeProof(
       and(
         eq(printOrders.familyId, familyId),
         eq(printOrders.issueId, issue.id),
-        eq(printOrders.addressKey, key),
+        // One copy to an address, and one to a member who has moved since.
+        or(
+          eq(printOrders.addressKey, key),
+          and(eq(printOrders.recipientId, request.recipientId), isNotNull(printOrders.addressKey)),
+        ),
       ),
     )
   if (taken) return { status: 'already' }
@@ -159,7 +171,7 @@ export async function makeProof(
     familyId,
     issueId: issue.id,
     userId,
-    householdId: household.id,
+    recipientId: request.recipientId,
     proofKey: proofKey(familyId, orderId),
     pageCount,
     status: 'proof',

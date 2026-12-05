@@ -19,7 +19,7 @@ const dayOf = (date: Date) =>
 interface Common {
   /** Who is written to. */
   name: string
-  /** The name the gazette is posted to. */
+  /** The family member the gazette is posted to, by the name they chose there. */
   recipient: string
   /** The day paying changes hands, or would have. */
   day: Date

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One month's gazette for every room a person posts from, on one page:
-// choose each room's photos and household, make a proof of each, read them,
+// choose each room's photos and who it goes to, make a proof of each, read them,
 // then one step that hands over every room whose proof was opened. Each room
 // goes through its own routes, so a room that cannot go never holds up the
 // others, and nothing can be posted here that its own page would refuse.
@@ -43,7 +43,7 @@ const rooms = found.map((room, index) =>
 )
 type Room = (typeof rooms)[number]
 
-// The printer's mode and the return address are the person's, the same in every room.
+// The printer's mode and the person's own address are the same in every room.
 const any = computed(() => rooms.find((room) => room.gazette.view)?.gazette.view ?? null)
 const refreshAll = () => Promise.all(rooms.map((room) => room.gazette.refresh()))
 
@@ -54,9 +54,9 @@ const pageChoices = GAZETTE_PAGE_CHOICES.map((pages) => ({
 }))
 const pages = (room: Room) => count(room.gazette.proof?.pageCount ?? 0, 'page', 'pages')
 
-/** Photos, pages and a household can be chosen: nothing stands in the way but what is typed here. */
+/** Photos, pages and who it goes to can be chosen: nothing stands in the way but an address. */
 const choosing = (room: Room) =>
-  [null, 'no-household', 'no-return-address'].includes(room.gazette.stopped)
+  [null, 'no-address', 'no-return-address'].includes(room.gazette.stopped)
 const open = (room: Room) =>
   room.gazette.stopped === null && !room.out && room.gazette.chosen.length > 0
 const toProof = computed(() => rooms.filter((room) => open(room) && !room.gazette.proof))
@@ -67,7 +67,7 @@ const unread = computed(() => proofed.value.filter((room) => !room.gazette.proof
 /** Where one room's gazette stands, in a sentence. */
 function standing(room: Room): string {
   const gazette = room.gazette
-  const to = gazette.household?.name
+  const to = gazette.recipient?.name
   if (gazette.busy === 'proof') return 'Making the proof.'
   if (gazette.busy === 'post') return 'On its way to the printer.'
   switch (gazette.stopped) {
@@ -78,15 +78,17 @@ function standing(room: Room): string {
     case 'too-old':
       return "Only this month's gazette and last month's can be posted on paper."
     case 'posted':
-      return `It has gone to the printer for ${to}. Each household gets one copy of an issue.`
+      return `It has gone to the printer for ${to}. Each person gets one copy of an issue.`
     case 'full':
       return 'It has gone to every household the family may post it to.'
     case 'printer-off':
       return 'The printer is not set up yet. Nothing can be posted.'
-    case 'no-household':
-      return 'No household yet. Add one under this room, above.'
+    case 'no-recipient':
+      return 'Nobody in this family has the gazette by post paid for them yet.'
+    case 'no-address':
+      return 'Nobody it can go to has an address on file yet.'
     case 'no-return-address':
-      return 'Add your return address first.'
+      return 'Add your own address first.'
   }
   if (room.out) return 'Left out this time. Nothing is posted for this room.'
   if (!gazette.chosen.length) return 'No photo is chosen, so nothing is posted for this room.'
@@ -143,7 +145,8 @@ useSeo({
     </header>
     <WhoReads>
       Everyone in a family sees its room, and we could read it. A gazette you post is also read by
-      the printer. Only you see the addresses you type here.
+      the printer, Lob, which gets the address each goes to and yours. You see who each goes to and
+      their state; only they see their address.
     </WhoReads>
 
     <p v-if="!rooms.length" class="font-serif text-lg text-toned">
@@ -167,7 +170,7 @@ useSeo({
       />
       <p v-if="unfinished" class="text-default">
         {{ label }} is not over. Each copy prints the photos chosen now: photos added later this
-        month will not be in this copy, and each household gets one copy of a month.
+        month will not be in this copy, and each person gets one copy of a month.
       </p>
 
       <section
@@ -227,12 +230,11 @@ useSeo({
                   Let it run longer, or leave others out.
                 </template>
               </p>
-              <PrintHouseholds
-                v-model:household-id="room.gazette.householdId"
+              <PrintRecipients
+                v-model:recipient-id="room.gazette.recipientId"
                 sub
                 :family-id="room.id"
-                :households="room.gazette.view.households"
-                @changed="room.gazette.refresh()"
+                :recipients="room.gazette.view.recipients"
               />
             </template>
           </template>
@@ -241,26 +243,31 @@ useSeo({
           <!-- A copy that has gone is said by its own card, above. -->
           <p v-if="room.gazette.stopped !== 'posted'" class="text-muted">{{ standing(room) }}</p>
           <p v-else-if="!room.gazette.full" class="text-muted">
-            Another household of this room can still be sent this issue. Choose it or add it here.
+            Someone else in this room can still be sent this issue. Choose them here.
           </p>
-          <PrintHouseholds
+          <PrintRecipients
             v-if="room.gazette.stopped === 'posted' && !room.gazette.full && room.gazette.view"
-            v-model:household-id="room.gazette.householdId"
+            v-model:recipient-id="room.gazette.recipientId"
             sub
             :family-id="room.id"
-            :households="room.gazette.view.households"
-            @changed="room.gazette.refresh()"
+            :recipients="room.gazette.view.recipients"
           />
         </template>
       </section>
 
-      <PrintReturnAddress
+      <PrintMyAddress
         v-if="any?.allowed"
         class="border-t border-default pt-8"
         :family-id="rooms[0]!.id"
-        :return-address="any.returnAddress"
+        :address="any.myAddress"
+        heading="Your address, on the envelope"
         @changed="refreshAll()"
-      />
+      >
+        <p class="text-muted">
+          Your own name and address go on every envelope, so each arrives as post from you, and
+          comes back to you if it cannot be delivered. It has to be in the United States.
+        </p>
+      </PrintMyAddress>
 
       <section
         aria-labelledby="proofs-heading"
@@ -339,7 +346,7 @@ useSeo({
       </section>
 
       <PrintConfirmAll
-        v-if="any?.returnAddress"
+        v-if="any?.myAddress"
         v-model:open="confirming"
         :label="label"
         :going="
@@ -347,11 +354,11 @@ useSeo({
             id: room.id,
             name: room.name,
             pages: pages(room),
-            household: room.gazette.household!,
+            recipient: room.gazette.recipient!,
           }))
         "
         :unread="unread.map((room) => room.name)"
-        :return-name="any.returnAddress.name"
+        :return-name="any.myAddress.name"
         :test="any.mode === 'test'"
         @post="postAll()"
       />

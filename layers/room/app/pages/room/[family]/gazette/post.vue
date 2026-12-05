@@ -1,9 +1,11 @@
 <script setup lang="ts">
-// The gazette by post: a printed gazette posted to one household each month.
-// One person pays for a household; nobody else in the family has to. The page
-// shows a person the households they pay for, address and all, and of the
-// running households others pay for only the name each is posted to and who
-// pays, so that they can take over paying (RoomGazetteTakeover).
+// The gazette by post: a printed gazette posted to someone in the family each
+// month, at their own saved address. One person pays for a household; nobody
+// else in the family has to. Of every household, whoever pays, the page shows
+// who it is posted to by name and the state of their address, never the
+// address; of the running households others pay for, also who pays, so that
+// they can take over paying (RoomGazetteTakeover). A person's own address is
+// the one thing shown whole, to them.
 import type { GazettePost } from '../../../../../shared/utils/room-gazette-post'
 
 definePageMeta({ middleware: 'auth' })
@@ -20,6 +22,7 @@ const returned = computed(() => {
   const value = route.query.checkout
   return value === 'success' || value === 'canceled' || value === 'taken' ? value : null
 })
+const you = computed(() => data.value?.recipients.find((person) => person.you)?.id ?? null)
 const waiting = computed(() => returned.value === 'success' && !data.value?.mine.length)
 const takingOver = computed(
   () =>
@@ -29,7 +32,7 @@ const takingOver = computed(
 
 useSeo({
   title: 'The gazette by post',
-  description: "A family room's gazette, printed and posted to one household each month.",
+  description: "A family room's gazette, printed and posted to someone in the family each month.",
   noindex: true,
 })
 </script>
@@ -52,8 +55,8 @@ useSeo({
       <RoomTabs :family-id="familyId" />
       <RoomNotice />
       <p class="font-serif text-lg text-toned">
-        Each month's gazette, printed and posted to one household. One person pays for a household.
-        Nobody else in the family pays, and reading the gazette here stays free.
+        Each month's gazette, printed and posted to someone in the family. One person pays for each
+        copy. Nobody else in the family pays, and reading the gazette here stays free.
       </p>
 
       <UAlert
@@ -94,6 +97,7 @@ useSeo({
           :family-id="familyId"
           :household="household"
           :members="data.members"
+          :you="you"
           @changed="refresh()"
         />
       </section>
@@ -112,8 +116,8 @@ useSeo({
           @changed="refresh()"
         />
         <WhoReads>
-          Everyone in this family sees the name a gazette is posted to and who pays for it. Only
-          whoever pays sees the address.
+          Everyone in this family sees who a gazette is posted to, the state of their address, and
+          who pays for it. Only the person it is posted to sees their address.
         </WhoReads>
       </section>
 
@@ -121,15 +125,23 @@ useSeo({
         v-if="data.available"
         :family-id="familyId"
         :plans="data.plans"
-        :countries="data.countries"
+        :recipients="data.recipients"
         :another="data.mine.length > 0"
         :further="data.further"
         :pays-already="data.paysAlready"
         :further-plans="data.furtherPlans"
+        @changed="refresh()"
       />
       <p v-else-if="!data.mine.length && !data.others.length" class="font-serif text-lg text-toned">
         The gazette by post is not for sale yet.
       </p>
+
+      <PrintMyAddress :family-id="familyId" :address="data.myAddress" @changed="refresh()">
+        <p class="text-muted">
+          Where a gazette paid for you is posted, in the United States. If someone in the family
+          added it for you, it is yours now: change it or remove it here.
+        </p>
+      </PrintMyAddress>
     </template>
   </div>
 </template>

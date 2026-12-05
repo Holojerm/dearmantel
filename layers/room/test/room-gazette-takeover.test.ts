@@ -67,15 +67,6 @@ const prices = {
   stripePriceYearlyFurther: 'price_y2',
 }
 const CATALOGUE = priceCatalogue(prices)
-const shipping = {
-  name: 'Robert Lee',
-  line1: '1 Example Street',
-  line2: null,
-  city: 'Springfield',
-  state: 'NY',
-  postalCode: '10001',
-  country: 'US',
-}
 
 // What the room asked of Stripe and of the mail, in order.
 let calls: string[]
@@ -200,7 +191,7 @@ async function annsHousehold(billingRef = 'sub_old', familyId = LEES) {
     familyId,
     paidBy: 'ann',
     billingRef,
-    shipping,
+    forUser: 'rob',
     plan: 'monthly',
     priceId: 'price_m',
   })
@@ -311,7 +302,7 @@ describe("the new payer's price", () => {
       familyId: STONES,
       paidBy: 'bob',
       billingRef: 'sub_bobs',
-      shipping,
+      forUser: 'rob',
     })
     await deliver(
       subscriptionEvent('created', { ...OLD, id: 'sub_bobs', userId: 'bob' }, NOW - DAY),
@@ -354,7 +345,7 @@ describe('a takeover is scheduled', () => {
         other: 'bob',
         toOldPayer: true,
         familyId: LEES,
-        recipient: 'Robert Lee',
+        forUser: 'rob',
         startsAt: new Date(END),
         renews: true,
       },
@@ -470,7 +461,7 @@ describe('the hand-over day', () => {
     expect(await takeover()).toMatchObject({ state: 'done' })
     expect(await gazetteHouseholdsPaidBy(db, LEES, 'ann')).toEqual([])
     const [mine] = await gazetteHouseholdsPaidBy(db, LEES, 'bob')
-    expect(mine).toMatchObject({ id, state: 'running', line1: '1 Example Street', renews: true })
+    expect(mine).toMatchObject({ id, state: 'running', forUser: 'rob', renews: true })
     expect(await payerGazetteRunning(db, 'bob')).toBe(true)
     expect(await payerGazetteRunning(db, 'ann')).toBe(false)
     // Nothing was asked of Stripe on the day, and nobody is mailed about it.
@@ -595,7 +586,7 @@ describe('undoing it before the day', () => {
     expect(told).toMatchObject([{ kind: 'withdrawn', to: 'ann' }])
   })
 
-  it('happens by itself when the old payer deletes their account, which takes the address', async () => {
+  it('happens by itself when the old payer deletes their account, which takes the household', async () => {
     const id = await annsHousehold()
     await bobTakesOver(id)
     calls = []
@@ -607,7 +598,7 @@ describe('undoing it before the day', () => {
     )
     expect(calls).toEqual(['cancel:sub_new'])
     expect(await takeover()).toMatchObject({ state: 'undone' })
-    expect(told).toMatchObject([{ kind: 'ended', to: 'bob', recipient: null }])
+    expect(told).toMatchObject([{ kind: 'ended', to: 'bob', forUser: null }])
   })
 
   it('happens by itself when the household ends early: there is nothing to take over', async () => {
@@ -627,7 +618,7 @@ describe('undoing it before the day', () => {
 })
 
 describe('forgetting', () => {
-  it('deletes a settled takeover once an address would be gone too, never a waiting one', async () => {
+  it('deletes a settled takeover once an ended household would be gone too, never a waiting one', async () => {
     const id = await annsHousehold()
     await bobTakesOver(id)
     expect(await purgeGazetteTakeovers(db, { now: NOW + 400 * DAY })).toMatchObject({ count: 0 })
@@ -650,7 +641,9 @@ describe('what the paying page shows', () => {
         ['ann', 'Ann'],
         ['bob', 'Bob'],
         ['cat', 'Cat'],
+        ['rob', 'Robert'],
       ]),
+      states: new Map([['rob', 'NY']]),
       offer: async (further) => ({
         plans: [{ id: 'monthly', amount: further ? 500 : 900, currency: 'usd' }],
         further,
@@ -658,13 +651,13 @@ describe('what the paying page shows', () => {
       price: async () => ({ amount: 900, currency: 'usd' }),
     })
 
-  it('offers a member the household at their price, by name and payer, never the address', async () => {
+  it('offers a member the household at their price, by who it is for, their state and payer, never the address', async () => {
     const id = await annsHousehold()
     const { others, waiting } = await view('bob')
     expect(others).toEqual([
       {
         id,
-        recipient: 'Robert Lee',
+        for: { id: 'rob', name: 'Robert', addressState: 'NY' },
         paidBy: 'Ann',
         until: new Date(END).toISOString(),
         takeover: 'open',
