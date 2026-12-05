@@ -4,7 +4,9 @@
 //
 // The body names a plan and whether to renew, never a price or a family: the
 // price comes from this server's config and the family from the address, after
-// the membership check. Paying grants nothing by itself; the household is kept
+// the membership check. Which of a plan's two prices is decided here too: the
+// lower one when a household of this family already has a running subscription
+// (room-gazette-plans.ts). Paying grants nothing by itself; the household is kept
 // when Stripe's webhook says the checkout was paid.
 //
 // The body says whether it renews; the page starts with renewal on (owner,
@@ -21,11 +23,17 @@ import {
   StripeApiError,
   createCheckoutSession,
 } from '#layers/billing/server/utils/stripe-api'
-import { checkoutOptionsFromConfig, priceForPlan } from '#layers/billing/server/utils/stripe-prices'
+import { checkoutOptionsFromConfig } from '#layers/billing/server/utils/stripe-prices'
 import { logEvent } from '#server/utils/log'
 
 import { requireRoom } from '../../../../utils/room-access'
-import { GAZETTE_FAMILY_KEY } from '../../../../utils/room-gazette-checkout'
+import {
+  GAZETTE_FAMILY_KEY,
+  GAZETTE_PLAN_KEY,
+  GAZETTE_PRICE_KEY,
+} from '../../../../utils/room-gazette-checkout'
+import { gazettePriceId } from '../../../../utils/room-gazette-plans'
+import { familyGazetteRunning } from '../../../../utils/room-gazette-post'
 
 const bodySchema = z.object({
   plan: z.enum(['monthly', 'yearly']),
@@ -52,8 +60,8 @@ export default defineEventHandler(async (event) => {
 
   const config = useRuntimeConfig(event)
   const secretKey = config.stripe.secretKey
-  const price = priceForPlan(config.public, plan)
-  if (!secretKey || !price) {
+  const priceId = gazettePriceId(config.public, plan, await familyGazetteRunning(db, family.id))
+  if (!secretKey || !priceId) {
     throw createError({
       statusCode: 503,
       message: 'The gazette by post is not for sale yet.',
@@ -68,14 +76,19 @@ export default defineEventHandler(async (event) => {
       secretKey,
       apiBase: config.stripe.apiBase,
       mode: 'subscription',
-      priceId: price.priceId,
+      priceId,
       userId: user.id,
       customerId: overview.providerCustomerId,
       customerEmail: user.email,
       successUrl: `${back}?checkout=success`,
       cancelUrl: `${back}?checkout=canceled`,
       ...checkoutOptionsFromConfig(config.billing),
-      metadata: { [GAZETTE_FAMILY_KEY]: family.id, ...(renew ? {} : { renew: RENEW_OFF }) },
+      metadata: {
+        [GAZETTE_FAMILY_KEY]: family.id,
+        [GAZETTE_PLAN_KEY]: plan,
+        [GAZETTE_PRICE_KEY]: priceId,
+        ...(renew ? {} : { renew: RENEW_OFF }),
+      },
       submitMessage: (renew ? RENEWS : ONCE)[plan],
     })
     return { url: session.url }

@@ -13,6 +13,9 @@ import { recordGazetteHousehold } from './room-gazette-post'
 
 /** The session metadata key that names the family a gazette checkout is for. */
 export const GAZETTE_FAMILY_KEY = 'gazetteFamily'
+/** The plan (`monthly`, `yearly`) and the Stripe price the checkout route sold. */
+export const GAZETTE_PLAN_KEY = 'gazettePlan'
+export const GAZETTE_PRICE_KEY = 'gazettePrice'
 
 export async function gazetteCheckoutCompleted(
   db: RoomDb,
@@ -27,11 +30,14 @@ export async function gazetteCheckoutCompleted(
     throw new Error('a gazette checkout names a family its payer is not in')
   }
   if (!checkout.shipping) throw new Error('a gazette checkout came without an address')
+  const plan = checkout.metadata[GAZETTE_PLAN_KEY]
   const result = await recordGazetteHousehold(db, {
     familyId,
     paidBy: checkout.userId,
     billingRef: checkout.subscriptionId,
     shipping: checkout.shipping,
+    plan: plan === 'monthly' || plan === 'yearly' ? plan : null,
+    priceId: checkout.metadata[GAZETTE_PRICE_KEY] || null,
   })
   if (result === 'incomplete') throw new Error('a gazette checkout came with half an address')
   return result

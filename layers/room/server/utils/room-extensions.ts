@@ -32,6 +32,8 @@ export interface AccountExportGazetteHousehold {
   region: string | null
   postalCode: string
   country: string
+  /** `monthly` or `yearly`. */
+  plan: string | null
   createdAt: string
 }
 
@@ -101,10 +103,16 @@ export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomSt
         .from(roomGazetteHouseholds)
         .where(eq(roomGazetteHouseholds.paidBy, userId))
         .orderBy(roomGazetteHouseholds.createdAt, roomGazetteHouseholds.id)
-      return rows.map(({ paidBy: _payer, billingRef: _ref, createdAt, ...household }) => ({
-        ...household,
-        createdAt: createdAt.toISOString(),
-      }))
+      return rows.map(
+        ({
+          paidBy: _payer,
+          billingRef: _ref,
+          priceId: _price,
+          renewalRemindedFor: _reminded,
+          createdAt,
+          ...household
+        }) => ({ ...household, createdAt: createdAt.toISOString() }),
+      )
     },
   })
 

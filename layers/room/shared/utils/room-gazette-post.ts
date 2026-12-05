@@ -42,7 +42,18 @@ export interface GazettePost {
   family: RoomFamily
   /** False when nothing is for sale here: no prices are set. */
   available: boolean
+  /** What a household started now would be charged. */
   plans: GazettePlan[]
+  /**
+   * True when `plans` are the lower prices of a further household: a household
+   * of this family already has a running subscription, whoever pays for it.
+   */
+  further: boolean
+  /**
+   * What a further household would be charged, where that is less than
+   * `plans`. Empty when `plans` already are those prices.
+   */
+  furtherPlans: GazettePlan[]
   /** ISO codes of the countries it can be posted to. */
   countries: string[]
   /** The households this person pays for. Nobody sees another person's. */
@@ -54,6 +65,13 @@ export interface GazettePost {
  * that was paid for can still be posted. The privacy page says this number.
  */
 export const GAZETTE_ADDRESS_KEPT_DAYS = 45
+
+/**
+ * How long before a yearly subscription renews its payer is told, once, by
+ * email. Monthly ones are not announced. Eighteen days, so a night the task
+ * misses still leaves more than a fortnight's notice.
+ */
+export const GAZETTE_RENEWAL_NOTICE_DAYS = 18
 
 /** "$10" or "$10.50": the amount as a person reads it. */
 export function gazettePrice(plan: Pick<GazettePlan, 'amount' | 'currency'>): string {

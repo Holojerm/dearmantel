@@ -1,0 +1,12 @@
+The gazette by post renews on {{day}}
+
+{{name}}, the yearly gazette by post you pay for{{#familyName}} in {{familyName}}{{/familyName}} renews on {{day}}. Your card is charged {{amount}} that day, plus tax where it applies, and the gazette is posted for another year.
+
+If you would rather it stopped, cancelling is one button on the gazette page of your family room. It then ends on {{day}} and nothing more is charged. There are no questions and no offers.
+
+Open the gazette page: {{url}}
+
+—
+We send this once before each yearly renewal, and nothing before a monthly one.
+
+{{appUrl}}
