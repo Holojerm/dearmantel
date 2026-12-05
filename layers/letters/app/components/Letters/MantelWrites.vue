@@ -49,8 +49,7 @@ async function act(path: string, id: string) {
   try {
     await $fetch(path, { method: 'POST', body: { id, mantelId: props.mantelId } })
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
   } finally {
     await load()
   }

@@ -49,8 +49,7 @@ async function recovery(id: string, action: 'finish' | 'cancel') {
   try {
     await $fetch('/api/mantels/recover/act', { method: 'POST', body: { id, action } })
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
   } finally {
     await refresh()
   }
@@ -74,8 +73,7 @@ async function act(id: string, action: 'accept' | 'withdraw') {
     await $fetch('/api/mantels/proposals/act', { method: 'POST', body: { id, action } })
     if (action === 'accept') fingerprint.value = await mantelKeys.myFingerprint()
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
   } finally {
     await refresh()
   }

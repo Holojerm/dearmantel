@@ -77,8 +77,7 @@ let created = false
 let timer: ReturnType<typeof setTimeout> | undefined
 let snapshot = ''
 
-const message = (error: unknown, fallback: string) =>
-  (error as { data?: { message?: string } }).data?.message ?? fallback
+const message = (error: unknown, fallback: string) => apiErrorMessage(error, fallback)
 
 const doc = (): LetterDoc => ({
   v: 2,

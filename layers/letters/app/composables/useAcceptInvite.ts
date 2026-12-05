@@ -44,10 +44,10 @@ export function useAcceptInvite() {
       await navigateTo(landing(accepted))
       return null
     } catch (error) {
-      const data = (error as { data?: { message?: string; data?: { reason?: string } } }).data
+      const data = (error as { data?: { data?: { reason?: string } } }).data
       return {
         reason: data?.data?.reason ?? null,
-        message: data?.message ?? 'Could not accept this invitation.',
+        message: apiErrorMessage(error, 'Could not accept this invitation.'),
       }
     }
   }

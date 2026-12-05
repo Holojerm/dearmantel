@@ -44,8 +44,7 @@ const longDay = (on: string) =>
   })
 const tomorrow = computed(() => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10))
 
-const message = (error: unknown) =>
-  (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+const message = (error: unknown) => apiErrorMessage(error, 'That did not work. Try again.')
 
 async function run(work: () => Promise<unknown>) {
   busy.value = true

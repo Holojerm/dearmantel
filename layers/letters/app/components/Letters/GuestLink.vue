@@ -83,8 +83,7 @@ async function create() {
     })
     await load()
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
   } finally {
     busy.value = false
   }

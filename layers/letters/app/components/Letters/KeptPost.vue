@@ -79,8 +79,7 @@ async function change(body: Record<string, number>) {
     options.value = []
     emit('changed')
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ?? 'Could not save that. Try again.'
+    failure.value = apiErrorMessage(error, 'Could not save that. Try again.')
   } finally {
     busy.value = false
   }
