@@ -59,11 +59,9 @@ describe('buildSessionPayload', () => {
 })
 
 // ── Nothing after the session write may fail the sign-in ────────────────────
-// Once the cookie is sealed the user IS signed in — but the caller is still
-// inside completeOAuthSignIn's try/catch, which turns any throw into
-// `sign_in_failed`. On the magic-link path that is unrecoverable: the token was
-// consumed one statement earlier, so the person is told sign-in failed and
-// their link is already spent.
+// Once the cookie is sealed the user IS signed in — but a throw would still
+// reach the caller as a failed sign-in, so the person is told it failed while
+// holding a live session.
 //
 // The welcome-email tail looked safe because sendEmail never throws — but
 // isNotificationEnabled is a D1 read and buildUnsubscribeUrl is an HKDF

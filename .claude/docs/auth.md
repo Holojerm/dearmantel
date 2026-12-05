@@ -28,9 +28,11 @@ decorative.
 **One way in.** Every sign-in ends in `establishSession()` (`server/utils/auth.ts`), which
 provisions the user and issues the sealed cookie. The credentials layer calls it with
 `emailVerified: true` only after a mailed token came back (credentials.md › Rules the routes
-keep), so an account is always an address its owner proved. There are no provider sign-ins:
-the `user_identities` table and `server/utils/oauth-sign-in.ts` are the template's and stay
-idle (`docs/template-divergence.md`).
+keep), so an account is always an address its owner proved. There are no provider sign-ins and
+no magic link: the `user_identities` and `magic_link_tokens` tables and
+`server/utils/oauth-sign-in.ts` are the template's and stay idle, while the template's OAuth
+callback helpers, link-intent cookie signing and magic-link minting are deleted
+(`docs/template-divergence.md`).
 
 **Sessions are revocable.** A sealed cookie has no server-side record, so
 revocation needs both halves: every session carries `issuedAt`, and
