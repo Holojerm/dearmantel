@@ -49,13 +49,7 @@ useSeo({
       />
       <UCard v-else>
         <div class="flex flex-col gap-4">
-          <UAlert
-            v-if="failure"
-            color="error"
-            variant="subtle"
-            icon="i-lucide-circle-alert"
-            :description="failure"
-          />
+          <FailureAlert :message="failure" />
           <UButton size="lg" block :loading="pending" @click="replace">
             Make a new recovery code
           </UButton>

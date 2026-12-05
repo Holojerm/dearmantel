@@ -3,6 +3,7 @@
 // envelopes; opened ones are filed below it. A letter appears here on the mail
 // day it is delivered, never before. DESIGN.md › Component behavior › The objects.
 import type { MantelItem } from '../../shared/utils/mantel'
+import { MANTEL_KIND_LABEL, type MantelKind } from '#layers/keys/shared/utils/mantel-format'
 
 const NuxtLink = resolveComponent('NuxtLink')
 
@@ -10,10 +11,9 @@ definePageMeta({ middleware: ['auth', 'keys'] })
 
 interface Kept {
   id: string
-  kind: 'child' | 'anniversary'
+  kind: MantelKind
   name: string
 }
-const KIND = { child: "A child's mantel", anniversary: 'Anniversary letters' } as const
 
 const [{ data }, { data: keeping }] = await Promise.all([
   useFetch<{ items: MantelItem[] }>('/api/letters/mantel'),
@@ -26,13 +26,6 @@ const kept = computed(() => keeping.value?.mantels ?? [])
 const asked = computed(() => (keeping.value?.offers ?? []).length > 0)
 // A child's mantel waiting to be handed over to this person.
 const keptForMe = computed(() => (keeping.value?.handovers ?? []).length > 0)
-const yearDay = (on: string) =>
-  new Date(`${on}T12:00:00Z`).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
 
 function title(item: MantelItem): string {
   if (item.news) {
@@ -163,7 +156,7 @@ useSeo({
             class="flex items-baseline justify-between gap-4 rounded-sm py-3 text-default hover:text-highlighted focus-visible:outline-2 focus-visible:outline-primary"
           >
             <span>{{ mantel.name }}</span>
-            <span class="shrink-0 text-sm text-muted">{{ KIND[mantel.kind] }}</span>
+            <span class="shrink-0 text-sm text-muted">{{ MANTEL_KIND_LABEL[mantel.kind] }}</span>
           </NuxtLink>
         </li>
       </ul>

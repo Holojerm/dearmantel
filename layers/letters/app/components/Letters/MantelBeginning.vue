@@ -8,9 +8,6 @@ const { data } = useFetch<{ people: PersonView[]; invites: OpenInviteView[] }>(
 )
 const people = computed(() => data.value?.people ?? [])
 const invites = computed(() => data.value?.invites ?? [])
-
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
 </script>
 
 <template>
@@ -33,7 +30,7 @@ const day = (iso: string) =>
       <ul class="flex flex-col gap-1 text-muted">
         <li v-for="invite in invites" :key="invite.id">
           You invited <span class="text-default" data-private>{{ invite.email }}</span> on
-          {{ day(invite.sentAt) }}. You can write as soon as they accept.
+          {{ stampDay(invite.sentAt) }}. You can write as soon as they accept.
         </li>
       </ul>
       <UButton to="/people" variant="outline" color="neutral" class="self-start">

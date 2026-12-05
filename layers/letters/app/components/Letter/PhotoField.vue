@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The one photo a letter may carry, while it is being written. The picture is
 // resized and encrypted here before anything is sent.
-import { PHOTO_ALT_MAX, type LetterPhoto } from '../../../shared/utils/letter-photo'
+import type { LetterPhoto } from '../../../shared/utils/letter-photo'
 
 const props = defineProps<{
   letterId: string
@@ -64,56 +64,25 @@ async function remove() {
   }
 }
 
-const describe = (alt: string | number) => {
-  if (photo.value) photo.value = { ...photo.value, alt: String(alt) }
+const describe = (alt: string) => {
+  if (photo.value) photo.value = { ...photo.value, alt }
 }
 </script>
 
 <template>
   <div class="ph-no-capture flex flex-col gap-3">
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
-    <template v-if="photo">
-      <img
-        v-if="url"
-        :src="url"
-        :alt="photo.alt || 'The photo for this letter'"
-        :width="photo.width"
-        :height="photo.height"
-        class="h-auto max-h-80 w-auto self-start rounded-sm border border-default"
-      />
-      <p v-else class="text-sm text-muted">
-        This letter has a photo, which could not be opened on this device.
-      </p>
-      <UFormField
-        label="Describe the photo"
-        name="photo-alt"
-        help="For a reader who cannot see it. It is encrypted with the letter."
-      >
-        <UInput
-          :model-value="photo.alt"
-          :maxlength="PHOTO_ALT_MAX"
-          class="w-full"
-          @update:model-value="describe"
-        />
-      </UFormField>
-      <UButton
-        variant="ghost"
-        color="neutral"
-        icon="i-lucide-x"
-        class="self-start"
-        :loading="busy"
-        @click="remove"
-      >
-        Remove the photo
-      </UButton>
-    </template>
+    <LetterPhotoPreview
+      v-if="photo"
+      :url="url"
+      :alt="photo.alt"
+      :width="photo.width"
+      :height="photo.height"
+      :removing="busy"
+      @describe="describe"
+      @remove="remove"
+    />
 
     <UFormField
       v-else

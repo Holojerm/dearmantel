@@ -15,8 +15,7 @@ const onArrival = ref(props.openings.onArrival)
 const days = ref<OpeningDay[]>(props.openings.days.map((day) => ({ ...day })))
 const newDay = ref('')
 const newLabel = ref('')
-const busy = ref(false)
-const failure = ref<string | null>(null)
+const { busy, failure, run } = useInlineAction()
 const saved = ref(false)
 
 watch(
@@ -44,32 +43,19 @@ function add() {
 
 const remove = (on: string) => (days.value = days.value.filter((day) => day.on !== on))
 
-async function save() {
-  busy.value = true
-  failure.value = null
-  saved.value = false
-  try {
+const save = () =>
+  run(async () => {
+    saved.value = false
     await $fetch('/api/letters/kept/openings', {
       method: 'PUT',
       body: { mantelId: props.mantelId, onArrival: onArrival.value, days: days.value },
     })
     saved.value = true
     emit('changed')
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
-  } finally {
-    busy.value = false
-  }
-}
+  })
 
 const changedOn = computed(() =>
-  props.openings.changedAt
-    ? new Date(props.openings.changedAt).toLocaleDateString(undefined, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      })
-    : null,
+  props.openings.changedAt ? stampYearDay(props.openings.changedAt) : null,
 )
 </script>
 
@@ -84,13 +70,7 @@ const changedOn = computed(() =>
     <p v-if="openings.changedBy && changedOn" class="text-sm text-muted">
       Last changed by {{ openings.changedBy }} on {{ changedOn }}.
     </p>
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <UCheckbox
       v-model="onArrival"

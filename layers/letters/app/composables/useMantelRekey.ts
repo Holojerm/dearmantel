@@ -96,7 +96,7 @@ export function useMantelRekey() {
         await $fetch('/api/letters/kept/rekey', { method: 'POST', body })
         return { status: 'rekeyed', code: shown }
       } catch (error) {
-        const reason = (error as { data?: { data?: { reason?: string } } }).data?.data?.reason
+        const reason = apiErrorReason(error)
         if (reason === 'changed' || reason === 'keepers-changed') {
           writePending(mantel.id, null)
           continue

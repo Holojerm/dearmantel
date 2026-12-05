@@ -29,13 +29,7 @@ async function stop(mantelId: string) {
       Letters of news from the people who keep a child's mantel. They arrive on your mantel like any
       letter. You can read them and cannot write back.
     </p>
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
     <ul class="flex flex-col divide-y divide-default">
       <li
         v-for="child in reading"

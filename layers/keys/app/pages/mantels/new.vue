@@ -13,8 +13,7 @@ definePageMeta({ middleware: ['auth', 'keys'] })
 const mantelKeys = useMantelKeys()
 const kind = ref<MantelKind>('child')
 const name = ref('')
-const pending = ref(false)
-const failure = ref<string | null>(null)
+const { busy: pending, failure, run } = useInlineAction()
 const made = ref<{ id: string; code: string } | null>(null)
 
 // A child's mantel becomes theirs on a day set now. Eighteen years from today
@@ -33,21 +32,14 @@ const valid = computed(
     (kind.value !== 'child' || isHandoverDay(handoverOn.value, today)),
 )
 
-async function create() {
-  pending.value = true
-  failure.value = null
-  try {
+const create = () =>
+  run(async () => {
     made.value = await mantelKeys.create({
       kind: kind.value,
       name: name.value.trim(),
       ...(kind.value === 'child' ? { handoverOn: handoverOn.value } : {}),
     })
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'The mantel could not be opened. Try again.')
-  } finally {
-    pending.value = false
-  }
-}
+  }, 'The mantel could not be opened. Try again.')
 
 useSeo({
   title: 'Open a mantel',
@@ -80,13 +72,7 @@ useSeo({
     />
 
     <template v-else>
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="failure"
-      />
+      <FailureAlert :message="failure" />
       <UCard>
         <form class="flex flex-col gap-6" @submit.prevent="create">
           <UFormField label="What is it for?" name="kind">

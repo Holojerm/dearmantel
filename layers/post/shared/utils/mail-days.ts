@@ -35,3 +35,31 @@ export function nextMailDay(mask: number, from: LocalDate): LocalDate {
   while (!isMailDay(mask, date)) date = addDays(date, 1)
   return date
 }
+
+/** The mail-day checkboxes. Their values are strings; the weekday number is parsed back out. */
+export const MAIL_WEEKDAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+].map((label, index) => ({ value: String(index + 1), label }))
+
+/** The delivery hours on offer, 6 am to 9 pm. */
+export const DELIVERY_HOURS = Array.from({ length: 16 }, (_, index) => index + 6).map((hour) => ({
+  value: hour,
+  label: `${hour % 12 || 12} ${hour < 12 ? 'am' : 'pm'}`,
+}))
+
+/** "Monday to Saturday, at 10 am", or the days by name: when post comes. */
+export function mailRhythm(weekdays: number[], hour: number): string {
+  const days =
+    weekdays.length === MAIL_WEEKDAYS.length
+      ? 'Monday to Saturday'
+      : MAIL_WEEKDAYS.filter((day) => weekdays.includes(Number(day.value)))
+          .map((day) => day.label)
+          .join(', ')
+  const at = DELIVERY_HOURS.find((option) => option.value === hour)?.label
+  return at ? `${days}, at ${at}` : days
+}

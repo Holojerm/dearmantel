@@ -16,10 +16,20 @@ import { parseLetterDoc, type LetterDoc } from '../../shared/utils/letter-doc'
 import { richDocToText } from '../../shared/utils/rich-plain'
 import { decryptLetter } from './letter-crypto'
 import { decryptPhoto } from './photo-crypto'
-import { yearDay } from './stationery'
+import { yearDay } from '#layers/post/app/utils/dates'
 import { ZIP_BYTES_MAX, zipBlob, type ZipFile } from '#layers/post/app/utils/zip'
 
 type Bytes = Uint8Array<ArrayBuffer>
+
+/** "1 letter", "3 letters". */
+export const letterCount = (n: number) => `${n} ${n === 1 ? 'letter' : 'letters'}`
+
+/** Today on this device's calendar, 'YYYY-MM-DD': the day an archive is made. */
+export function archiveDay(): string {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
 
 export interface ArchiveResult {
   blob: Blob
@@ -155,7 +165,7 @@ export async function buildArchive(
   onProgress(shelf.entries.length, shelf.entries.length)
 
   const made = yearDay(today)
-  const intro = `${page.length} ${page.length === 1 ? 'letter' : 'letters'}, as they stood on ${made}.`
+  const intro = `${letterCount(page.length)}, as they stood on ${made}.`
   files.unshift(
     { name: 'README.txt', data: encoder.encode(README(title, made, site)) },
     { name: 'letters.html', data: encoder.encode(archivePage(title, intro, page)) },

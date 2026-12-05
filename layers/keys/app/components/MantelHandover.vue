@@ -24,8 +24,7 @@ const props = defineProps<{
 const emit = defineEmits<{ done: [] }>()
 
 const mantelKeys = useMantelKeys()
-const busy = ref(false)
-const failure = ref<string | null>(null)
+const { busy, failure, run: attempt } = useInlineAction()
 const proposed = ref(false)
 const email = ref('')
 const day = ref('')
@@ -35,28 +34,10 @@ const state = computed(() => props.mantel.childHandover)
 const name = computed(() => props.mantel.name)
 const only = computed(() => props.mantel.keepers.length === 1)
 const child = computed(() => state.value.childName ?? name.value)
-const longDay = (on: string) =>
-  new Date(`${on}T12:00:00Z`).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
 const tomorrow = computed(() => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10))
 
-const message = (error: unknown) => apiErrorMessage(error, 'That did not work. Try again.')
-
 async function run(work: () => Promise<unknown>) {
-  busy.value = true
-  failure.value = null
-  try {
-    await work()
-    emit('done')
-  } catch (error) {
-    failure.value = message(error)
-  } finally {
-    busy.value = false
-  }
+  if (await attempt(work)) emit('done')
 }
 
 const proposeDay = () =>
@@ -101,13 +82,7 @@ watch(
 <template>
   <section aria-labelledby="handover-heading" class="flex flex-col gap-3">
     <h2 id="handover-heading" class="text-xl text-highlighted">Handing it over</h2>
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <UCard>
       <div class="flex flex-col gap-4">
@@ -121,7 +96,7 @@ watch(
         <template v-else-if="!state.due">
           <p>
             {{ name }}'s mantel becomes theirs on
-            <span class="text-highlighted">{{ longDay(state.handoverOn) }}</span>. On that day they
+            <span class="text-highlighted">{{ yearDay(state.handoverOn) }}</span>. On that day they
             are invited at the address you give, and no keeper can hold it back.
           </p>
           <p v-if="state.email" class="text-sm text-muted" data-testid="handover-address">

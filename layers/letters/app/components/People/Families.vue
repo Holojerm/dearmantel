@@ -9,13 +9,10 @@ interface FamilyRow {
 const { data, refresh } = await useFetch<{ families: FamilyRow[] }>('/api/letters/families')
 const families = computed(() => data.value?.families ?? [])
 const name = ref('')
-const pending = ref(false)
-const failure = ref<string | null>(null)
+const { busy: pending, failure, run } = useInlineAction()
 
-async function start() {
-  pending.value = true
-  failure.value = null
-  try {
+const start = () =>
+  run(async () => {
     const made = await $fetch<{ id: string }>('/api/letters/families', {
       method: 'POST',
       body: { name: name.value },
@@ -23,12 +20,7 @@ async function start() {
     name.value = ''
     await refresh()
     await navigateTo(`/family/${made.id}`)
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
-  } finally {
-    pending.value = false
-  }
-}
+  })
 </script>
 
 <template>
@@ -61,13 +53,7 @@ async function start() {
         </UButton>
       </li>
     </ul>
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
     <form class="flex flex-col gap-3" @submit.prevent="start">
       <UFormField
         label="Start a family"
