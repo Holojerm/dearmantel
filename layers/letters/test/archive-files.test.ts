@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { crc32, zipParts } from '#layers/post/app/utils/zip'
+import { crc32, ZIP_FILES_MAX, zipParts } from '#layers/post/app/utils/zip'
 import { entryFileName, fileSafe, sentTo, shelfTitle } from '../shared/utils/archive'
 import { archivePage } from '../shared/utils/archive-page'
 import { DEFAULT_STATIONERY, type LetterDoc } from '../shared/utils/letter-doc'
@@ -174,6 +174,11 @@ describe('the zip', () => {
     }
     return out
   }
+
+  it('refuses more files than the format can count, rather than wrapping', () => {
+    const files = Array.from({ length: ZIP_FILES_MAX + 1 }, () => ({ name: 'a', data: bytes('') }))
+    expect(() => zipParts(files, new Date())).toThrow('zip_too_many_files')
+  })
 
   it('computes the checksum every unzip tool checks', () => {
     expect(crc32(bytes('hello'))).toBe(0x3610a686)

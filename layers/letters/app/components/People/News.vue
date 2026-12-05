@@ -17,8 +17,7 @@ async function stop(mantelId: string) {
     await $fetch('/api/letters/news/leave', { method: 'POST', body: { mantelId } })
     await refresh()
   } catch (error) {
-    failure.value =
-      (error as { data?: { message?: string } }).data?.message ?? 'That did not work. Try again.'
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
   }
 }
 </script>

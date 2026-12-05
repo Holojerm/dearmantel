@@ -43,7 +43,7 @@ const ESCAPES: Record<string, string> = {
   '"': '&quot;',
   "'": '&#39;',
 }
-export const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => ESCAPES[char]!)
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => ESCAPES[char]!)
 
 const FACES: [family: string, file: string, weight: number, style: string][] = [
   ['Instrument Serif', 'instrument-serif-latin-400-normal.woff2', 400, 'normal'],
