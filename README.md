@@ -99,7 +99,8 @@ nothing, and the owner's Mac mini runner never takes a public repo's jobs):
 - `gate` runs `bun run ci` on every pull request, merge-queue drafts included. It is a required
   check, with `browser-suites` (`.github/workflows/browser-suites.yml`: axe, CSP and E2E in
   Chromium).
-- `deploy` runs on every push to `main`: typecheck and build, then `bun run deploy:ci`, which
+- `deploy` runs on every push to `main`: build (the merge queue already ran `bun run ci` on the
+  tree that lands), then `bun run deploy:ci`, which
   holds the deploy while the Worker lacks a secret `fleet.json` names, applies pending D1
   migrations, deploys, and fails the run if `/` or `/api/health` is not serving 90 s later. A
   manual run (Actions › Deploy › Run workflow, on `main`) redeploys without a commit.

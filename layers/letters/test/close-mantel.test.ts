@@ -6,7 +6,7 @@
 import { env } from 'cloudflare:test'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as schema from '~~/server/db/schema'
 
@@ -92,6 +92,11 @@ beforeAll(() => {
   vi.stubGlobal('useRuntimeConfig', () => ({
     public: { appName: 'Dear Mantel', appUrl: 'https://dearmantel.test' },
   }))
+})
+
+// Files share one worker's globals (vitest.config.ts › isolate).
+afterAll(() => {
+  vi.unstubAllGlobals()
 })
 
 beforeEach(async () => {

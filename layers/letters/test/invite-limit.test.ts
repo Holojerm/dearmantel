@@ -1,5 +1,5 @@
 import type { H3Event } from 'nitro/h3'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FAMILY_MEMBERS_MAX, MAX_OPEN_INVITES } from '../shared/utils/invites'
 
@@ -21,6 +21,11 @@ beforeAll(async () => {
     Object.assign(new Error(input.message), input),
   )
   limits = await import('../server/utils/invite-limit')
+})
+
+// Files share one worker's globals (vitest.config.ts › isolate).
+afterAll(() => {
+  vi.unstubAllGlobals()
 })
 
 beforeEach(() => {
