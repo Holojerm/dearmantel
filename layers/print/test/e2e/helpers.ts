@@ -1,0 +1,59 @@
+// What the print specs share: the dev database (the dev server has the file
+// open too, so each statement gets its own connection), a photo, an address.
+
+import { DatabaseSync } from 'node:sqlite'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import type { Locator, Page } from '@playwright/test'
+
+import { open } from '../../../keys/test/e2e/navigation'
+
+const DB_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../.data/db/sqlite.db')
+
+// A 1 × 1 PNG.
+export const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+type Value = string | number | null
+
+function withDb<T>(run: (db: DatabaseSync) => T): T {
+  const db = new DatabaseSync(DB_PATH)
+  try {
+    db.exec('PRAGMA busy_timeout = 5000')
+    return run(db)
+  } finally {
+    db.close()
+  }
+}
+
+export const write = (sql: string, values: Value[]) =>
+  withDb((db) => void db.prepare(sql).run(...values))
+
+export const read = <T>(sql: string, values: Value[]) =>
+  withDb((db) => db.prepare(sql).all(...values) as T[])
+
+export async function typeAddress(page: Page, form: Locator, name: [label: string, value: string]) {
+  await form.getByLabel(name[0]).fill(name[1])
+  await form.getByLabel('Street address').fill('2418 N Burling St')
+  await form.getByLabel('City').fill('Chicago')
+  await form.getByLabel('State').click()
+  await page.getByRole('option', { name: 'Illinois' }).click()
+  await form.getByLabel('ZIP code').fill('60614')
+}
+
+/** Adds one photo to a family's room, dated now. */
+export async function addPhoto(page: Page, familyId: string) {
+  await open(page, `/room/${familyId}`)
+  const uploaded = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/room/${familyId}/photos`) &&
+      response.request().method() === 'POST',
+  )
+  await page
+    .getByLabel('Choose photos to add')
+    .setInputFiles({ name: 'plums.png', mimeType: 'image/png', buffer: PNG })
+  return (await uploaded).status()
+}
