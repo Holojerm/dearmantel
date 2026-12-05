@@ -10,21 +10,54 @@ import type { CompletedCheckout } from '#layers/billing/server/utils/checkout-co
 
 import { roomFamily, type RoomDb } from './room-families'
 import { recordGazetteHousehold } from './room-gazette-post'
+import { scheduleGazetteTakeover, type GazetteTakeoverDeps } from './room-gazette-takeover'
 
 /** The session metadata key that names the family a gazette checkout is for. */
 export const GAZETTE_FAMILY_KEY = 'gazetteFamily'
 /** The plan (`monthly`, `yearly`) and the Stripe price the checkout route sold. */
 export const GAZETTE_PLAN_KEY = 'gazettePlan'
 export const GAZETTE_PRICE_KEY = 'gazettePrice'
+/**
+ * On a checkout that takes over paying for a household that already exists:
+ * the household, and the moment (Unix seconds) its first charge was set for.
+ */
+export const GAZETTE_TAKEOVER_KEY = 'gazetteTakeover'
+export const GAZETTE_STARTS_KEY = 'gazetteStarts'
 
 export async function gazetteCheckoutCompleted(
   db: RoomDb,
   checkout: CompletedCheckout,
-): Promise<'not-ours' | 'recorded' | 'exists'> {
+  /** Needed only for a takeover; without it one is refused loudly. */
+  takeover?: { deps: GazetteTakeoverDeps; now: number },
+): Promise<'not-ours' | 'recorded' | 'exists' | 'scheduled' | 'refused'> {
   const familyId = checkout.metadata[GAZETTE_FAMILY_KEY]
   if (!familyId) return 'not-ours'
   if (!checkout.userId || !checkout.subscriptionId) {
     throw new Error('a gazette checkout came without its payer or its subscription')
+  }
+  const householdId = checkout.metadata[GAZETTE_TAKEOVER_KEY]
+  if (householdId) {
+    const plan = checkout.metadata[GAZETTE_PLAN_KEY]
+    const priceId = checkout.metadata[GAZETTE_PRICE_KEY]
+    const starts = Number(checkout.metadata[GAZETTE_STARTS_KEY])
+    if ((plan !== 'monthly' && plan !== 'yearly') || !priceId || !Number.isInteger(starts)) {
+      throw new Error('a gazette takeover checkout came without its plan, price or day')
+    }
+    if (!takeover) throw new Error('a gazette takeover checkout came with nothing to settle it')
+    return await scheduleGazetteTakeover(
+      db,
+      {
+        familyId,
+        householdId,
+        userId: checkout.userId,
+        billingRef: checkout.subscriptionId,
+        plan,
+        priceId,
+        startsAt: new Date(starts * 1000),
+        now: takeover.now,
+      },
+      takeover.deps,
+    )
   }
   if (!(await roomFamily(db, checkout.userId, familyId))) {
     throw new Error('a gazette checkout names a family its payer is not in')

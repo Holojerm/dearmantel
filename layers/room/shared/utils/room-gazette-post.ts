@@ -36,6 +36,44 @@ export interface GazetteHousehold {
   until: string | null
   /** Whether it will be charged again on `until`. */
   renews: boolean
+  /** Set when someone else in the family pays for it from a day. */
+  takeover: GazetteTakeover | null
+}
+
+/** Someone else in the family is set to pay for a household from a day. */
+export interface GazetteTakeover {
+  /** Who, by the name they chose in the family. */
+  by: string
+  /** The moment paying changes hands: when the paid time ends. */
+  startsAt: string
+}
+
+/**
+ * A running household someone else pays for, as another member of the family
+ * sees it: the name it is posted to and who pays, never the address.
+ */
+export interface GazetteOtherHousehold {
+  id: string
+  recipient: string
+  /** Who pays for it now, by the name they chose in the family. */
+  paidBy: string
+  /** When what they paid for runs out: the day paying would change hands. */
+  until: string
+  /**
+   * - `open`: the reader can take over paying; `plans` say what it would cost.
+   * - `soon`: `until` is too close to change who pays before it.
+   * - `mine`: the reader takes over on `until`, at `plan`.
+   * - `taken`: `by` does.
+   */
+  takeover: 'open' | 'soon' | 'mine' | 'taken'
+  /** What the reader would be charged from `until`. Empty unless `open`. */
+  plans: GazettePlan[]
+  /** True when `plans` are the lower prices of a further household. */
+  further: boolean
+  /** What the reader will be charged. Null unless `mine`. */
+  plan: GazettePlan | null
+  /** Who takes over. Null unless `taken`. */
+  by: string | null
 }
 
 export interface GazettePost {
@@ -59,8 +97,12 @@ export interface GazettePost {
   furtherPlans: GazettePlan[]
   /** ISO codes of the countries it can be posted to. */
   countries: string[]
-  /** The households this person pays for. Nobody sees another person's. */
+  /** The households this person pays for. Only they see the address. */
   mine: GazetteHousehold[]
+  /** The running households others in the family pay for. */
+  others: GazetteOtherHousehold[]
+  /** The other people in the family, whom a payer can ask to pay instead. */
+  members: { id: string; name: string }[]
 }
 
 /**
@@ -75,6 +117,13 @@ export const GAZETTE_ADDRESS_KEPT_DAYS = 45
  * misses still leaves more than a fortnight's notice.
  */
 export const GAZETTE_RENEWAL_NOTICE_DAYS = 18
+
+/**
+ * How much paid time must be left to change who pays before it runs out, in
+ * days. Stripe needs two to set a first charge for a later day, and a
+ * checkout page stays open for one (room-gazette-takeover.ts).
+ */
+export const GAZETTE_TAKEOVER_LEAD_DAYS = 3
 
 /** "$10" or "$10.50": the amount as a person reads it. */
 export function gazettePrice(plan: Pick<GazettePlan, 'amount' | 'currency'>): string {

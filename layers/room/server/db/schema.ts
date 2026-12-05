@@ -1,4 +1,5 @@
-import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { sql } from 'drizzle-orm'
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 const id = () =>
   text('id')
@@ -109,6 +110,47 @@ export const roomGazetteHouseholds = sqliteTable(
   ],
 )
 
+// Someone else in the family taking over paying for a household
+// (room-gazette-takeover.ts). The new payer's subscription exists from the
+// checkout but first charges at `starts_at`, the moment the old payer's paid
+// time ends; until then the household's row still names the old payer. A row
+// is `scheduled`, then `done` (the household now names `to_user` and
+// `billing_ref`) or `undone` (the new subscription was cancelled and nothing
+// changed).
+export const roomGazetteTakeovers = sqliteTable(
+  'room_gazette_takeovers',
+  {
+    id: id(),
+    householdId: text('household_id').notNull(),
+    familyId: text('family_id').notNull(),
+    fromUser: text('from_user').notNull(),
+    // The old payer's subscription, to find this row when it ends.
+    fromRef: text('from_ref').notNull(),
+    toUser: text('to_user').notNull(),
+    // The new payer's subscription (`sub_…`).
+    billingRef: text('billing_ref').notNull().unique(),
+    plan: text('plan').notNull(),
+    priceId: text('price_id').notNull(),
+    startsAt: integer('starts_at', { mode: 'timestamp' }).notNull(),
+    // True when the old subscription was set to renew before this: undoing
+    // turns its renewal back on. False leaves it ending as its payer chose.
+    restoreRenewal: integer('restore_renewal', { mode: 'boolean' }).notNull(),
+    state: text('state').notNull().default('scheduled'),
+    createdAt: createdAt(),
+    settledAt: integer('settled_at', { mode: 'timestamp' }),
+  },
+  (table) => [
+    // One takeover waiting for a household at a time: a second checkout that
+    // completes for the same household is refused by this index.
+    uniqueIndex('room_gazette_takeovers_waiting_idx')
+      .on(table.householdId)
+      .where(sql`${table.state} = 'scheduled'`),
+    index('room_gazette_takeovers_family_idx').on(table.familyId, table.state),
+    index('room_gazette_takeovers_from_ref_idx').on(table.fromRef),
+  ],
+)
+
 export type RoomGazetteHouseholdRow = typeof roomGazetteHouseholds.$inferSelect
+export type RoomGazetteTakeoverRow = typeof roomGazetteTakeovers.$inferSelect
 export type RoomAlbumRow = typeof roomAlbums.$inferSelect
 export type RoomPhotoRow = typeof roomPhotos.$inferSelect
