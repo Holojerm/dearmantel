@@ -62,6 +62,8 @@ useSeo({ title: 'Family rooms', description: 'The family rooms you are in.', noi
         </UButton>
       </li>
     </ul>
+    <!-- From layers/print: the room does not know how a gazette is posted. -->
+    <PrintAllRoomsLink v-if="rooms.length > 1" />
 
     <section aria-labelledby="start-heading" class="flex flex-col gap-3">
       <h2 id="start-heading" class="text-xl text-highlighted">
