@@ -1,14 +1,13 @@
 # Auth, sessions, rate limiting, bot protection
 
-Magic-link sign-in, OAuth providers, session revocation, the `rateLimit()` two-backend contract, and Turnstile. Several rules here are load-bearing security invariants — breaking one is a login bypass or an account-enumeration oracle, not a style regression.
+Sessions and their revocation, the public API allowlist, the `rateLimit()` contract, and Turnstile. Sign-in itself (password and passkey) is the vendored credentials layer: [credentials.md](credentials.md). Several rules here are load-bearing security invariants: breaking one is a login bypass or an account-enumeration oracle, not a style regression.
 
-> **Load this when:** touching anything under `server/api/auth/`, `server/utils/magic-link.ts`, `server/utils/rate-limit.ts`, `server/utils/turnstile.ts`, session handling, or adding an OAuth provider.
+> **Load this when:** touching sessions, `server/middleware/auth.ts`, `server/utils/public-routes.ts`, `server/utils/rate-limit.ts` or `server/utils/turnstile.ts`, or adding a route that works signed out.
 > Canonical index: [AGENTS.md](../../AGENTS.md).
 
 ---
 
-## Auth Patterns
-
+## Sessions
 
 ```typescript
 // Protect a page client-side (UX only — see the warning below)
@@ -18,17 +17,20 @@ definePageMeta({ middleware: 'auth' })
 const { loggedIn, user } = useUserSession()
 
 // Protect a server route — THIS is the real boundary
-const session = await getUserSession(event)
-if (!session.user) throw createError({ statusCode: 401 })
-
-// Or, for a gated route:
 const { user } = await requireAccess(event) // 401 when signed out
 ```
 
 **The client middleware is not a security boundary.** `app/middleware/auth.ts`
-runs in the browser and exists so people see a login page instead of an empty one. Every gated
+runs in the browser and exists so people see a sign-in page instead of an empty one. Every gated
 API route must call `requireAccess(event)` (or `requireUserSession`) itself, or the gate is
 decorative.
+
+**One way in.** Every sign-in ends in `establishSession()` (`server/utils/auth.ts`), which
+provisions the user and issues the sealed cookie. The credentials layer calls it with
+`emailVerified: true` only after a mailed token came back (credentials.md › Rules the routes
+keep), so an account is always an address its owner proved. There are no provider sign-ins:
+the `user_identities` table and `server/utils/oauth-sign-in.ts` are the template's and stay
+idle (`docs/template-divergence.md`).
 
 **Sessions are revocable.** A sealed cookie has no server-side record, so
 revocation needs both halves: every session carries `issuedAt`, and
@@ -48,34 +50,14 @@ The watermark is the per-user lever; `runtimeConfig.session.maxAge` in
 `nuxt.config.ts` (30 days) is the ceiling on every session regardless, so a
 leaked cookie cannot outlive it.
 
-**Identity is a provider account first, then the verified email address.**
-`establishSession()` runs every sign-in through `signInOAuthUser()`
-(`server/utils/oauth-sign-in.ts`), in this order:
-
-1. `(provider, subject)` in `user_identities` → that account, whatever address
-   the provider reports this time.
-2. A verified email matching an account → that account, and the identity is
-   recorded on it.
-3. A verified email matching nothing → a new account, identity recorded.
-
-An unverified or missing address never reaches 2 or 3, so it can neither match
-nor create an account. Every caller passes an explicit `emailVerified`; never
-default it to `true` when adding a provider. Magic link (and the credentials
-layer) carry no `subject`, so they are step 2 and 3 only: their identity is the
-email, and the magic-link token coming back is our own evidence the address is
-theirs. Account deletion deletes the `user_identities` rows in its batch (the
-`users` row is kept as a tombstone, so the FK cascade never fires), and the
-export lists them as `signInMethods`.
-
-
-**Never put a secret in a URL a browser will keep.** Two flows here have to hand
-someone a credential in a link — the sign-in link and the unsubscribe link — and
-three places will happily record it: Cloudflare Logs (`event.path` includes the
-query; use `pathForLog()`), the `Referer` the `/ingest` proxy forwards to
-PostHog, and PostHog autocapture, which attaches `location.href` to every event.
-Put the token in the **fragment** where possible, and scrub the rest through
-`app/utils/analytics-privacy.ts`. Analytics access is handed out far more freely
-than database access, which is exactly why nothing secret may travel there.
+**Never put a secret in a URL a browser will keep.** Several flows hand someone a
+credential in a link (the credentials layer's sign-up and reset links, an invitation, a guest
+write link, the unsubscribe link), and three places will happily record it: Cloudflare Logs
+(`event.path` includes the query; use `pathForLog()`), the `Referer` the `/ingest` proxy
+forwards to PostHog, and PostHog autocapture, which attaches `location.href` to every event.
+Put the token in the **fragment** where possible, send it to the API in a request body, and
+scrub the rest through `app/utils/analytics-privacy.ts`. Analytics access is handed out far
+more freely than database access, which is exactly why nothing secret may travel there.
 
 ## Public API surface
 
@@ -83,8 +65,8 @@ than database access, which is exactly why nothing secret may travel there.
 except the allowlist in `server/utils/public-routes.ts`. Core ships:
 
 - `/api/health` — liveness, public.
-- `/api/auth/*`, `/api/_auth/*` — sign-in start, OAuth callbacks, the session
-  endpoint `useUserSession()` reads. No session exists yet on these.
+- `/api/auth/*`, `/api/_auth/*` — the credentials layer's sign-up, sign-in and reset, and the
+  session endpoint `useUserSession()` reads. No session exists yet on these.
 - `/api/status`, `/api/fleet` — for the portfolio dashboard. Both run
   `requireFleetToken()`: **404** when `NUXT_FLEET_TOKEN` is unset, **401** on a
   bad bearer. `/api/status` carries the build sha, migration tags and cron
@@ -102,13 +84,16 @@ except the allowlist in `server/utils/public-routes.ts`. Core ships:
   visitors with no account; registered by `server/plugins/subscribers.ts`. The
   first is behind Turnstile and two rate limits, the others behind a signed link.
 
-Features and forks add their own from a Nitro plugin; **never edit the
-middleware**:
+Dear Mantel's layers add theirs: `POST /api/letters/invites/view` (an invitation opened
+signed out) and `POST /api/letters/guest/*` (a guest's letter) from
+`layers/letters/server/utils/letters-extensions.ts`, and `POST /api/webhooks/resend` from
+`layers/post/server/plugins/post.ts`.
+
+Features add their own from a Nitro plugin; **never edit the middleware**:
 
 ```typescript
 registerPublicApiRoutes([
-  { path: '/api/problems', match: 'prefix', methods: ['GET'] }, // a public catalogue
-  { path: '/api/join/', match: 'prefix', methods: ['POST'] },   // an invite link
+  { path: '/api/letters/guest/', match: 'prefix', methods: ['POST'] },
 ])
 registerSessionGatedPrefixes(['/posters/']) // private media served outside /api/
 ```
@@ -127,8 +112,9 @@ Everything else is behind the session guard and then its own gate:
 
 `rateLimit(event, { name, limit, windowSeconds })` counts every call in D1 and, for
 a call site whose numbers match it, asks Cloudflare's **native Rate Limiting
-binding** first. Applied to the whole `/api/auth/` surface in
-`server/middleware/auth.ts` and per-user on connect-code minting.
+binding** first. Applied per IP to the whole `/api/auth/` surface in
+`server/middleware/auth.ts`, and by the credentials layer per route and per mailbox
+(`CREDENTIALS_LIMITS`).
 
 - **The count is exact.** One row per caller, endpoint and window in `rate_limits`,
   moved by a single `INSERT … ON CONFLICT DO UPDATE … RETURNING count`
@@ -144,9 +130,9 @@ binding** first. Applied to the whole `/api/auth/` surface in
   second `[[ratelimits]]` block (own `name`, own `namespace_id`, in `[env.preview]` too) plus
   one line in a Nitro plugin, never an edit to `rate-limit.ts`:
   `registerNativeLimiter({ binding: 'GAME_CREATE_LIMITER', limit: 5, windowSeconds: 60 })`.
-  Two bindings with the same budget are refused. A fork's named budgets
+  Two bindings with the same budget are refused. A layer's named budgets
   (`const INGEST_LIMITER = { name, limit, windowSeconds }`, passed straight to `rateLimit()`
-  like `UNSUBSCRIBE_LIMITER`) belong in a file of the fork's own, not in `rate-limit.ts`.
+  like `UNSUBSCRIBE_LIMITER`) belong in a file of the layer's own, not in `rate-limit.ts`.
 - **`/ingest/**`** (the PostHog relay) can be rate-limited: off by default, because the count
   costs a D1 write per relayed request. `configureIngestRelay({ rateLimit: true })` turns on
   300 requests per 120s per address, keyed by `clientIpHash()`. An app that needs other
@@ -169,20 +155,19 @@ binding** first. Applied to the whole `/api/auth/` surface in
 ## Bot Protection (Turnstile)
 
 `requireTurnstile(event, token)` (`server/utils/turnstile.ts`) — throws 400 with a
-`data.code` when a challenge fails. Wired on the two endpoints a stranger can
-reach: `POST /api/auth/magic-link` and anonymous `POST /api/feedback`. Signed-in
-feedback skips it, because `useFeedback().submit()` is also called
-programmatically with no widget on screen.
+`data.code` when a challenge fails. Wired on the endpoints a stranger can reach: the
+credentials layer's sign-up, sign-in and reset request, a guest's letter
+(`layers/letters/server/utils/guest-post.ts`), `POST /api/email/updates`, and anonymous
+`POST /api/feedback`. Signed-in feedback skips it, because `useFeedback().submit()` is also
+called programmatically with no widget on screen.
 
 - **Unset `NUXT_TURNSTILE_SECRET_KEY` = skipped**, like Resend. Site key without
   secret key is the one bad state and logs `turnstile_half_configured`.
 - Render `<NuxtTurnstile>` behind a `useRuntimeConfig().public.turnstile.siteKey`
-  check, never unconditionally — an unconfigured fork must load nothing.
+  check, never unconditionally — an unconfigured environment must load nothing.
 - Unlike the rate limiters it **fails closed**: a bot check that failed open is a
   bypass an attacker can trigger by making `siteverify` slow.
-- **On the mint path it runs first**, before the per-address bucket is charged.
-  A challenge behind the limiter lets an unsolved bot burn a victim's budget and
-  lock them out of their own sign-in — the limiter becomes the attack.
+- **In front of a per-mailbox budget it runs first.** A challenge behind that limiter lets an
+  unsolved bot burn a victim's budget and lock them out of their own sign-in — the limiter
+  becomes the attack.
 - `https://challenges.cloudflare.com` is already in `script-src` and `frame-src`.
-
-

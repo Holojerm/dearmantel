@@ -101,14 +101,12 @@ into it verbatim — bindings, `[triggers]`, `[[queues.*]]` all survive, verifie
 Either way **the generated config contains no environments**. So the obvious command,
 `wrangler --cwd .output deploy --env preview`, cannot work — there is nothing named
 `preview` in the file wrangler reads. The environment is selected **at build time**:
-`bun run build:preview` / `bun run deploy:preview`, and in Workers Builds a
-`CLOUDFLARE_ENV=preview` *build variable* on the non-production trigger, with the deploy
-command left as a plain `wrangler versions upload`.
+`bun run build:preview` / `bun run deploy:preview` set `CLOUDFLARE_ENV=preview` for the build.
 
 Two consequences when editing `[env.preview]`:
 
 - **`name` must be set there.** It is inheritable, so without it a preview build produces a
-  config still named `my-app` — preview bindings on the production Worker, sharing its
+  config still named `dearmantel` — preview bindings on the production Worker, sharing its
   secrets.
 - **NuxtHub's non-inheritable list is not wrangler's.** `ratelimits` is absent from it, so an
   environment that omits `[[env.preview.ratelimits]]` silently inherits production's
@@ -147,33 +145,6 @@ Anything the sweep filters on needs an **index**. `purge.ts` matches `expires_at
 `used_at` / `status`, and a `LIMIT` bounds rows *deleted*, not rows *examined* — so an
 unindexed predicate full-scans the table on every tick and gets slower as the product
 grows. Both credential tables got theirs in migration 0012.
-
-## @nuxt/content's default SQLite driver crashes `bun run` in postinstall
-
-Content v3 needs a local SQLite for parsing and for `nuxt dev`, and its default connector is
-`better-sqlite3` — a native module this repo does not depend on. When it is missing, the module
-does not fail; it **prompts on stdin** to install it. Under `bun run` there is no usable TTY,
-so consola throws `uv_tty_init returned EINVAL` and `nuxt prepare` dies during postinstall.
-Observed on a clean `bun install` before `content.experimental.sqliteConnector` was set.
-
-`nuxt.config.ts` pins `sqliteConnector: 'native'` — Node's built-in `node:sqlite`, hence the
-`node >= 22.13` line in `engines`. **22.13**, not the 22.5.0 that first shipped `node:sqlite`:
-it was behind `--experimental-sqlite` until 22.13.0 / 23.4.0, and on 22.5–22.12 the module's
-availability probe returns false and falls straight back to the better-sqlite3 prompt — so the
-wrong Node reads as the same confusing crash rather than as a version error.
-Note the module's own Bun detection cannot help here either:
-`bun run dev` and `bun run build` both shell out to the `nuxt` bin, which has a node shebang,
-so `process.versions.bun` is undefined by the time the connector is chosen.
-
-That makes the Node version a **deploy-environment** constraint, not just a local one: CI runs
-`bun run ci`, which runs `nuxt build`, which is Node. Workers Builds defaults to Node 24 and
-preinstalls 22 and 24, so it passes today. The committed `.node-version` pins it anyway, so
-that a future image default — or someone setting `NODE_VERSION=20` for an unrelated reason —
-cannot quietly reintroduce the prompt. `engines` is documentation here, not a gate: bun warns
-on a mismatch rather than refusing to install. Workers Builds reads `.node-version`, `.nvmrc`,
-or a `NODE_VERSION` build variable.
-
-Production is unaffected — there the store is D1 (`content.database`), not a file.
 
 ## With no `node` on the PATH, `nuxt dev` silently runs under Bun — and SSR breaks
 
@@ -318,25 +289,7 @@ move every time the branch did. `bun dev:app` bypasses the proxy entirely.
 > code now passes `bun typecheck` untouched. Believing the old note is the more expensive
 > mistake, because it argues against running agents in parallel at all.
 
-## A second `wrangler deploy` in the app's Workers Build overwrites the app
-
-A Workers Build belongs to one Worker, and it sets `WRANGLER_CI_OVERRIDE_NAME` so that every <!-- refs-check-ignore: set by Workers Builds, read in mcp/scripts/guard-deploy.ts -->
-`wrangler deploy` in the build uploads to that Worker, whatever `name` the config says. The
-section below is the reason that exists; the side effect is that one build cannot deploy a second
-Worker.
-
-A fork ended its `deploy:ci` with `bun run mcp:deploy`. On the first run (2026-11-18) wrangler
-uploaded the MCP worker under the app's name: the app's code was replaced, and because a deploy
-also sets the Worker's routes to the config's, the app's custom domain was detached and its crons
-removed. The site answered Cloudflare **error 1016**. No step failed until the smoke check.
-
-Recovery, in this order: `wrangler rollback <the app's last version id> --name <app>`, then
-`wrangler --cwd .output triggers deploy` from a built checkout to put the domain and the crons
-back (a rollback restores code and bindings, not triggers).
-
-## Workers Builds: dashboard Worker name must match `wrangler.toml`
-
-CI/CD runs on Cloudflare Workers Builds (repo connected in the dashboard under Worker → Settings → Build). The Worker's name in the dashboard must exactly match `name` in the root `wrangler.toml`, or every build fails before it starts. When you fork and rename the project, reconnect the repo to a Worker with the new name. Build settings live in the dashboard, not in the repo, as two triggers. Production branch `main`: build `bun run typecheck && bun run build`, deploy `bun run deploy:ci` (migrates production D1, then deploys; needs D1 Edit on the build token, see above). Non-production branches (excluding `main` and `ops-journal`): build `bun run ci` (the PR gate), deploy a no-op `echo`, so branch builds upload nothing. `NUXT_SESSION_PASSWORD` must be set as a build variable there too — the old GitHub Actions secrets are gone. `NUXT_APP_SECRET` is runtime-only: build and tests run without it, so it is a Worker secret, not a build variable.
+## `NUXT_SESSION_PASSWORD` is still read
 
 **nuxt-auth-utils says `NUXT_SESSION_PASSWORD` "is not used anymore". It is, by this app.** Since 0.6 the module seals sessions from Nuxt's `appSecret` (`NUXT_APP_SECRET`) and warns once per isolate while the old variable is set. The app still reads it as `sessionPassword`, the salt for unsubscribe links, IP and search hashes, and legacy referral refs. Deleting it to quiet the warning changes all of those silently. Missing `NUXT_APP_SECRET` in production is loud instead: every session read 500s. `bun run deploy:ci` now refuses to deploy while any name in `fleet.json` › `secrets` is absent from the Worker (`scripts/deploy-secrets.ts`), so add a new required secret to that list in the same commit that starts reading it.
 
@@ -364,18 +317,16 @@ Password: su: Authentication failure
 ```
 
 So `.github/workflows/browser-suites.yml` runs `bun run ci:browser` on GitHub's
-ubuntu runners, where `--with-deps` succeeds. Everything else stayed in Workers
-Builds: lint, the design/brand/mirror/seo gates, typecheck, the unit tests and the
-build. Those block a **deploy**; the browser suites block a **merge**.
+ubuntu runners, where `--with-deps` succeeds. Everything else is `bun run ci`, which
+`deploy.yml`'s `gate` job runs: lint, the design/brand/mirror/seo gates, typecheck, the unit
+tests and the build. The browser suites block a **merge**.
 
 **`test:a11y` is THREE Playwright projects, not one** — `a11y`, `csp` and `e2e`. So the
 Content-Security-Policy gate now lives in the Action too. That is the trap: a broken CSP
 fails silently, in exactly the way that gate exists to catch. Deleting that workflow
 deletes the CSP gate, and nothing will tell you.
 
-The other half of the original note still stands: because the *build command* lives in the
-Cloudflare dashboard rather than the repo, a fork cannot fix this by editing `ci` alone —
-which is why the fix is a workflow file, something a fork inherits automatically.
+
 - **The suite starts its own dev server** (`playwright.config.ts` → `webServer`) with
   `reuseExistingServer: false`. That is deliberate: it only produces valid results against a
   server started with `NUXT_DEVTOOLS=false`, and reusing a dev server you already had running
@@ -394,11 +345,6 @@ which is why the fix is a workflow file, something a fork inherits automatically
   took 2s. CI is *always* cold, so the budget is 300s and the server runs with
   `NUXT_TYPECHECK=false` to keep vue-tsc off the critical path — `bun run ci` has already
   typechecked by then.
-
-## Don't add `nuxt-mcp-toolkit` config under `mcp:` in `nuxt.config.ts`
-
-If you ever pull in `@nuxtjs/mcp-toolkit` (not currently installed), its `ModuleOptions` augmentation doesn't surface as a top-level `mcp:` key in `defineNuxtConfig` — TypeScript will reject it. Configure via `defineMcpHandler` in `server/mcp/index.ts` instead. <!-- refs-check-ignore: hypothetical, the module is not installed -->
-
 
 ## `nuxt dev` type-check: "Excessive stack depth comparing types" on a `$fetch` in a callback
 

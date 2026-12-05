@@ -140,8 +140,6 @@ conversion rate, so its bets are channel bets: which source sends people at all.
      the campaign is its `<slug>` either way.
      - A page meant to be found by search is a content PR. It carries no tag: the bet is
        judged on its landing path.
-     - Posts on the product's X account are `x-post`'s. Name source `x` and the page to link
-       in the issue; `x-post` uses the bet's campaign and comments each post's URL there.
      - An announcement email, on an operator repo only, goes out through the product's send
        path, which tags its own links: the campaign is the step id, `announcement.<id>`.
      - A listing in a public directory, under the product's own name, is yours on an
