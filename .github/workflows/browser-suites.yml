@@ -47,15 +47,19 @@ permissions:
   contents: read
 
 jobs:
-  # GitHub-hosted: the repo is public, so hosted minutes cost nothing, and the
-  # owner's Mac mini runner never takes a public repo's jobs.
+  # On the owner's Mac mini, where the suite takes about 6 minutes against 11-13
+  # on a GitHub-hosted runner. Fork pull requests go to ubuntu-latest. This
+  # expression is not what keeps forks off the mini, since a fork's PR runs the
+  # fork's copy of this file: the repo requires approval for every outside
+  # contributor's run, and the mini's runner cancels any fork run that asks for
+  # its label.
   # Two-step CI: the suites run only on the merge queue's draft PRs, which test
   # them on top of main before anything merges. On any other PR both jobs are
   # skipped, which a required check counts as passing. Run `bun run test:a11y`
   # locally first.
   browser-suites:
     if: ${{ startsWith(github.head_ref, 'mergify/merge-queue/') }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","ARM64","mini"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
 
     steps:
