@@ -10,24 +10,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import * as schema from '~~/server/db/schema'
 
-import { proposeClose } from '#layers/keys/server/utils/close-mantel'
-import {
-  proposeKeeper,
-  proposeRemoval,
-  proposalsOf,
-  voteForProposal,
-} from '#layers/keys/server/utils/custody'
-import { handoverForKeeper } from '#layers/keys/server/utils/handover'
-import { dueHandovers } from '#layers/keys/server/utils/handover-due'
-import { getMantel } from '#layers/keys/server/utils/mantels'
-import { soleKeeperOf } from '#layers/keys/server/utils/sole-keeper'
-
-import { openMantelCorrespondence } from '../server/utils/correspondences'
-import { saveDraft } from '../server/utils/drafts'
-import { listKeptMantel } from '../server/utils/kept-mantel'
-import { registerLettersExtensions } from '../server/utils/letters-extensions'
-import { planSeal, sealLetter } from '../server/utils/posting'
-
 const sent = vi.hoisted(() => [] as { to: string; subject: string; text: string }[])
 vi.mock('#server/utils/email', () => ({
   sendEmail: async (email: { to: string; subject: string; text: string }) => {
@@ -35,6 +17,23 @@ vi.mock('#server/utils/email', () => ({
     return true
   },
 }))
+
+// Files share one module graph (vitest.config.ts › isolate: false), so an earlier file
+// may already have loaded the closing mail against the real email module. Fresh copies,
+// all from one graph, bind to the recording mock above.
+vi.resetModules()
+const { proposeClose } = await import('#layers/keys/server/utils/close-mantel')
+const { proposeKeeper, proposeRemoval, proposalsOf, voteForProposal } =
+  await import('#layers/keys/server/utils/custody')
+const { handoverForKeeper } = await import('#layers/keys/server/utils/handover')
+const { dueHandovers } = await import('#layers/keys/server/utils/handover-due')
+const { getMantel } = await import('#layers/keys/server/utils/mantels')
+const { soleKeeperOf } = await import('#layers/keys/server/utils/sole-keeper')
+const { openMantelCorrespondence } = await import('../server/utils/correspondences')
+const { saveDraft } = await import('../server/utils/drafts')
+const { listKeptMantel } = await import('../server/utils/kept-mantel')
+const { registerLettersExtensions } = await import('../server/utils/letters-extensions')
+const { planSeal, sealLetter } = await import('../server/utils/posting')
 
 const db = drizzle(env.DB, { schema })
 const {
