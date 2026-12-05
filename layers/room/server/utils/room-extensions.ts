@@ -5,8 +5,9 @@
 import { count, desc, eq } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
-import { registerAccountContributor } from '#server/utils/extensions'
+import { registerAccountContributor, registerPurgeContributor } from '#server/utils/extensions'
 
+import { purgeGazetteHouseholds } from './room-gazette-post'
 import type { RoomStore } from './room-photos'
 import { roomStore } from './room-store'
 
@@ -20,14 +21,29 @@ export interface AccountExportRoomPhoto {
   createdAt: string
 }
 
+/** A household this person pays to have the gazette posted to. */
+export interface AccountExportGazetteHousehold {
+  id: string
+  familyId: string
+  recipient: string
+  line1: string
+  line2: string | null
+  city: string
+  region: string | null
+  postalCode: string
+  country: string
+  createdAt: string
+}
+
 declare module '#server/utils/extensions' {
   interface AccountExportSections {
     room: AccountExportRoomPhoto[]
+    roomGazetteHouseholds: AccountExportGazetteHousehold[]
   }
 }
 
 export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomStore): void {
-  const { roomPhotos, roomAlbums, roomCheckins } = tables
+  const { roomPhotos, roomAlbums, roomCheckins, roomGazetteHouseholds } = tables
   const mine = (userId: string) => eq(roomPhotos.uploadedBy, userId)
 
   registerAccountContributor({
@@ -71,4 +87,28 @@ export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomSt
       }))
     },
   })
+
+  // The addresses a person pays to have the gazette posted to leave with them.
+  // Billing cancels the subscription itself (`billing.cancelOnDeletion`).
+  registerAccountContributor({
+    key: 'roomGazetteHouseholds',
+    deletionStatements: (db, userId) => [
+      db.delete(roomGazetteHouseholds).where(eq(roomGazetteHouseholds.paidBy, userId)),
+    ],
+    async exportSection(db, userId) {
+      const rows = await db
+        .select()
+        .from(roomGazetteHouseholds)
+        .where(eq(roomGazetteHouseholds.paidBy, userId))
+        .orderBy(roomGazetteHouseholds.createdAt, roomGazetteHouseholds.id)
+      return rows.map(({ paidBy: _payer, billingRef: _ref, createdAt, ...household }) => ({
+        ...household,
+        createdAt: createdAt.toISOString(),
+      }))
+    },
+  })
+
+  // An address is kept only to post the gazette: gone some weeks after the
+  // subscription ends (room-gazette-post.ts).
+  registerPurgeContributor({ key: 'roomGazetteHouseholds', run: purgeGazetteHouseholds })
 }

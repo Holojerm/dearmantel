@@ -1,0 +1,12 @@
+The gazette by post has ended
+
+{{name}}, {{#canceled}}the gazette by post you paid for has ended. Nothing more is charged.{{/canceled}}{{#refunded}}your payment for the gazette by post was refunded, so it has ended.{{/refunded}}{{#chargeback}}a chargeback was filed on a payment for the gazette by post, so it is stopped while that is settled.{{/chargeback}}{{#compRevoked}}the gazette by post on your account has ended.{{/compRevoked}}
+
+The family room, its photos and every gazette to read there stay as they are. Your letters are not affected. We delete the address it was posted to 45 days from now.
+
+Go to your family rooms: {{appUrl}}/rooms
+
+—
+{{#chargeback}}If you did not file this chargeback, reply to this email and we will sort it out.{{/chargeback}}{{^chargeback}}If this was a mistake, reply to this email and we will help.{{/chargeback}}
+
+{{appUrl}}

@@ -77,7 +77,7 @@
       "shared/utils/referral-code.ts"
     ]
   },
-  "features": { "auth": true, "billing": false, "posthog": null, "opsEvents": true },
+  "features": { "auth": true, "billing": true, "posthog": null, "opsEvents": true },
   "product": {
     "northStar": "user_activated",
     "activation": { "event": "user_activated", "withinDays": 7 },

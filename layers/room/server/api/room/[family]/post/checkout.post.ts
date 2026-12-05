@@ -1,0 +1,95 @@
+// POST /api/room/<family>/post/checkout — start paying for one household's
+// gazette. Answers with the address of Stripe's checkout page, which asks for
+// the card and the address it is posted to.
+//
+// The body names a plan and whether to renew, never a price or a family: the
+// price comes from this server's config and the family from the address, after
+// the membership check. Paying grants nothing by itself; the household is kept
+// when Stripe's webhook says the checkout was paid.
+//
+// The body says whether it renews; the page starts with renewal on (owner,
+// 2026-12-05) and Stripe's page says so above its button. For one that does
+// not renew, Stripe cannot start a subscription that already ends, so billing
+// marks it and switches renewal off as soon as it exists.
+
+import { db } from '@nuxthub/db'
+import { z } from 'zod'
+
+import { getBillingOverview } from '#layers/billing/server/utils/entitlements'
+import {
+  RENEW_OFF,
+  StripeApiError,
+  createCheckoutSession,
+} from '#layers/billing/server/utils/stripe-api'
+import { checkoutOptionsFromConfig, priceForPlan } from '#layers/billing/server/utils/stripe-prices'
+import { logEvent } from '#server/utils/log'
+
+import { requireRoom } from '../../../../utils/room-access'
+import { GAZETTE_FAMILY_KEY } from '../../../../utils/room-gazette-checkout'
+
+const bodySchema = z.object({
+  plan: z.enum(['monthly', 'yearly']),
+  renew: z.boolean(),
+})
+
+const ONCE = {
+  monthly: 'This pays for one month. It does not renew, and nothing more is charged.',
+  yearly: 'This pays for one year. It does not renew, and nothing more is charged.',
+}
+const RENEWS = {
+  monthly:
+    'This renews each month at the same price until you cancel. Cancelling is one button on the gazette page of your family room.',
+  yearly:
+    'This renews each year at the same price until you cancel. Cancelling is one button on the gazette page of your family room.',
+}
+
+export default defineEventHandler(async (event) => {
+  const { user, family } = await requireRoom(event)
+  const { plan, renew } = await readValidatedBody(event, bodySchema.parse)
+  if (family.closed) {
+    throw createError({ statusCode: 409, message: 'This family is closed.' })
+  }
+
+  const config = useRuntimeConfig(event)
+  const secretKey = config.stripe.secretKey
+  const price = priceForPlan(config.public, plan)
+  if (!secretKey || !price) {
+    throw createError({
+      statusCode: 503,
+      message: 'The gazette by post is not for sale yet.',
+      data: { code: 'checkout_unconfigured' },
+    })
+  }
+
+  const overview = await getBillingOverview(db, user.id)
+  const back = `${getRequestURL(event).origin}/room/${family.id}/gazette/post`
+  try {
+    const session = await createCheckoutSession({
+      secretKey,
+      apiBase: config.stripe.apiBase,
+      mode: 'subscription',
+      priceId: price.priceId,
+      userId: user.id,
+      customerId: overview.providerCustomerId,
+      customerEmail: user.email,
+      successUrl: `${back}?checkout=success`,
+      cancelUrl: `${back}?checkout=canceled`,
+      ...checkoutOptionsFromConfig(config.billing),
+      metadata: { [GAZETTE_FAMILY_KEY]: family.id, ...(renew ? {} : { renew: RENEW_OFF }) },
+      submitMessage: (renew ? RENEWS : ONCE)[plan],
+    })
+    return { url: session.url }
+  } catch (error) {
+    const stripe = error instanceof StripeApiError ? error : null
+    logEvent('error', 'gazette_checkout_failed', {
+      plan,
+      status: stripe?.status ?? 0,
+      code: stripe?.code ?? null,
+    })
+    throw createError({
+      statusCode: 502,
+      message: 'That did not work. Try again.',
+      data: { code: 'checkout_failed' },
+    })
+  }
+})

@@ -42,6 +42,50 @@ export function composeEmail(
   }
 }
 
+const longDate = (date: Date) =>
+  date.toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })
+
+/**
+ * The gazette by post has been paid for. Stripe sends the receipt; this says
+ * what happens next. Billing calls it (layers/billing › billing-notifications.ts)
+ * only when `billing.notify` is on.
+ */
+export function purchaseEmail(
+  brand: Branding,
+  opts: { name: string; kind: 'subscription' | 'pass'; endsAt: Date | null },
+): EmailContent {
+  return composeEmail('purchase', 'The gazette by post is paid for', brand, {
+    name: opts.name,
+    ends: opts.endsAt ? longDate(opts.endsAt) : null,
+  })
+}
+
+/** A renewal payment for the gazette by post failed. */
+export function paymentFailedEmail(brand: Branding, opts: { name: string }): EmailContent {
+  return composeEmail(
+    'payment-failed',
+    'A payment for the gazette by post did not go through',
+    brand,
+    {
+      name: opts.name,
+    },
+  )
+}
+
+/** The gazette by post ended: cancelled, refunded, or charged back. Never argumentative. */
+export function accessEndedEmail(
+  brand: Branding,
+  opts: { name: string; reason: 'canceled' | 'refunded' | 'chargeback' | 'comp_revoked' },
+): EmailContent {
+  return composeEmail('access-ended', 'The gazette by post has ended', brand, {
+    name: opts.name,
+    canceled: opts.reason === 'canceled',
+    refunded: opts.reason === 'refunded',
+    chargeback: opts.reason === 'chargeback',
+    compRevoked: opts.reason === 'comp_revoked',
+  })
+}
+
 /**
  * A human reply to something someone sent through the feedback widget.
  *

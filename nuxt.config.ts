@@ -251,6 +251,10 @@ export default defineNuxtConfig({
     // used to verify DESIGN.md changes actually landed. Strip it from the
     // production route table so it never ships to users.
     'pages:extend'(pages) {
+      // The billing layer's plan page sells the template's plans. This app
+      // sells one thing, from the family room (/room/<family>/gazette/post).
+      const pricing = pages.findIndex((page) => page.path === '/pricing')
+      if (pricing !== -1) pages.splice(pricing, 1)
       if (process.env.NODE_ENV !== 'production') return
       const index = pages.findIndex((page) => page.path === '/design-system')
       if (index !== -1) pages.splice(index, 1)
@@ -315,6 +319,25 @@ export default defineNuxtConfig({
     // On by default; an app that collects less analytics sets it to false
     // (NUXT_CAPTURE_SIGN_OUT=false works too).
     captureSignOut: true,
+    // Billing (layers/billing, vendored) sells one thing here: the gazette by
+    // post, a printed gazette posted to a household. It is a physical good, so
+    // it goes through ordinary Stripe Checkout with Stripe Tax and a shipping
+    // address, never Managed Payments. Prices and the product id are
+    // wrangler.toml vars; with none set nothing is offered.
+    billing: {
+      managedPayments: false,
+      // Where the gazette can be posted (ISO codes, comma separated).
+      shippingCountries: 'US',
+      // Deleting an account cancels its subscription at Stripe first.
+      cancelOnDeletion: true,
+      // The layer's own emails (bought, payment failed, ended) are off: Stripe
+      // sends the receipt and the failed-payment mail.
+      notify: false,
+      // The layer's own PostHog events are not sent.
+      analytics: false,
+      // One Stripe account sells several apps, and a refund names no product.
+      alertUnmatchedAdjustments: false,
+    },
     // Absolute cookie lifetime, in seconds. Without it nuxt-auth-utils seals
     // with no TTL and a leaked cookie stays valid until the account is deleted —
     // `sessions_invalid_before` is the per-user revocation lever, this is the
