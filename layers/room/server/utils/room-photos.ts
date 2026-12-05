@@ -134,19 +134,67 @@ export async function findRoomPhoto(db: RoomDb, familyId: string, photoId: strin
 }
 
 export type AddRoomPhotoResult =
-  | { status: 'added'; photo: RoomPhoto }
+  | { status: 'added'; photo: RoomPhoto; again?: true }
   | { status: 'closed' | 'full' | 'no-album' | 'not-a-photo' }
 
-/** Stores a photo and its small copy for the family. Files first, then the row. */
+export interface NewRoomPhoto {
+  full: Uint8Array
+  thumb: Uint8Array
+  width: number
+  height: number
+  albumId?: string
+  caption?: string
+  /**
+   * The browser's own name for this upload. Sent again (a retry, or a reply
+   * that never arrived) it adds nothing: the photo already in is the answer.
+   */
+  uploadId?: string
+}
+
+/**
+ * The photo's id when the browser named the upload: the same family, person
+ * and name always give the same id, so a repeat lands on the row already
+ * there. The person is in it, so nobody can aim at someone else's photo, and
+ * the family is in it, so one upload put in three rooms is three photos.
+ */
+export async function roomUploadPhotoId(familyId: string, userId: string, uploadId: string) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`room-upload:${familyId}:${userId}:${uploadId}`),
+  )
+  const bytes = new Uint8Array(digest).slice(0, 16)
+  // Shaped as a random UUID, which is what every route expects an id to be.
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+/**
+ * Stores a photo and its small copy for one family. Files first, then the row.
+ * A photo for several rooms is this, once per room: each room checks its own
+ * membership and limit and keeps its own files, and no room refers to another.
+ */
 export async function addRoomPhoto(
   db: RoomDb,
   store: RoomStore,
   family: RoomFamily,
   uploader: { id: string; name: string | null },
-  input: { full: Uint8Array; thumb: Uint8Array; width: number; height: number; albumId?: string },
+  input: NewRoomPhoto,
   now: Date,
 ): Promise<AddRoomPhotoResult> {
   const { roomPhotos } = tables
+  const named = input.uploadId
+    ? await roomUploadPhotoId(family.id, uploader.id, input.uploadId)
+    : null
+  const already = async (): Promise<AddRoomPhotoResult | null> => {
+    const row = named ? await findRoomPhoto(db, family.id, named) : null
+    return row ? { status: 'added', photo: view(row, uploader.name), again: true } : null
+  }
+  // First of all: a photo that went in is in, whatever has changed since.
+  const before = await already()
+  if (before) return before
+
   if (family.closed) return { status: 'closed' }
   if (!isJpeg(input.full) || !isJpeg(input.thumb)) return { status: 'not-a-photo' }
   if (input.albumId && !(await albumIn(db, family.id, input.albumId))) {
@@ -157,7 +205,7 @@ export async function addRoomPhoto(
     return { status: 'full' }
   }
 
-  const id = crypto.randomUUID()
+  const id = named ?? crypto.randomUUID()
   const keys = roomPhotoKeys(family.id, id)
   // A row always has files behind it. If the row fails, the files go again.
   await store.put(keys.full, input.full)
@@ -175,12 +223,17 @@ export async function addRoomPhoto(
         sizeBytes,
         width: input.width,
         height: input.height,
+        caption: input.caption?.trim() || null,
         createdAt: now,
       })
       .returning()
     if (!row) throw new Error('The photo row was not written')
     return { status: 'added', photo: view(row, uploader.name) }
   } catch (error) {
+    // The same upload sent twice at once: the other request wrote the row, and
+    // the files under these keys are the ones behind it. They stay.
+    const raced = await already()
+    if (raced) return raced
     await store.remove([keys.full, keys.thumb])
     throw error
   }

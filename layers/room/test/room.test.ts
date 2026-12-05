@@ -4,6 +4,7 @@
 
 import { env } from 'cloudflare:test'
 import type { BatchItem } from 'drizzle-orm/batch'
+import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -37,6 +38,7 @@ import {
   listRoomAlbums,
   listRoomPhotos,
   renameRoomAlbum,
+  roomUploadPhotoId,
   roomUsage,
   updateRoomPhoto,
   type RoomStore,
@@ -48,6 +50,7 @@ const { users, cities, roomAlbums, roomCheckins, roomPhotos } = schema
 
 const LEES = 'aaaaaaaa-0000-4000-8000-000000000001'
 const STONES = 'bbbbbbbb-0000-4000-8000-000000000002'
+const GREENS = 'dddddddd-0000-4000-8000-000000000004'
 const NOW = new Date('2026-11-16T20:00:00Z')
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])
 const THUMB = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9])
@@ -181,6 +184,118 @@ describe('adding a photo', () => {
     const by = { id: 'ann', name: 'ann' }
     expect((await addRoomPhoto(db, store, lees(), by, photo, NOW)).status).toBe('full')
     expect((await addRoomPhoto(db, store, stones, by, photo, NOW)).status).toBe('added')
+  })
+})
+
+// One upload ticked for several rooms is the same photo sent to each room's
+// own address with one `uploadId`. Each room is asked separately.
+describe('one upload for several rooms', () => {
+  const UPLOAD = 'cccccccc-0000-4000-8000-000000000003'
+  const by = { id: 'ann', name: 'ann' }
+  const sent = { ...photo, uploadId: UPLOAD, caption: '  The plum tree ' }
+
+  it('gives each room its own row, files and caption, and counts it in each', async () => {
+    const summer = await createRoomAlbum(db, lees(), 'ann', 'Summer', NOW)
+    if (summer === 'closed') throw new Error('closed')
+    // The album is the Lees' own; the Stones get the photo in no album.
+    const first = await addRoomPhoto(db, store, lees(), by, { ...sent, albumId: summer.id }, NOW)
+    const second = await addRoomPhoto(db, store, stones, by, sent, NOW)
+    if (first.status !== 'added' || second.status !== 'added') throw new Error('not added')
+
+    expect(first.photo.id).not.toBe(second.photo.id)
+    expect(first.photo).toMatchObject({ caption: 'The plum tree', albumId: summer.id })
+    expect(second.photo).toMatchObject({ caption: 'The plum tree', albumId: null })
+    expect(await stored()).toEqual(
+      [
+        `room/${LEES}/${first.photo.id}.jpg`,
+        `room/${LEES}/${first.photo.id}.thumb.jpg`,
+        `room/${STONES}/${second.photo.id}.jpg`,
+        `room/${STONES}/${second.photo.id}.thumb.jpg`,
+      ].toSorted(),
+    )
+    const each = { photos: 1, bytes: JPEG.length + THUMB.length }
+    expect(await roomUsage(db, LEES)).toEqual(each)
+    expect(await roomUsage(db, STONES)).toEqual(each)
+
+    // A copy deleted from one room leaves the other room's copy and files.
+    await deleteRoomPhoto(db, store, lees(), 'ann', first.photo.id)
+    expect(await stored()).toEqual([
+      `room/${STONES}/${second.photo.id}.jpg`,
+      `room/${STONES}/${second.photo.id}.thumb.jpg`,
+    ])
+    expect(await findRoomPhoto(db, STONES, second.photo.id)).not.toBeNull()
+  })
+
+  it('adds nothing when the same upload is sent to a room again', async () => {
+    const first = await addRoomPhoto(db, store, lees(), by, sent, NOW)
+    const again = await addRoomPhoto(db, store, lees(), by, sent, new Date(NOW.getTime() + 60_000))
+    if (first.status !== 'added' || again.status !== 'added') throw new Error('not added')
+
+    expect(first.again).toBeUndefined()
+    expect(again.again).toBe(true)
+    expect(again.photo).toEqual(first.photo)
+    expect(await roomUsage(db, LEES)).toEqual({ photos: 1, bytes: JPEG.length + THUMB.length })
+    expect(await stored()).toHaveLength(2)
+    // Sent again after the family closed, it is still the photo that went in.
+    const closed = { ...lees(), closed: true }
+    expect(await addRoomPhoto(db, store, closed, by, sent, NOW)).toMatchObject({ again: true })
+  })
+
+  it('keeps one photo, with its files, when the same upload arrives twice at once', async () => {
+    const [one, two] = await Promise.all([
+      addRoomPhoto(db, store, lees(), by, sent, NOW),
+      addRoomPhoto(db, store, lees(), by, sent, NOW),
+    ])
+    if (one.status !== 'added' || two.status !== 'added') throw new Error('not added')
+    expect(one.photo.id).toBe(two.photo.id)
+    expect(await roomUsage(db, LEES)).toMatchObject({ photos: 1 })
+    expect(await stored()).toEqual([
+      `room/${LEES}/${one.photo.id}.jpg`,
+      `room/${LEES}/${one.photo.id}.thumb.jpg`,
+    ])
+  })
+
+  it('is refused by a full or closed room while the other rooms take it', async () => {
+    await db.insert(roomPhotos).values({
+      familyId: LEES,
+      uploadedBy: 'bob',
+      storageKey: 'room/x/big.jpg',
+      thumbKey: 'room/x/big.thumb.jpg',
+      sizeBytes: ROOM_FAMILY_BYTES_MAX - 5,
+      width: 1,
+      height: 1,
+    })
+    const greens: RoomFamily = { ...stones, id: GREENS, name: 'The Greens', closed: true }
+    expect((await addRoomPhoto(db, store, lees(), by, sent, NOW)).status).toBe('full')
+    expect((await addRoomPhoto(db, store, greens, by, sent, NOW)).status).toBe('closed')
+    expect((await addRoomPhoto(db, store, stones, by, sent, NOW)).status).toBe('added')
+    expect(await roomUsage(db, STONES)).toMatchObject({ photos: 1 })
+    expect(await roomUsage(db, GREENS)).toMatchObject({ photos: 0 })
+
+    // Trying again reaches only what was refused: the Stones keep one copy.
+    await db.delete(roomPhotos).where(eq(roomPhotos.uploadedBy, 'bob'))
+    expect(await addRoomPhoto(db, store, stones, by, sent, NOW)).toMatchObject({ again: true })
+    expect(await addRoomPhoto(db, store, lees(), by, sent, NOW)).toMatchObject({ status: 'added' })
+    expect(await roomUsage(db, STONES)).toMatchObject({ photos: 1 })
+    expect(await roomUsage(db, LEES)).toMatchObject({ photos: 1 })
+  })
+
+  it("is one person's: the same name from someone else is another photo", async () => {
+    const hers = await addRoomPhoto(db, store, lees(), by, sent, NOW)
+    const his = await addRoomPhoto(db, store, lees(), { id: 'bob', name: 'bob' }, sent, NOW)
+    if (hers.status !== 'added' || his.status !== 'added') throw new Error('not added')
+
+    expect(his.again).toBeUndefined()
+    expect(his.photo.id).not.toBe(hers.photo.id)
+    expect(his.photo.uploadedBy).toBe('bob')
+    expect(await roomUsage(db, LEES)).toMatchObject({ photos: 2 })
+    // The id is worked out, never taken from the browser, and reads as any id.
+    expect(hers.photo.id).toBe(await roomUploadPhotoId(LEES, 'ann', UPLOAD))
+    expect(hers.photo.id).not.toBe(UPLOAD)
+    expect(hers.photo.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    )
+    expect(decodeRoomCursor(encodeRoomCursor({ createdAt: NOW, id: hers.photo.id }))).not.toBeNull()
   })
 })
 

@@ -176,3 +176,124 @@ test('a family started from the rooms page, and another from inside its room', a
 
   await close()
 })
+
+test('one upload goes to every room that is ticked, and the choice is remembered', async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(150_000)
+  const { ann, close } = await makePair(browser, baseURL!)
+  const start = async (name: string) => {
+    await open(ann, '/rooms?all')
+    await ann.getByLabel("The family's name").fill(name)
+    await ann.getByRole('button', { name: 'Start the family' }).click()
+    await ann.waitForURL(/\/family\/[0-9a-f-]{36}$/)
+    return new URL(ann.url()).pathname.split('/').pop()!
+  }
+  const uptons = await start('The Uptons')
+  const downs = await start('The Downs')
+  const posted = (familyId: string) =>
+    ann.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/room/${familyId}/photos`) &&
+        response.request().method() === 'POST',
+    )
+  const choose = () =>
+    ann
+      .getByLabel('Choose photos to add')
+      .setInputFiles({ name: 'plums.png', mimeType: 'image/png', buffer: PNG })
+
+  // ── In two families, choosing a photo asks which rooms it goes in ──────────
+  await open(ann, `/room/${uptons}`)
+  await choose()
+  const sheet = ann.getByRole('dialog', { name: 'Add a photo' })
+  await expect(sheet.getByLabel('The Uptons (this room)')).toBeChecked()
+  await expect(sheet.getByLabel('The Downs')).not.toBeChecked()
+  await expect(sheet.getByText('Everyone in The Uptons will see this photo')).toBeVisible()
+  await sheet.getByLabel('The Downs').check()
+  // The line that says who sees it names every room that is ticked.
+  await expect(
+    sheet.getByText('Everyone in The Uptons and The Downs will see this photo'),
+  ).toBeVisible()
+  await sheet.getByLabel('Caption').fill('Both houses')
+  const [here, there] = [posted(uptons), posted(downs)]
+  await sheet.getByRole('button', { name: 'Add the photo' }).click()
+  expect((await here).status()).toBe(201)
+  expect((await there).status()).toBe(201)
+  await expect(ann.getByText('In The Uptons and The Downs.')).toBeVisible()
+  await expect(ann.getByRole('button', { name: 'Open photo: Both houses' })).toHaveCount(1)
+
+  // ── The other room has its own copy, caption and all ───────────────────────
+  await open(ann, `/room/${downs}`)
+  await expect(ann.getByRole('button', { name: 'Open photo: Both houses' })).toHaveCount(1)
+  await expect(ann.getByText(/^1 photo, /)).toBeVisible()
+
+  // ── Next time both rooms start ticked; unticked, a room gets nothing ───────
+  await choose()
+  await expect(sheet.getByLabel('The Downs (this room)')).toBeChecked()
+  await expect(sheet.getByLabel('The Uptons')).toBeChecked()
+  await sheet.getByLabel('The Uptons').uncheck()
+  const only = posted(downs)
+  await sheet.getByRole('button', { name: 'Add the photo' }).click()
+  expect((await only).status()).toBe(201)
+  await expect(ann.getByText(/^2 photos, /)).toBeVisible()
+  await open(ann, `/room/${uptons}`)
+  await expect(ann.getByText(/^1 photo, /)).toBeVisible()
+
+  // ── A room that refuses is named; trying again sends only to that room ─────
+  const full = { statusCode: 413, message: 'This family room is full.' }
+  await ann.route(`**/api/room/${downs}/photos`, (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 413, json: full })
+      : route.continue(),
+  )
+  await choose()
+  await sheet.getByLabel('The Uptons (this room)').check()
+  const taken = posted(uptons)
+  await sheet.getByRole('button', { name: 'Add the photo' }).click()
+  expect((await taken).status()).toBe(201)
+  await expect(ann.getByText('In The Uptons.')).toBeVisible()
+  await expect(ann.getByText('Not in The Downs: This family room is full.')).toBeVisible()
+  await expect(ann.getByText('Not in every room')).toBeVisible()
+  await ann.unroute(`**/api/room/${downs}/photos`)
+  const sentAgain: string[] = []
+  ann.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/photos'))
+      sentAgain.push(request.url())
+  })
+  const late = posted(downs)
+  await ann.getByRole('button', { name: 'Try plums.png again' }).click()
+  expect((await late).status()).toBe(201)
+  await expect(ann.getByText('In The Uptons and The Downs.')).toBeVisible()
+  expect(sentAgain).toHaveLength(1)
+  await expect(ann.getByText(/^2 photos, /)).toBeVisible()
+
+  // ── The same upload sent to a room again adds nothing ──────────────────────
+  const src = await ann
+    .getByRole('button', { name: 'Open photo' })
+    .first()
+    .locator('img')
+    .getAttribute('src')
+  const jpeg = {
+    name: 'photo.jpg',
+    mimeType: 'image/jpeg',
+    buffer: await (await ann.request.get(src!)).body(),
+  }
+  const multipart = {
+    file: jpeg,
+    thumb: jpeg,
+    width: '1',
+    height: '1',
+    uploadId: crypto.randomUUID(),
+  }
+  const first = await ann.request.post(`/api/room/${uptons}/photos`, { multipart })
+  const again = await ann.request.post(`/api/room/${uptons}/photos`, { multipart })
+  expect([first.status(), again.status()]).toEqual([201, 200])
+  expect(((await again.json()) as { id: string }).id).toBe(
+    ((await first.json()) as { id: string }).id,
+  )
+  await open(ann, `/room/${uptons}`)
+  await expect(ann.getByText(/^3 photos, /)).toBeVisible()
+
+  await close()
+})
