@@ -75,13 +75,37 @@ const {
   items: uploads,
   busy: uploading,
   upload,
+  retry,
   clearFinished,
-} = useRoomUpload(familyId, refreshAll)
-function onFiles(event: Event) {
+} = useRoomUpload({ id: familyId, name: () => family.value?.name ?? '' }, refreshAll)
+
+// Someone in several families says which rooms a photo goes in. With one room
+// there is nothing to ask, and choosing photos adds them as it always has.
+const {
+  data: myRooms,
+  status: roomsStatus,
+  refresh: refreshRooms,
+} = useLazyFetch<{ rooms: RoomFamily[] }>('/api/room', { default: () => ({ rooms: [] }) })
+const openRooms = computed(() => myRooms.value.rooms.filter((entry) => !entry.closed))
+const chosenFiles = ref<File[]>([])
+const sheetOpen = ref(false)
+async function onFiles(event: Event) {
   const input = event.target as HTMLInputElement
   const files = [...(input.files ?? [])]
   input.value = ''
-  if (files.length) void upload(files, uploadTarget.value)
+  if (!files.length) return
+  if (roomsStatus.value === 'pending') await refreshRooms()
+  if (openRooms.value.length > 1 && openRooms.value.some((entry) => entry.id === familyId)) {
+    chosenFiles.value = files
+    sheetOpen.value = true
+  } else {
+    void upload(files, { albumId: uploadTarget.value })
+  }
+}
+// The files stay named until the next choice: the sheet still says how many
+// while it closes.
+function addChosen(choice: { rooms: { id: string; name: string }[]; caption: string }) {
+  void upload(chosenFiles.value, { ...choice, albumId: uploadTarget.value })
 }
 
 // ── Albums ──────────────────────────────────────────────────────────────────
@@ -226,7 +250,7 @@ useSeo({ title: 'Family room', description: "A family's shared photos.", noindex
         :can-add="canAdd"
         @create="nameModal = 'create'"
       />
-      <RoomUploadList :items="uploads" @clear="clearFinished" />
+      <RoomUploadList :items="uploads" :busy="uploading" @clear="clearFinished" @retry="retry" />
       <RoomGrid :family-id="familyId" :photos="photos" @open="view" />
 
       <UButton
@@ -263,6 +287,14 @@ useSeo({ title: 'Family room', description: "A family's shared photos.", noindex
         :albums="albums"
         :can-edit="mine(viewing.uploadedBy)"
         @changed="refreshAll"
+      />
+      <RoomUploadSheet
+        v-model:open="sheetOpen"
+        :here="family"
+        :rooms="openRooms"
+        :count="chosenFiles.length"
+        :album-name="uploadTarget ? current?.name : undefined"
+        @add="addChosen"
       />
       <RoomNameModal
         v-model:open="nameModalOpen"
