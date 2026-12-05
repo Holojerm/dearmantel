@@ -469,6 +469,50 @@ describe('posting it', () => {
     expect(jobs[0]!.idempotencyKey).toMatch(/-0$/)
   })
 
+  it('posts a month for two rooms side by side, each once, with the one return address', async () => {
+    const { provider, jobs, state, deps, gazette, household, proof } = await ready()
+    const stones = { ...gazette, family: { ...gazette.family, id: STONES, name: 'The Stones' } }
+    const home = await saveHousehold(db, provider, 'ann', STONES, { ...rose, name: 'Sam Stone' })
+    if (home.status !== 'saved') throw new Error(home.status)
+    // The same street in another family is another household.
+    const second = await makeProof(
+      db,
+      deps,
+      'ann',
+      stones,
+      request(stones, home.address.id),
+      1,
+      NOW,
+    )
+    if (second.status !== 'made') throw new Error(second.status)
+    // A proof in one room leaves the other room's proof where it was.
+    const proofs = await db.select().from(printOrders).where(eq(printOrders.status, 'proof'))
+    expect(proofs.map((row) => row.familyId).sort()).toEqual([LEES, STONES])
+
+    const post = (familyId: string, orderId: string) =>
+      postProof(db, { provider, store: deps.store, limit: 1 }, 'ann', familyId, orderId, NOW)
+    // One room's printer trouble holds up nothing else.
+    state.fail = new PrintProviderError('down', 'unreachable', true)
+    expect(await post(LEES, proof.orderId)).toEqual({ status: 'failed', retry: true })
+    state.fail = null
+    expect(await post(STONES, second.proof.orderId)).toEqual({ status: 'posted' })
+    expect(await post(LEES, proof.orderId)).toEqual({ status: 'posted' })
+    // A room's proof posts in that room only, and a second press posts nothing more.
+    expect(await post(STONES, proof.orderId)).toEqual({ status: 'gone' })
+    expect(await post(LEES, proof.orderId)).toEqual({ status: 'gone' })
+    expect(await post(STONES, second.proof.orderId)).toEqual({ status: 'gone' })
+
+    expect(jobs.map((job) => [job.to.name, job.from.name])).toEqual([
+      ['Sam Stone', 'Ann Lee'],
+      ['Rose Lee', 'Ann Lee'],
+    ])
+    expect(new Set(jobs.map((job) => job.idempotencyKey)).size).toBe(2)
+    expect(
+      (await listOrders(db, 'ann', LEES, '2026-11')).map((order) => order.householdId),
+    ).toEqual([household.id])
+    expect(await listOrders(db, 'ann', STONES, '2026-11')).toHaveLength(1)
+  })
+
   it('does not post to an address that has been removed', async () => {
     const { provider, jobs, deps, proof, household } = await ready()
     await removeAddress(db, 'ann', household.id)
