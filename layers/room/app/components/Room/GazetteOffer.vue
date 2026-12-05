@@ -17,6 +17,10 @@ const props = defineProps<{
   countries: string[]
   /** True when this person already pays for a household here. */
   another: boolean
+  /** True when `plans` are the lower prices of a further household. */
+  further: boolean
+  /** What a further household would cost, where that is less than `plans`. */
+  furtherPlans: GazettePlan[]
 }>()
 
 const plan = ref<GazettePlanId>(props.plans[0]?.id ?? 'monthly')
@@ -32,6 +36,12 @@ const choices = computed(() =>
   })),
 )
 const length = computed(() => LENGTH[plan.value])
+// "$5 a month or $50 a year".
+const later = computed(() =>
+  new Intl.ListFormat('en', { type: 'disjunction' }).format(
+    props.furtherPlans.map((option) => `${gazettePrice(option)} a ${LENGTH[option.id]}`),
+  ),
+)
 const price = computed(() => {
   const chosen = props.plans.find((option) => option.id === plan.value)
   return chosen ? gazettePrice(chosen) : ''
@@ -65,6 +75,12 @@ async function pay() {
     <h2 id="offer-heading" class="text-xl text-highlighted">
       {{ another ? 'Post it to another household' : 'Post it to a household' }}
     </h2>
+    <p v-if="further" class="text-toned">
+      A household in this family already gets the gazette by post, so this one costs less.
+    </p>
+    <p v-else-if="furtherPlans.length" class="text-toned">
+      Each further household in this family is {{ later }}, for as long as it runs.
+    </p>
     <form class="flex flex-col gap-4" @submit.prevent="pay">
       <UFormField label="How long" name="plan" help="Tax, where it applies, is added at checkout.">
         <URadioGroup v-model="plan" :items="choices" />

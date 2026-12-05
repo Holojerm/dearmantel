@@ -72,6 +72,39 @@ export function paymentFailedEmail(brand: Branding, opts: { name: string }): Ema
   )
 }
 
+/**
+ * A yearly gazette by post renews soon. Sent once for each renewal by the
+ * daily `gazette-renewal` task (layers/room): the day, the amount, and that
+ * cancelling is one button. The day is the UTC one, as every email here.
+ */
+export function gazetteRenewalEmail(
+  brand: Branding,
+  opts: {
+    name: string
+    familyName: string | null
+    renewsAt: Date
+    /** As a person reads it: "$90". Before tax. */
+    amount: string
+    /** The gazette page of the family room. */
+    url: string
+  },
+): EmailContent {
+  const day = opts.renewsAt.toLocaleDateString('en-US', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+  return composeEmail('gazette-renewal', `The gazette by post renews on ${day}`, brand, {
+    name: opts.name,
+    familyName: opts.familyName,
+    day,
+    amount: opts.amount,
+    url: opts.url,
+  })
+}
+
 /** The gazette by post ended: cancelled, refunded, or charged back. Never argumentative. */
 export function accessEndedEmail(
   brand: Branding,

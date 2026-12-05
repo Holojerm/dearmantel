@@ -85,6 +85,8 @@ useSeo({
         :plans="data.plans"
         :countries="data.countries"
         :another="data.mine.length > 0"
+        :further="data.further"
+        :further-plans="data.furtherPlans"
       />
       <p v-else-if="!data.mine.length" class="font-serif text-lg text-toned">
         The gazette by post is not for sale yet.
