@@ -5,19 +5,21 @@ import { db } from '@nuxthub/db'
 import { z } from 'zod'
 
 import { postProof } from '../../../../../utils/print-orders'
+import { postRecipients } from '../../../../../utils/print-recipients'
 import { printStore, requirePoster } from '../../../../../utils/print-runtime'
 
 const REFUSALS = {
   gone: [404, 'That proof is gone. Make it again.'],
   'too-old': [409, "Only this month's gazette and last month's can be posted on paper."],
-  'no-address': [409, 'One of the addresses has been removed. Add it again, then make the proof.'],
+  'not-recipient': [409, 'The gazette is not posted to them any more.'],
+  'no-address': [409, 'An address it needs has been removed. Add it again, then make the proof.'],
   already: [409, 'This gazette has already been posted to that address.'],
   'in-hand': [409, 'It is already on its way to the printer.'],
   limit: [409, 'This gazette has gone to every household the family may post it to.'],
 } as const
 
 export default defineEventHandler(async (event) => {
-  const { user, family, provider, limit } = await requirePoster(event)
+  const { user, family, provider, limit, open } = await requirePoster(event)
   await rateLimit(event, {
     name: 'print-post',
     limit: 20,
@@ -28,7 +30,12 @@ export default defineEventHandler(async (event) => {
   const result = id.success
     ? await postProof(
         db,
-        { provider, store: printStore, limit },
+        {
+          provider,
+          store: printStore,
+          limit,
+          recipients: (await postRecipients(db, family.id, open)).map((one) => one.id),
+        },
         user.id,
         family.id,
         id.data,

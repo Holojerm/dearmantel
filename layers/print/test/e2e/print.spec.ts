@@ -1,27 +1,38 @@
 // Posting a gazette, in Chromium, as far as a browser can go without a
-// printer: a member who may post finds the page from last month's gazette,
-// sees every photo chosen, types where it goes and where it comes from, and
-// is told plainly when the proof cannot be made. The proof and the hand-off
-// are covered against stand-ins in print-orders.test.ts.
+// printer: a member adds an address for another who has none, which becomes
+// theirs to change and is never shown back to anyone else; a member who may
+// post finds the page from last month's gazette, sees every photo chosen,
+// chooses who it goes to by name and state, adds their own address, and is
+// told plainly when the proof cannot be made. The proof and the hand-off are
+// covered against stand-ins in print-orders.test.ts.
 
 import { expect, test } from '../../../../test/e2e/fixtures'
 import { scanPage } from '../../../../test/lib/axe'
 
 import { makePair, open } from '../../../letters/test/e2e/helpers'
 
-import { addPhoto, typeAddress, write } from './helpers'
+import { addPhoto, CHICAGO, OAKLAND, typeAddress, write } from './helpers'
 
 test('a gazette on paper: found, curated by default, addressed, and honest without a printer', async ({
   browser,
   baseURL,
 }) => {
   test.setTimeout(180_000)
-  const { ann, close } = await makePair(browser, baseURL!)
+  const { ann, bob, close } = await makePair(browser, baseURL!)
 
   await ann.getByLabel('Start a family').fill('The Posters')
   await ann.getByRole('button', { name: 'Start the family' }).click()
   await ann.waitForURL(/\/family\/[0-9a-f-]{36}$/)
   const familyId = new URL(ann.url()).pathname.split('/').pop()!
+  const bobs = (await (await bob.request.get('/api/_auth/session')).json()) as {
+    user: { id: string; email: string }
+  }
+  await ann.getByLabel('Their email').fill(bobs.user.email)
+  await ann.getByRole('button', { name: 'Send invitation' }).click()
+  const link = new URL((await ann.getByTestId('family-invite-link').innerText()).trim())
+  await open(bob, link.pathname)
+  await bob.getByRole('button', { name: 'Accept the invitation' }).click()
+  await bob.waitForURL(`**/room/${familyId}`)
   expect(await addPhoto(ann, familyId)).toEqual([201])
 
   // A gazette is of a finished month, so the photo is moved into last month.
@@ -38,15 +49,42 @@ test('a gazette on paper: found, curated by default, addressed, and honest witho
     familyId,
   ])
 
-  // Before she may: no link on the gazette, and no address is taken.
+  // Before she may: no link on the gazette, and no proof is made.
   await open(ann, `/room/${familyId}/gazette/${issueId}`)
   await expect(ann.getByRole('heading', { name: 'Gazette' })).toBeVisible()
   await expect(ann.getByRole('link', { name: 'Post this gazette on paper' })).toHaveCount(0)
-  const refused = await ann.request.post(`/api/print/${familyId}/households`, {
-    data: { name: 'Rose', line1: '1 Elm St', city: 'Chicago', state: 'IL', zip: '60614' },
-    headers: { 'x-requested-with': 'fetch' },
+  const fetchy = { 'x-requested-with': 'fetch' }
+  const refused = await ann.request.post(`/api/print/${familyId}/gazette/${issueId}/proof`, {
+    data: { photoIds: [], leadId: null, recipientId: bobs.user.id, maxPages: 4 },
+    headers: fetchy,
   })
   expect(refused.status()).toBe(403)
+
+  // Bob has no address on file, so Ann, about to pay for his gazette, adds
+  // one. It is his from then on: she is told the state, and cannot type over it.
+  const forBob = `/api/print/${familyId}/members/${bobs.user.id}/address`
+  const added = await ann.request.post(forBob, {
+    data: { name: 'Bob Tester', ...CHICAGO },
+    headers: fetchy,
+  })
+  expect(added.status()).toBe(201)
+  expect(await added.json()).toEqual({ state: 'IL' })
+  const again = await ann.request.post(forBob, {
+    data: { name: 'Bob Tester', ...OAKLAND },
+    headers: fetchy,
+  })
+  expect(again.status()).toBe(409)
+
+  // Bob sees it as his own on the gazette page, and moves.
+  await open(bob, `/room/${familyId}/gazette/post`)
+  const his = bob.getByRole('region', { name: 'Your address' })
+  await expect(his.getByText(CHICAGO.line1)).toBeVisible()
+  await his.getByRole('button', { name: 'Change your address' }).click()
+  await typeAddress(bob, his, ['Your name', 'Bob Tester'], OAKLAND, 'California')
+  await his.getByRole('button', { name: 'Save your address' }).click()
+  await expect(his.getByText(OAKLAND.line1)).toBeVisible()
+  expect(await scanPage(bob)).toEqual([])
+
   write("UPDATE users SET role = 'admin' WHERE email = ?", [session.user.email])
 
   await open(ann, `/room/${familyId}/gazette/${issueId}`)
@@ -54,23 +92,32 @@ test('a gazette on paper: found, curated by default, addressed, and honest witho
   await ann.waitForURL(`**/room/${familyId}/post/${issueId}`)
   await expect(ann.getByRole('heading', { name: /^Post the gazette, / })).toBeVisible()
   await expect(ann.getByText('The printer is in test mode.')).toBeVisible()
-  await expect(ann.getByText('Only you see the addresses you type here.')).toBeVisible()
+  await expect(ann.getByText('only they see their address.')).toBeVisible()
 
   // Doing nothing is a choice: the one photo is in, and leads.
   await expect(ann.getByRole('checkbox', { name: 'Print it' })).toBeChecked()
   await expect(ann.getByText('Leads the front page')).toBeVisible()
   await expect(ann.getByRole('button', { name: 'Make the proof' })).toBeDisabled()
 
-  const household = ann.getByRole('region', { name: 'Where it goes' })
-  await typeAddress(ann, household, ['Who it is for', 'Rose Tester'])
-  await household.getByRole('button', { name: 'Save the household' }).click()
-  await expect(household.getByRole('radio', { name: /Rose Tester/ })).toBeChecked()
+  // Bob is chosen, by name and state. Ann has no address yet, so nothing goes to her.
+  const goes = ann.getByRole('region', { name: 'Who it goes to' })
+  await expect(goes.getByRole('radio', { name: /Bob/ })).toBeChecked()
+  await expect(goes.getByText('address on file, California')).toBeVisible()
+  await expect(goes.getByRole('radio', { name: /Ann/ })).toBeDisabled()
 
-  const sender = ann.getByRole('region', { name: 'Your return address' })
+  const sender = ann.getByRole('region', { name: 'Your address, on the envelope' })
   await expect(sender.getByText("we will not put a company's address")).toBeVisible()
-  await typeAddress(ann, sender, ['Your name', 'Ann Tester'])
-  await sender.getByRole('button', { name: 'Save your return address' }).click()
-  await expect(sender.getByRole('button', { name: 'Change your return address' })).toBeVisible()
+  await typeAddress(ann, sender, ['Your name', 'Ann Tester'], CHICAGO, 'Illinois')
+  await sender.getByRole('button', { name: 'Save your address' }).click()
+  await expect(sender.getByRole('button', { name: 'Change your address' })).toBeVisible()
+
+  // Nothing Ann can ask for holds Bob's address, the one she typed or his new one.
+  for (const route of [`/api/print/${familyId}/gazette/${issueId}`, `/api/room/${familyId}/post`]) {
+    const body = await (await ann.request.get(route)).text()
+    expect(body).toContain('"addressState":"CA"')
+    expect(body).not.toContain(OAKLAND.line1)
+    expect(body).not.toContain(OAKLAND.zip)
+  }
 
   expect(await scanPage(ann)).toEqual([])
   await ann.setViewportSize({ width: 375, height: 812 })
@@ -104,7 +151,7 @@ test('a gazette on paper: found, curated by default, addressed, and honest witho
   await expect(ann.getByRole('button', { name: 'Make the proof' })).toHaveCount(0)
   expect(await scanPage(ann)).toEqual([])
   const late = await ann.request.post(`/api/print/${familyId}/gazette/${olderId}/proof`, {
-    data: { photoIds: [], leadId: null, householdId: crypto.randomUUID(), maxPages: 4 },
+    data: { photoIds: [], leadId: null, recipientId: bobs.user.id, maxPages: 4 },
     headers: { 'x-requested-with': 'fetch' },
   })
   expect(late.status()).toBe(409)

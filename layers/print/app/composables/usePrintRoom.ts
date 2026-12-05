@@ -1,4 +1,4 @@
-// One room's gazette on its way to paper: what is chosen, where it goes, the
+// One room's gazette on its way to paper: what is chosen, who it goes to, the
 // proof, and the hand-off. The room's own posting page and the page that
 // posts for every room both run on this, so neither can do what the other
 // may not. Every step is the room's own route, with the server's checks.
@@ -14,7 +14,8 @@ export type PrintRoomStop =
   | 'too-old'
   | 'posted'
   | 'full'
-  | 'no-household'
+  | 'no-recipient'
+  | 'no-address'
   | 'no-return-address'
   | 'printer-off'
 
@@ -43,17 +44,23 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
 
   const gone = (id: string) =>
     (view.value?.orders ?? []).some(
-      (order) => order.householdId === id && order.status !== 'stopped',
+      (order) => order.recipientId === id && order.status !== 'stopped',
     )
-  // The first household this issue has not gone to, so a second visit starts
-  // on what is left to do.
-  const households = view.value?.households ?? []
-  const householdId = ref<string | null>(
-    (households.find((home) => !gone(home.id)) ?? households[0])?.id ?? null,
+  // Who it goes to: a member, posted to at their own address, which this page
+  // never holds. It starts on the first with an address this issue has not
+  // gone to, so a second visit starts on what is left to do.
+  function firstToPost() {
+    const recipients = (view.value?.recipients ?? []).filter((person) => person.addressState)
+    return (recipients.find((person) => !gone(person.id)) ?? recipients[0])?.id ?? null
+  }
+  const recipientId = ref<string | null>(firstToPost())
+  const recipient = computed(
+    () => view.value?.recipients.find((person) => person.id === recipientId.value) ?? null,
   )
-  const household = computed(
-    () => view.value?.households.find((home) => home.id === householdId.value) ?? null,
-  )
+  // An address added since (the person's own, say) makes someone choosable.
+  watch(view, () => {
+    if (!recipient.value?.addressState) recipientId.value = firstToPost()
+  })
 
   const plan = computed(() => {
     const byId = new Map(photos.value.map((photo) => [photo.id, photo]))
@@ -74,16 +81,16 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
   const proofRead = ref(false)
   const busy = ref<'proof' | 'post' | 'stop' | null>(null)
   const failure = ref<string | null>(null)
-  // A proof is of one choice of photos for one household. Change either and it
-  // is no longer what would be printed.
-  watch([chosen, leadId, maxPages, householdId], () => {
+  // A proof is of one choice of photos for one person. Change either and it is
+  // no longer what would be printed.
+  watch([chosen, leadId, maxPages, recipientId], () => {
     proof.value = null
   })
   watch(proof, () => {
     proofRead.value = false
   })
 
-  const alreadyPosted = computed(() => !!householdId.value && gone(householdId.value))
+  const alreadyPosted = computed(() => !!recipientId.value && gone(recipientId.value))
   // The family's allowance for one issue, counted across everyone who posts.
   const full = computed(() => !!view.value && view.value.posted >= view.value.limit)
   const stopped = computed<PrintRoomStop | null>(() => {
@@ -93,8 +100,9 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
     if (alreadyPosted.value) return 'posted'
     if (full.value) return 'full'
     if (view.value.mode === 'off') return 'printer-off'
-    if (!household.value) return 'no-household'
-    if (!view.value.returnAddress) return 'no-return-address'
+    if (!view.value.recipients.length) return 'no-recipient'
+    if (!recipient.value?.addressState) return 'no-address'
+    if (!view.value.myAddress) return 'no-return-address'
     return null
   })
 
@@ -117,7 +125,7 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
           body: {
             photoIds: chosen.value,
             leadId: leadId.value,
-            householdId: householdId.value,
+            recipientId: recipientId.value,
             maxPages: maxPages.value,
           },
         })
@@ -175,8 +183,8 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
     chosen,
     leadId,
     maxPages,
-    householdId,
-    household,
+    recipientId,
+    recipient,
     plan,
     size,
     proof,

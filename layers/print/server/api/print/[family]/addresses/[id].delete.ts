@@ -1,5 +1,6 @@
-// DELETE /api/print/<family>/addresses/<id> — forgets one of the person's
-// own addresses, a household or their return address, at once.
+// DELETE /api/print/<family>/addresses/<id> — forgets the person's own
+// address at once. A gazette paid for them then cannot be posted until there
+// is one again.
 
 import { db } from '@nuxthub/db'
 import { z } from 'zod'

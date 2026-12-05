@@ -13,8 +13,8 @@
     </EmailParagraph>
     <EmailParagraph>
       If you say yes, you pay from <Raw>{{day}}</Raw>, the day what <Raw>{{from}}</Raw> has paid for
-      runs out. Nothing is charged before that day, and nobody pays twice. The household and its
-      address stay as they are. The page says what it costs before you pay.
+      runs out. Nothing is charged before that day, and nobody pays twice. It is still posted to
+      <Raw>{{recipient}}</Raw>'s own address. The page says what it costs before you pay.
     </EmailParagraph>
     <EmailParagraph>
       If you would rather not, do nothing. <Raw>{{from}}</Raw> keeps paying.

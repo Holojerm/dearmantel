@@ -1,6 +1,7 @@
 // A gazette after its proof: handed to the printer once, followed until it is
-// in the post, and stopped if the person changes their mind in time. The same
-// issue goes to the same address once: the unique index on `address_key`
+// in the post, and stopped if the person changes their mind in time. It goes
+// to the member's address as it is at the hand-off, so one they changed since
+// the proof is the one used. The same issue goes to the same address once: the unique index on `address_key`
 // decides it here, and the provider's idempotency key decides it there.
 
 import { and, desc, eq, inArray, isNotNull, lt, ne, or, sql } from 'drizzle-orm'
@@ -12,7 +13,7 @@ import { gazetteMayBePosted } from '../../shared/utils/gazette-postable'
 import type { PrintOrderView } from '../../shared/utils/print-types'
 import type { PrintOrderRow } from '../db/schema'
 import type { PrintStore } from './gazette-proof'
-import { addressKey, findHousehold, findReturnAddress } from './print-addresses'
+import { addressKey, findAddress } from './print-addresses'
 import { PrintProviderError, type PrintJobState, type PrintProvider } from './print-provider'
 
 /** A hand-off that has not finished after this long may be tried again. */
@@ -30,12 +31,13 @@ export async function listOrders(
   userId: string,
   familyId: string,
   issueId: string,
+  /** The names the members of the family chose, by account. */
+  names: Map<string, string> = new Map(),
 ): Promise<PrintOrderView[]> {
-  const { printAddresses, printOrders } = tables
+  const { printOrders } = tables
   const rows = await db
-    .select({ order: printOrders, householdName: printAddresses.name })
+    .select()
     .from(printOrders)
-    .leftJoin(printAddresses, eq(printAddresses.id, printOrders.householdId))
     .where(
       and(
         mine(userId, familyId),
@@ -44,13 +46,13 @@ export async function listOrders(
       ),
     )
     .orderBy(desc(printOrders.createdAt), desc(printOrders.id))
-  return rows.map(({ order, householdName }) => ({
+  return rows.map((order) => ({
     id: order.id,
     status: order.status,
     live: order.live,
     pageCount: order.pageCount,
-    householdId: order.householdId,
-    householdName,
+    recipientId: order.recipientId,
+    recipientName: (order.recipientId && names.get(order.recipientId)) || null,
     sentAt: iso(order.sentAt),
     stoppableUntil: iso(order.stoppableUntil),
     expectedOn: order.expectedOn,
@@ -101,12 +103,20 @@ const stateColumns = (state: PrintJobState, now: Date) => ({
 
 export type PostResult =
   | { status: 'posted' }
-  | { status: 'gone' | 'too-old' | 'no-address' | 'already' | 'in-hand' | 'limit' }
+  | {
+      status: 'gone' | 'too-old' | 'not-recipient' | 'no-address' | 'already' | 'in-hand' | 'limit'
+    }
   | { status: 'failed'; retry: boolean }
 
 export async function postProof(
   db: ExtensionDb,
-  deps: { provider: PrintProvider; store: PrintStore; limit: number },
+  deps: {
+    provider: PrintProvider
+    store: PrintStore
+    limit: number
+    /** The members it may be posted to now (print-recipients.ts). */
+    recipients: string[]
+  },
   userId: string,
   familyId: string,
   orderId: string,
@@ -119,8 +129,11 @@ export async function postProof(
   }
   // A proof of last month's made on the last day of this one is too old the next day.
   if (!gazetteMayBePosted(order.issueId, now)) return { status: 'too-old' }
-  const to = order.householdId ? await findHousehold(db, userId, familyId, order.householdId) : null
-  const from = await findReturnAddress(db, userId)
+  if (!order.recipientId || !deps.recipients.includes(order.recipientId)) {
+    return { status: 'not-recipient' }
+  }
+  const to = await findAddress(db, order.recipientId)
+  const from = await findAddress(db, userId)
   if (!to || !from) return { status: 'no-address' }
   const pdf = await deps.store.get(order.proofKey)
   if (!pdf) return { status: 'gone' }

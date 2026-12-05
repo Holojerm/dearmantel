@@ -5,8 +5,8 @@
 // charge, and tells billing about each in no fixed order. After every
 // subscription event the room's plugin asks `settleGazetteTakeovers`, which
 // moves the household to the new payer as soon as either has happened: the
-// row then names the new payer and the new subscription, and its address,
-// its id and what was posted to it stay. If that first charge fails the
+// row then names the new payer and the new subscription, and the member it is
+// posted to, its id and what was posted to it stay. If that first charge fails the
 // household is the new payer's and reads `late` until Stripe's retries end,
 // one way or the other; nothing goes back to the old payer, whose
 // subscription is over.
@@ -22,7 +22,7 @@ import * as tables from '@nuxthub/db/schema'
 
 import { BILLING_TERMINAL_STATUSES } from '#layers/billing/server/utils/entitlements'
 
-import { GAZETTE_ADDRESS_KEPT_DAYS } from '../../shared/utils/room-gazette-post'
+import { GAZETTE_HOUSEHOLD_KEPT_DAYS } from '../../shared/utils/room-gazette-post'
 import type { RoomGazetteTakeoverRow } from '../db/schema'
 import type { RoomDb } from './room-families'
 import type { GazetteTakeoverDeps, GazetteTakeoverNotice } from './room-gazette-takeover'
@@ -70,7 +70,7 @@ const notice = (
   takeover: RoomGazetteTakeoverRow,
   kind: GazetteTakeoverNotice['kind'],
   toOldPayer: boolean,
-  recipient: string | null,
+  forUser: string | null,
   renews: boolean,
 ): GazetteTakeoverNotice => ({
   kind,
@@ -78,7 +78,7 @@ const notice = (
   other: toOldPayer ? takeover.toUser : takeover.fromUser,
   toOldPayer,
   familyId: takeover.familyId,
-  recipient,
+  forUser,
   startsAt: takeover.startsAt,
   renews,
 })
@@ -101,7 +101,7 @@ async function callOff(
   if (restore) await deps.setRenewal(takeover.fromRef, true)
   if (!(await close(db, takeover.id, 'undone', options.now))) return false
   await deps.tell(
-    notice(takeover, options.kind, options.tellOldPayer, row?.recipient ?? null, restore),
+    notice(takeover, options.kind, options.tellOldPayer, row?.forUser ?? null, restore),
   )
   return true
 }
@@ -212,8 +212,8 @@ export async function undoGazetteTakeover(
 }
 
 /**
- * Forget takeovers that were settled as long ago as an ended household's
- * address is kept. A waiting one is never deleted here: only its hand-over or
+ * Forget takeovers that were settled as long ago as an ended household is
+ * kept. A waiting one is never deleted here: only its hand-over or
  * its undoing ends it. One bounded sweep.
  */
 export async function purgeGazetteTakeovers(
@@ -221,7 +221,7 @@ export async function purgeGazetteTakeovers(
   options: { now?: number; limit?: number } = {},
 ): Promise<{ count: number; truncated: boolean }> {
   const { now = Date.now(), limit = 500 } = options
-  const cutoff = new Date(now - GAZETTE_ADDRESS_KEPT_DAYS * DAY_MS)
+  const cutoff = new Date(now - GAZETTE_HOUSEHOLD_KEPT_DAYS * DAY_MS)
   const settled = db
     .select({ id: takeovers.id })
     .from(takeovers)
