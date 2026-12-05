@@ -1,19 +1,24 @@
 // GET /api/room/<family>/post — the gazette by post, as this member sees it:
-// what it costs, the households they pay for, and the running households
-// others in the family pay for, which they can offer to pay for instead. Of
-// someone else's household a member is shown the name it is posted to and who
-// pays, never the address.
+// what it costs, the households they pay for, the running households others
+// in the family pay for, which they can offer to pay for instead, and everyone
+// a household could be started for. A household is a member of the family.
+// Of every member but themself, a person is shown the name and the state
+// their address is in, never the address; their own address they see whole.
 
 import { db } from '@nuxthub/db'
 
-import { checkoutOptionsFromConfig } from '#layers/billing/server/utils/stripe-prices'
-
 import type { GazettePost } from '../../../../../shared/utils/room-gazette-post'
 import { requireRoom } from '../../../../utils/room-access'
+import {
+  gazetteAddressStates,
+  gazetteRecipientOf,
+  ownGazetteAddress,
+} from '../../../../utils/room-gazette-addresses'
 import { gazetteOffer, gazettePriceDetails } from '../../../../utils/room-gazette-plans'
 import {
   gazetteFurtherHousehold,
   gazetteHouseholdsPaidBy,
+  gazetteRecipients,
 } from '../../../../utils/room-gazette-post'
 import { gazetteMemberNames } from '../../../../utils/room-gazette-takeover-deps'
 import { gazetteTakeoverView } from '../../../../utils/room-gazette-takeover-view'
@@ -31,9 +36,12 @@ export default defineEventHandler(async (event): Promise<GazettePost> => {
   const offer = await offerFor(further)
   const mine = await gazetteHouseholdsPaidBy(db, family.id, user.id)
   const names = await gazetteMemberNames(db, family.id)
+  const states = await gazetteAddressStates(db, [...names.keys()])
+  const getting = new Set(await gazetteRecipients(db, family.id))
   const { others, waiting } = await gazetteTakeoverView(db, family.id, user.id, {
     now: Date.now(),
     names,
+    states,
     offer: offerFor,
     price: async (priceId) => {
       if (!stripe.secretKey) return null
@@ -52,12 +60,21 @@ export default defineEventHandler(async (event): Promise<GazettePost> => {
     available: offer.plans.length > 0,
     ...offer,
     paysAlready,
-    countries: checkoutOptionsFromConfig(config.billing).shippingCountries,
-    mine: mine.map(({ billingRef: _ref, ...household }) => ({
+    mine: mine.map(({ billingRef: _ref, forUser, ...household }) => ({
       ...household,
+      for: gazetteRecipientOf(forUser, names, states),
       takeover: waiting.get(household.id) ?? null,
     })),
     others,
     members: [...names].filter(([id]) => id !== user.id).map(([id, name]) => ({ id, name })),
+    recipients: [...names.keys()]
+      .sort((a, b) => Number(b === user.id) - Number(a === user.id))
+      .map((id) => ({
+        ...gazetteRecipientOf(id, names, states),
+        id,
+        gets: getting.has(id),
+        you: id === user.id,
+      })),
+    myAddress: await ownGazetteAddress(db, user.id),
   }
 })

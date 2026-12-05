@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The part of the privacy page that is about the family room. It is the one
 // place in the app that is not end-to-end encrypted, and it says so.
-import { GAZETTE_ADDRESS_KEPT_DAYS } from '../../../shared/utils/room-gazette-post'
+import { GAZETTE_HOUSEHOLD_KEPT_DAYS } from '../../../shared/utils/room-gazette-post'
 </script>
 
 <template>
@@ -35,14 +35,17 @@ import { GAZETTE_ADDRESS_KEPT_DAYS } from '../../../shared/utils/room-gazette-po
     </p>
     <p>
       <strong class="text-highlighted">The gazette by post.</strong> One person in a family can pay
-      to have the gazette printed and posted to a household. Stripe takes the payment and asks for
-      the address; we never see the card. We keep the name and address it is posted to, the family
-      it is for and who pays. The others in the family see the name it is posted to and who pays, so
-      that one of them can take over paying; we show the address to nobody but the person who pays,
-      which from the day someone takes over is that person. We keep it only to post the gazette: it
-      is deleted {{ GAZETTE_ADDRESS_KEPT_DAYS }} days after the subscription ends, so the last issue
-      paid for can still be posted, and at once if the person who pays deletes their account. Stripe
-      keeps its own record of the payment and the address, as tax law requires of it.
+      to have the gazette printed and posted to someone in the family, themself or another member.
+      It goes to that person's own address, which they keep with us; if they have none, whoever pays
+      can add one, and it becomes theirs to see, change or remove. Only they are shown their
+      address. Everyone else in the family, whoever pays included, sees their name, the state the
+      address is in and who pays, so that one of them can take over paying. Stripe takes the payment
+      and asks the person paying for their card and billing address, from which it works out the
+      tax; it is never given the address the gazette goes to, and we never see the card. We keep who
+      pays, for which family and for whom, deleted {{ GAZETTE_HOUSEHOLD_KEPT_DAYS }} days after the
+      subscription ends, so the last issue paid for can still be posted, and at once if the person
+      who pays deletes their account. How long an address is kept is said under "A gazette on
+      paper". Stripe keeps its own record of the payment, as tax law requires of it.
     </p>
     <p>
       <strong class="text-highlighted">Removing photos.</strong> Whoever added a photo can delete

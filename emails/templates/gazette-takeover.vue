@@ -12,8 +12,8 @@
     </EmailParagraph>
     <EmailParagraph>
       Your card is not charged again, and nothing is refunded: the gazette comes on what you paid
-      until <Raw>{{day}}</Raw>, and from then <Raw>{{by}}</Raw> pays. The household and its address
-      stay as they are. From that day <Raw>{{by}}</Raw> can see the address, as whoever pays does.
+      until <Raw>{{day}}</Raw>, and from then <Raw>{{by}}</Raw> pays. It is still posted to
+      <Raw>{{recipient}}</Raw>'s own address, which only <Raw>{{recipient}}</Raw> can see.
     </EmailParagraph>
     <EmailParagraph>
       If this is not what you want, "Keep paying for it myself" on the gazette page undoes it in

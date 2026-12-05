@@ -18,7 +18,7 @@ const day = (at: string) =>
 const date = (on: string) => day(`${on}T12:00:00Z`)
 // With a test key the printer makes a proof and stops there.
 const test = (order: PrintOrderView) => !order.live && order.status !== 'stopped'
-const to = (order: PrintOrderView) => order.householdName ?? 'an address we no longer keep'
+const to = (order: PrintOrderView) => order.recipientName ?? 'someone no longer in the family'
 const stoppable = (order: PrintOrderView) =>
   order.status === 'printing' &&
   !!order.stoppableUntil &&

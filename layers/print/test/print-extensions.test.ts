@@ -1,5 +1,6 @@
 // What print keeps and for how long: an account's deletion and export, and
-// the nightly sweep of old proofs and unused addresses.
+// the nightly sweep of old proofs and unused addresses. That sweep is the one
+// rule for addresses, and it leaves the address of anyone a gazette is paid for.
 
 import { env } from 'cloudflare:test'
 import type { BatchItem } from 'drizzle-orm/batch'
@@ -20,18 +21,17 @@ import {
 } from '../server/utils/print-extensions'
 
 const db = drizzle(env.DB, { schema })
-const { printAddresses, printOrders } = schema
+const { printAddresses, printOrders, roomGazetteHouseholds, entitlements, users } = schema
 
 const LEES = 'aaaaaaaa-0000-4000-8000-000000000001'
 const NOW = Date.UTC(2026, 11, 5, 16)
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 
-const address = (id: string, userId: string, kind: 'household' | 'return', more = {}) => ({
+const address = (id: string, userId: string, more = {}) => ({
   id,
   userId,
-  kind,
-  familyId: kind === 'household' ? LEES : null,
+  kind: 'return' as const,
   name: 'Rose Lee',
   line1: '2418 N Burling St',
   city: 'Chicago',
@@ -49,7 +49,7 @@ const order = (
   familyId: LEES,
   issueId: '2026-11',
   userId,
-  householdId: 'home',
+  recipientId: 'rose',
   proofKey: status === 'printing' ? null : `print/${LEES}/${id}.pdf`,
   addressKey: status === 'proof' ? null : `key-${id}`,
   pageCount: 4,
@@ -63,34 +63,31 @@ const removed: string[] = []
 beforeEach(async () => {
   await db.delete(printOrders)
   await db.delete(printAddresses)
+  await db.delete(roomGazetteHouseholds)
+  await db.delete(entitlements)
+  await db.delete(users)
   removed.length = 0
   clearExtensionsForTest()
   registerPrintExtensions({ remove: async (keys) => void removed.push(...keys) })
 })
 
 describe('deleting an account', () => {
-  it('takes the addresses and unposted proofs, and leaves a posted gazette without a name', async () => {
-    await db
-      .insert(printAddresses)
-      .values([
-        address('home', 'ann', 'household'),
-        address('mine', 'ann', 'return'),
-        address('bobs', 'bob', 'return'),
-      ])
+  it('takes the address and unposted proofs, and leaves a posted gazette without a name', async () => {
+    await db.insert(printAddresses).values([address('mine', 'ann'), address('roses', 'rose')])
     await db
       .insert(printOrders)
       .values([
         order('draft', 'ann', 'proof'),
         order('sent', 'ann', 'printing'),
-        order('his', 'bob', 'proof', { householdId: null }),
+        order('his', 'bob', 'proof'),
+        order('to-ann', 'bob', 'printing', { recipientId: 'ann' }),
       ])
 
     const contributor = getAccountContributors().find((entry) => entry.key === 'print')!
-    expect(await contributor.countForDeletion!(db, 'ann')).toBe(2)
+    expect(await contributor.countForDeletion!(db, 'ann')).toBe(1)
     expect(await contributor.exportSection!(db, 'ann')).toEqual({
       addresses: [
-        expect.objectContaining({ kind: 'household', familyId: LEES, line1: '2418 N Burling St' }),
-        expect.objectContaining({ kind: 'return', familyId: null }),
+        expect.objectContaining({ kind: 'return', familyId: null, line1: '2418 N Burling St' }),
       ],
       gazettes: [
         {
@@ -108,47 +105,71 @@ describe('deleting an account', () => {
     const statements = contributor.deletionStatements!(db, 'ann') as BatchItem<'sqlite'>[]
     await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
 
-    expect((await db.select().from(printAddresses)).map((row) => row.id)).toEqual(['bobs'])
+    expect((await db.select().from(printAddresses)).map((row) => row.id)).toEqual(['roses'])
     const left = await db.select().from(printOrders).orderBy(printOrders.id)
     expect(left).toMatchObject([
       { id: 'his', userId: 'bob', status: 'proof' },
-      { id: 'sent', userId: null, householdId: null, status: 'printing', addressKey: 'key-sent' },
+      { id: 'sent', userId: null, recipientId: 'rose', status: 'printing', addressKey: 'key-sent' },
+      { id: 'to-ann', userId: 'bob', recipientId: null, status: 'printing' },
     ])
   })
 })
 
 describe('the nightly sweep', () => {
-  it('drops a proof after a day and an address ninety days after it was last used', async () => {
+  it('drops a proof after a day, and an address ninety days after it was last used, unless a gazette is paid for its person', async () => {
     const proofAge = new Date(NOW - (PRINT_PROOF_HOURS + 1) * HOUR)
     const long = new Date(NOW - (PRINT_ADDRESS_DAYS + 1) * DAY)
     const recent = new Date(NOW - (PRINT_ADDRESS_DAYS - 1) * DAY)
-    await db
-      .insert(printAddresses)
-      .values([
-        address('stale', 'ann', 'household', { usedAt: long }),
-        address('never', 'ann', 'household', { updatedAt: long, createdAt: long }),
-        address('used', 'ann', 'household', { usedAt: recent, updatedAt: long, createdAt: long }),
-        address('new', 'ann', 'return'),
-      ])
+    const old = { updatedAt: long, createdAt: long }
+    await db.insert(printAddresses).values([
+      address('stale', 'ann', { usedAt: long, ...old }),
+      address('never', 'bob', old),
+      address('used', 'cat', { usedAt: recent, ...old }),
+      address('new', 'dan'),
+      // Rose's gazette is paid for and running, and Sam's has ended.
+      address('paid', 'rose', old),
+      address('ended', 'sam', old),
+    ])
+    await db.insert(users).values({ id: 'ann', email: 'ann@example.com', name: 'Ann' })
+    await db.insert(entitlements).values([
+      { userId: 'ann', billingRef: 'sub_rose', status: 'active' },
+      { userId: 'ann', billingRef: 'sub_sam', status: 'canceled' },
+    ])
+    await db.insert(roomGazetteHouseholds).values(
+      [
+        ['sub_rose', 'rose'],
+        ['sub_sam', 'sam'],
+      ].map(([billingRef, forUser]) => ({
+        familyId: LEES,
+        paidBy: 'ann',
+        forUser,
+        billingRef,
+        recipient: '',
+        line1: '',
+        city: '',
+        postalCode: '',
+        country: '',
+      })),
+    )
     await db
       .insert(printOrders)
       .values([
         order('old-proof', 'ann', 'proof', { updatedAt: proofAge }),
         order('stuck', 'ann', 'sending', { updatedAt: proofAge }),
         order('new-proof', 'ann', 'proof', { updatedAt: new Date(NOW - HOUR) }),
-        order('sent', 'ann', 'printing', { updatedAt: proofAge, householdId: 'stale' }),
+        order('sent', 'ann', 'printing', { updatedAt: proofAge }),
       ])
 
     const sweep = getPurgeContributors().find((entry) => entry.key === 'printPurged')!
-    expect(await sweep.run(db, { now: NOW })).toEqual({ count: 4, truncated: false })
+    expect(await sweep.run(db, { now: NOW })).toEqual({ count: 5, truncated: false })
 
     expect(removed.toSorted()).toEqual([`print/${LEES}/old-proof.pdf`, `print/${LEES}/stuck.pdf`])
     const addresses = await db.select().from(printAddresses).orderBy(printAddresses.id)
-    expect(addresses.map((row) => row.id)).toEqual(['new', 'used'])
+    expect(addresses.map((row) => row.id)).toEqual(['new', 'paid', 'used'])
     const orders = await db.select().from(printOrders).orderBy(printOrders.id)
     expect(orders).toMatchObject([
       { id: 'new-proof', status: 'proof' },
-      { id: 'sent', status: 'printing', householdId: null },
+      { id: 'sent', status: 'printing', recipientId: 'rose' },
     ])
     expect(await sweep.run(db, { now: NOW })).toEqual({ count: 0, truncated: false })
   })

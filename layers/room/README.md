@@ -21,16 +21,20 @@ not built).
 ## The gazette by post
 
 Also the one thing this app sells, the gazette by post (`/room/<family>/gazette/post`,
-`room-gazette-post.ts`): a printed gazette posted to a household each month, through ordinary
-Stripe Checkout with Stripe Tax and a shipping address (the vendored `layers/billing`,
-`billing.managedPayments: false`). One person pays for a household and a member never pays.
-`room_gazette_households` holds who pays, for which family, and the address, keyed on the
-Stripe subscription; whether it is running is read from billing's `entitlements` row, never
-copied. Renewal starts on and one tick box turns it off before paying (the owner's exception
+`room-gazette-post.ts`): a printed gazette posted to a member of the family each month,
+through ordinary Stripe Checkout with Stripe Tax (the vendored `layers/billing`,
+`billing.managedPayments: false`). A household is a member with an account (owner, 2026-12-05),
+posted to at their own saved address in `layers/print`. Checkout asks for no shipping address,
+so the payer never sees the member's there, and Stripe Tax works from the payer's billing
+address. One person pays for a household and a member never pays; one household per member per
+family. `room_gazette_households` holds who pays, for which family and for whom (`for_user`),
+keyed on the Stripe subscription, and no address (its old address columns are blank until
+norandel runs this code, then dropped); whether it is running is read from billing's
+`entitlements` row, never copied. Renewal starts on and one tick box turns it off before paying (the owner's exception
 for the gazette, 2026-12-05); the page and Stripe's checkout both say what renews and when, and
-cancelling is one button with no questions. The address is deleted 45 days after the
-subscription ends and at once when the payer deletes their account, and the privacy page says
-so. Nothing is for sale until `wrangler.toml` has price ids. Printing and posting an issue is
+cancelling is one button with no questions. A household is deleted 45 days after the
+subscription ends and at once when the payer deletes their account; when the member it is for
+deletes theirs it stays, naming nobody, for the payer to cancel. Nothing is for sale until `wrangler.toml` has price ids. Printing and posting an issue is
 `layers/print`'s ([`layers/print/README.md`](../print/README.md)).
 
 Two prices a plan (`room-gazette-plans.ts`): billed by who pays (`gazetteFurtherHousehold`): a
@@ -48,9 +52,10 @@ which Stripe refuses under 48 hours ahead, so it is offered only with
 `GAZETTE_TAKEOVER_LEAD_DAYS` left), and the old subscription is set to end then. Until that
 moment the household's row names the old payer, so it is counted and posted once;
 `settleGazetteTakeovers`, run after every subscription event, then moves `paid_by` and
-`billing_ref` and keeps the row, its address and its id. Either of the two can call it off in
+`billing_ref` and keeps the row, the member it is for and its id. Either of the two can call it off in
 one step before the day, and the other is emailed. Of a household someone else pays for, a
-member sees the name it is posted to and who pays, never the address.
+member sees who it is posted to, the state their address is in and who pays, never the
+address.
 
 The payer of a yearly household is emailed once, 18 days before it renews (`gazette-renewal`,
 the daily task `layers/room/server/tasks/gazette-renewal.ts`): the day, the amount, and that

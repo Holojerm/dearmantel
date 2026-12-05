@@ -1,24 +1,32 @@
 <script setup lang="ts">
 // One household the gazette is posted to, as the person who pays sees it:
-// where it goes, the day it is paid until, and one button. Cancelling is that
+// who it goes to, by name and the state of their address (never the address,
+// unless it is the payer's own), the day it is paid until, and one button. Cancelling is that
 // button and nothing else: no questions, no offers. It ends on the day already
 // paid for and can be turned back on until then.
 //
 // The payer can also ask someone else in the family to pay instead
 // (GazetteAsk). Once someone has taken over, the card says who and from which
 // day, and its one button keeps paying with the person who pays now.
-import {
-  GAZETTE_ADDRESS_KEPT_DAYS,
-  type GazetteHousehold,
-} from '../../../shared/utils/room-gazette-post'
+import { gazetteAddressNote, type GazetteHousehold } from '../../../shared/utils/room-gazette-post'
 
 const props = defineProps<{
   familyId: string
   household: GazetteHousehold
+  /** The account of the person looking. */
+  you: string | null
   /** The other people in the family, whom the payer can ask to pay instead. */
   members: { id: string; name: string }[]
 }>()
 const emit = defineEmits<{ changed: [] }>()
+
+const mineToo = computed(() => props.household.for.id === props.you)
+// Someone else's, with no address on file: the payer may add one, which becomes theirs.
+const missing = computed(() =>
+  props.household.for.id && !mineToo.value && !props.household.for.addressState
+    ? { id: props.household.for.id, name: props.household.for.name }
+    : null,
+)
 
 const busy = ref(false)
 const failure = ref<string | null>(null)
@@ -38,11 +46,6 @@ const day = computed(() =>
         year: 'numeric',
       })
     : null,
-)
-const place = computed(() =>
-  [props.household.city, props.household.region, props.household.postalCode]
-    .filter(Boolean)
-    .join(', '),
 )
 
 async function keep() {
@@ -78,13 +81,19 @@ async function setRenewal(renew: boolean) {
 
 <template>
   <article class="flex flex-col gap-3 border-t border-default pt-4">
-    <address class="font-serif text-lg not-italic text-highlighted">
-      {{ household.recipient }}<br />
-      {{ household.line1 }}<br />
-      <template v-if="household.line2">{{ household.line2 }}<br /></template>
-      {{ place }}<br />
-      {{ household.country }}
-    </address>
+    <p class="font-serif text-lg text-highlighted">
+      Posted to {{ mineToo ? 'you' : household.for.name }}:
+      {{ gazetteAddressNote(household.for.addressState) }}
+    </p>
+    <p v-if="mineToo && !household.for.addressState" class="text-toned">
+      Nothing can be posted until you add your address below.
+    </p>
+    <RoomGazetteAddressFor
+      v-else-if="missing && household.state !== 'ended'"
+      :family-id="familyId"
+      :member="missing"
+      @saved="emit('changed')"
+    />
 
     <p v-if="household.state === 'starting'" class="text-toned">
       Paid. The day it is paid until shows here within a minute.
@@ -93,7 +102,7 @@ async function setRenewal(renew: boolean) {
       The last payment did not go through. Stripe will try the card again and emails you about it.
     </p>
     <p v-else-if="household.state === 'ended'" class="text-toned">
-      This has ended. We delete the address {{ GAZETTE_ADDRESS_KEPT_DAYS }} days after it ends.
+      This has ended, and nothing more is charged.
     </p>
     <p v-else-if="household.takeover" class="text-toned">
       Paid until {{ day }}. From that day {{ household.takeover.by }} pays for it. You are charged

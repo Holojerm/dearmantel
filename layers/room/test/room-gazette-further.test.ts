@@ -38,15 +38,6 @@ const LEES = 'aaaaaaaa-0000-4000-8000-000000000001'
 const STONES = 'bbbbbbbb-0000-4000-8000-000000000002'
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse('2026-12-05T04:00:00Z')
-const shipping = {
-  name: 'Rose Lee',
-  line1: '1 Example Street',
-  line2: null,
-  city: 'Springfield',
-  state: 'NY',
-  postalCode: '10001',
-  country: 'US',
-}
 const prices = {
   stripePriceMonthly: 'price_m',
   stripePriceYearly: 'price_y',
@@ -75,7 +66,7 @@ const household = (
     familyId: LEES,
     paidBy: 'ann',
     billingRef,
-    shipping,
+    forUser: 'rob',
     plan: 'yearly',
     priceId: 'price_y',
     ...over,
@@ -260,7 +251,7 @@ describe('which price a household is charged', () => {
         [GAZETTE_PLAN_KEY]: 'yearly',
         [GAZETTE_PRICE_KEY]: 'price_y2',
       },
-      shipping,
+      forUser: 'rob',
     }
     expect(await gazetteCheckoutCompleted(db, checkout)).toBe('recorded')
     const odd = { ...checkout.metadata, [GAZETTE_PLAN_KEY]: 'weekly', [GAZETTE_PRICE_KEY]: '' }

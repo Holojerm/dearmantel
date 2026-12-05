@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // A running household someone else in the family pays for, as a member who
-// does not pay sees it: the name it is posted to and who pays, never the
-// address. "Pay for this myself" takes over paying from the day what is paid
+// does not pay sees it: who it is posted to, by name and state, and who
+// pays, never the address. "Pay for this myself" takes over paying from the day what is paid
 // for runs out: the card is asked for on Stripe's page now and first charged
 // that day, nobody is refunded and nobody pays twice. Until that day either
 // of the two people can undo it in one step.
 import {
+  gazetteAddressNote,
   gazettePrice,
   type GazetteOtherHousehold,
   type GazettePlanId,
@@ -66,7 +67,9 @@ async function keep() {
 
 <template>
   <article class="flex flex-col gap-3 border-t border-default pt-4">
-    <p class="font-serif text-lg text-highlighted">Posted to {{ household.recipient }}</p>
+    <p class="font-serif text-lg text-highlighted">
+      Posted to {{ household.for.name }}: {{ gazetteAddressNote(household.for.addressState) }}
+    </p>
 
     <template v-if="household.takeover === 'mine'">
       <p class="text-toned">

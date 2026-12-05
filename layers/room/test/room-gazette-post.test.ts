@@ -1,6 +1,8 @@
-// The gazette by post against a real D1: a household is kept when its checkout
-// is paid, only the person who pays sees it, the room's entitlement follows
-// billing's row, and the address goes when it is no longer needed.
+// The gazette by post against a real D1: a household is a member of the
+// family, kept when its checkout is paid; only the person who pays sees it;
+// the room's entitlement follows billing's row; and a household goes when it
+// is no longer needed. Addresses are each person's own, in layers/print: the
+// room holds none, and tells anyone but their owner only the state.
 
 import { env } from 'cloudflare:test'
 import type { BatchItem } from 'drizzle-orm/batch'
@@ -17,15 +19,31 @@ import type { CompletedCheckout } from '#layers/billing/server/utils/checkout-co
 
 import { registerRoomExtensions } from '../server/utils/room-extensions'
 import { clearRoomFamiliesForTest, registerRoomFamilies } from '../server/utils/room-families'
-import { GAZETTE_FAMILY_KEY, gazetteCheckoutCompleted } from '../server/utils/room-gazette-checkout'
+import {
+  GAZETTE_LEFT,
+  gazetteAddressStates,
+  gazetteRecipientOf,
+  registerGazetteAddressBook,
+} from '../server/utils/room-gazette-addresses'
+import {
+  GAZETTE_FAMILY_KEY,
+  GAZETTE_FOR_KEY,
+  gazetteCheckoutCompleted,
+} from '../server/utils/room-gazette-checkout'
 import { clearGazettePlansForTest, gazettePlans } from '../server/utils/room-gazette-plans'
 import {
   gazetteHouseholdsPaidBy,
+  gazetteRecipients,
   purgeGazetteHouseholds,
   recordGazetteHousehold,
   roomPhotoCapLifted,
+  runningGazetteRecipients,
 } from '../server/utils/room-gazette-post'
-import { GAZETTE_ADDRESS_KEPT_DAYS, gazettePrice } from '../shared/utils/room-gazette-post'
+import {
+  GAZETTE_HOUSEHOLD_KEPT_DAYS,
+  gazetteAddressNote,
+  gazettePrice,
+} from '../shared/utils/room-gazette-post'
 
 const db = drizzle(env.DB, { schema })
 const { users, entitlements, roomGazetteHouseholds } = schema
@@ -34,18 +52,8 @@ const LEES = 'aaaaaaaa-0000-4000-8000-000000000001'
 const STONES = 'bbbbbbbb-0000-4000-8000-000000000002'
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse('2026-12-05T12:00:00Z')
-const shipping = {
-  name: 'Rose Lee',
-  line1: '1 Example Street',
-  line2: null,
-  city: 'Springfield',
-  state: 'NY',
-  postalCode: '10001',
-  country: 'US',
-}
-
-const household = (billingRef: string, paidBy = 'ann', familyId = LEES) =>
-  recordGazetteHousehold(db, { familyId, paidBy, billingRef, shipping })
+const household = (billingRef: string, paidBy = 'ann', familyId = LEES, forUser = 'rose') =>
+  recordGazetteHousehold(db, { familyId, paidBy, forUser, billingRef })
 
 async function subscription(
   billingRef: string,
@@ -65,7 +73,7 @@ beforeEach(async () => {
   await db.delete(roomGazetteHouseholds)
   await db.delete(entitlements)
   await db.delete(users)
-  for (const id of ['ann', 'bob']) {
+  for (const id of ['ann', 'bob', 'rose']) {
     await db.insert(users).values({ id, email: `${id}@example.com`, name: `${id} name` })
   }
   registerRoomFamilies({
@@ -85,38 +93,37 @@ afterEach(() => {
 })
 
 describe('keeping a household', () => {
-  it('keeps the address once for a subscription, and the first one stands', async () => {
+  it('keeps the member it is for once a subscription, holds no address, and the first stands', async () => {
     expect(await household('sub_1')).toBe('recorded')
-    expect(
-      await recordGazetteHousehold(db, {
-        familyId: LEES,
-        paidBy: 'ann',
-        billingRef: 'sub_1',
-        shipping: { ...shipping, line1: '2 Other Road' },
-      }),
-    ).toBe('exists')
+    expect(await household('sub_1', 'ann', LEES, 'bob')).toBe('exists')
     const rows = await db.select().from(roomGazetteHouseholds)
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
       familyId: LEES,
       paidBy: 'ann',
-      recipient: 'Rose Lee',
-      line1: '1 Example Street',
-      region: 'NY',
-      postalCode: '10001',
+      forUser: 'rose',
+      recipient: '',
+      line1: '',
+      line2: null,
+      city: '',
+      region: null,
+      postalCode: '',
+      country: '',
     })
   })
 
-  it('refuses half an address, which nothing could be posted to', async () => {
-    expect(
-      await recordGazetteHousehold(db, {
-        familyId: LEES,
-        paidBy: 'ann',
-        billingRef: 'sub_2',
-        shipping: { ...shipping, postalCode: null },
-      }),
-    ).toBe('incomplete')
-    expect(await db.select().from(roomGazetteHouseholds)).toHaveLength(0)
+  it('counts a member as getting it until their household ends, and as posted to while it runs', async () => {
+    await household('sub_new')
+    await household('sub_bob', 'ann', LEES, 'bob')
+    await household('sub_over', 'ann', LEES, 'ann')
+    await household('sub_away', 'ann', STONES, 'ann')
+    await subscription('sub_bob', 'active')
+    await subscription('sub_over', 'canceled')
+    await subscription('sub_away', 'active')
+    // Rose's is paid and not yet running: she gets it, and is not posted to yet.
+    expect((await gazetteRecipients(db, LEES)).toSorted()).toEqual(['bob', 'rose'])
+    expect(await runningGazetteRecipients(db, LEES)).toEqual(['bob'])
+    expect(await runningGazetteRecipients(db, STONES)).toEqual(['ann'])
   })
 })
 
@@ -129,14 +136,23 @@ describe('a paid checkout', () => {
     customerId: 'cus_1',
     subscriptionId: 'sub_1',
     paymentIntentId: null,
-    metadata: { userId: 'ann', [GAZETTE_FAMILY_KEY]: LEES },
-    shipping,
+    metadata: { userId: 'ann', [GAZETTE_FAMILY_KEY]: LEES, [GAZETTE_FOR_KEY]: 'rose' },
+    shipping: null,
     ...over,
   })
 
-  it('for a family’s gazette keeps the household, once', async () => {
+  it('for a family’s gazette keeps the household for the member it names, once', async () => {
     expect(await gazetteCheckoutCompleted(db, checkout())).toBe('recorded')
     expect(await gazetteCheckoutCompleted(db, checkout())).toBe('exists')
+    expect(await db.select().from(roomGazetteHouseholds)).toMatchObject([
+      { paidBy: 'ann', forUser: 'rose', line1: '' },
+    ])
+  })
+
+  it('takes a checkout begun before households were members as its payer’s own', async () => {
+    const before = checkout({ metadata: { userId: 'ann', [GAZETTE_FAMILY_KEY]: LEES } })
+    expect(await gazetteCheckoutCompleted(db, before)).toBe('recorded')
+    expect(await db.select().from(roomGazetteHouseholds)).toMatchObject([{ forUser: 'ann' }])
   })
 
   it('for anything else, another app’s sale included, is left alone', async () => {
@@ -146,15 +162,9 @@ describe('a paid checkout', () => {
     expect(await db.select().from(roomGazetteHouseholds)).toHaveLength(0)
   })
 
-  it('is refused for a family its payer is not in, or with no address, without naming one', async () => {
+  it('is refused for a family its payer is not in', async () => {
     const stranger = checkout({ metadata: { userId: 'ann', [GAZETTE_FAMILY_KEY]: STONES } })
     await expect(gazetteCheckoutCompleted(db, stranger)).rejects.toThrow('not in')
-    await expect(gazetteCheckoutCompleted(db, checkout({ shipping: null }))).rejects.toThrow(
-      'without an address',
-    )
-    const half = gazetteCheckoutCompleted(db, checkout({ shipping: { ...shipping, city: null } }))
-    await expect(half).rejects.toThrow('half an address')
-    await expect(half).rejects.not.toThrow('Example Street')
     expect(await db.select().from(roomGazetteHouseholds)).toHaveLength(0)
   })
 })
@@ -211,9 +221,53 @@ describe('the room’s entitlement', () => {
   })
 })
 
-describe('how long an address is kept', () => {
-  const old = new Date(NOW - (GAZETTE_ADDRESS_KEPT_DAYS + 1) * DAY)
-  const recent = new Date(NOW - (GAZETTE_ADDRESS_KEPT_DAYS - 1) * DAY)
+describe('who a household is for, as anyone but that person sees them', () => {
+  const names = new Map([
+    ['ann', 'Ann'],
+    ['rose', 'Mom'],
+  ])
+
+  it('is a name and a state, never an address', () => {
+    const states = new Map([['rose', 'OH']])
+    const mom = gazetteRecipientOf('rose', names, states)
+    expect(mom).toEqual({ id: 'rose', name: 'Mom', addressState: 'OH' })
+    expect(`${mom.name}: ${gazetteAddressNote(mom.addressState)}`).toBe(
+      'Mom: address on file, Ohio',
+    )
+    expect(gazetteAddressNote(gazetteRecipientOf('ann', names, states).addressState)).toBe(
+      'no address on file',
+    )
+  })
+
+  it('names nobody, and no state, once they have left the family or Dear Mantel', () => {
+    const states = new Map([['sam', 'OH']])
+    for (const gone of ['sam', null]) {
+      expect(gazetteRecipientOf(gone, names, states)).toEqual({
+        id: gone,
+        name: GAZETTE_LEFT,
+        addressState: null,
+      })
+    }
+  })
+
+  it('reads states through the address book print registers', async () => {
+    const asked: string[][] = []
+    registerGazetteAddressBook({
+      states: async (_db, ids) => {
+        asked.push(ids)
+        return new Map([['rose', 'OH']])
+      },
+      own: async () => null,
+    })
+    expect(await gazetteAddressStates(db, ['rose', 'ann'])).toEqual(new Map([['rose', 'OH']]))
+    expect(await gazetteAddressStates(db, [])).toEqual(new Map())
+    expect(asked).toEqual([['rose', 'ann']])
+  })
+})
+
+describe('how long a household is kept', () => {
+  const old = new Date(NOW - (GAZETTE_HOUSEHOLD_KEPT_DAYS + 1) * DAY)
+  const recent = new Date(NOW - (GAZETTE_HOUSEHOLD_KEPT_DAYS - 1) * DAY)
 
   it('is deleted some weeks after the subscription ends, and not before', async () => {
     for (const ref of ['sub_running', 'sub_ended_old', 'sub_ended_recent', 'sub_refunded_old']) {
@@ -248,13 +302,30 @@ describe('how long an address is kept', () => {
     await household('sub_ann')
     await household('sub_bob', 'bob')
     const contributor = getAccountContributors().find((c) => c.key === 'roomGazetteHouseholds')
-    expect(await contributor?.exportSection?.(db, 'ann')).toMatchObject([
-      { familyId: LEES, recipient: 'Rose Lee', line1: '1 Example Street', country: 'US' },
+    expect(await contributor?.exportSection?.(db, 'ann')).toEqual([
+      {
+        id: expect.any(String),
+        familyId: LEES,
+        forUser: 'rose',
+        plan: null,
+        createdAt: expect.any(String),
+      },
     ])
     const statements = contributor?.deletionStatements?.(db, 'ann') ?? []
     await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
     const left = await db.select().from(roomGazetteHouseholds)
     expect(left.map((row) => row.paidBy)).toEqual(['bob'])
+  })
+
+  it('stays when the member it is for deletes their account, naming nobody, for the payer to cancel', async () => {
+    registerRoomExtensions({ remove: async () => {} })
+    await household('sub_ann')
+    const contributor = getAccountContributors().find((c) => c.key === 'roomGazetteHouseholds')
+    const statements = contributor?.deletionStatements?.(db, 'rose') ?? []
+    await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
+    expect(await db.select().from(roomGazetteHouseholds)).toMatchObject([
+      { paidBy: 'ann', forUser: null },
+    ])
   })
 })
 

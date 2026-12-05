@@ -1,6 +1,6 @@
 // One page that posts a month's gazette for every room, in Chromium: two
-// rooms, a household each and one return address, a proof of each, and one
-// step for both. A room whose hand-off fails says so by name while the other
+// rooms, each posted to Ann herself at her one address, a proof of each, and
+// one step for both. A room whose hand-off fails says so by name while the other
 // goes, a second try posts nothing twice, and a room already posted is left
 // alone. There is no renderer or printer here, so the two routes that reach
 // them are stood in for at the browser, writing the rows the server would;
@@ -28,7 +28,7 @@ async function standIn(page: Page, userId: string, answers: Record<string, Answe
     const [, familyId, issueId] = /print\/([^/]+)\/gazette\/([^/]+)\/proof/.exec(
       route.request().url(),
     )!
-    const { householdId } = route.request().postDataJSON() as { householdId: string }
+    const { recipientId } = route.request().postDataJSON() as { recipientId: string }
     const orderId = crypto.randomUUID()
     asked.proofs.push(familyId!)
     // One proof at a time per issue: making another replaces the last.
@@ -37,10 +37,10 @@ async function standIn(page: Page, userId: string, answers: Record<string, Answe
       [userId, familyId!, issueId!],
     )
     write(
-      `INSERT INTO print_orders (id, family_id, issue_id, user_id, household_id, proof_key,
+      `INSERT INTO print_orders (id, family_id, issue_id, user_id, recipient_id, proof_key,
          page_count, status, provider, live, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, 2, 'proof', 'lob', 0, ?, ?)`,
-      [orderId, familyId!, issueId!, userId, householdId, `print/e2e/${orderId}.pdf`, now(), now()],
+      [orderId, familyId!, issueId!, userId, recipientId, `print/e2e/${orderId}.pdf`, now(), now()],
     )
     await route.fulfill({ json: { orderId, pageCount: 2, leftOut: [] } })
   })
@@ -119,7 +119,7 @@ test('a month for every room: a proof each, one step for all, and a failure that
   await expect(
     ann.getByText('photos added later this month will not be in this copy'),
   ).toBeVisible()
-  await expect(ann.getByText('Only you see the addresses you type here.')).toBeVisible()
+  await expect(ann.getByText('only they see their address.')).toBeVisible()
 
   const room = (name: string) => ann.getByRole('region', { name: `The room of ${name}` })
   const steps = ann.getByRole('region', { name: 'Read the proofs, then post them' })
@@ -130,26 +130,20 @@ test('a month for every room: a proof each, one step for all, and a failure that
   // Every photo is in to start, and nothing can be proofed without an address.
   for (const name of [NORTH, SOUTH]) {
     await expect(room(name).getByRole('checkbox', { name: /^Print it/ })).toBeChecked()
-    await expect(row(name)).toContainText('No household yet.')
+    await expect(row(name)).toContainText('Nobody it can go to has an address on file yet.')
   }
   await expect(makeProofs).toBeDisabled()
 
-  // A household for each room, and her own address once for both.
-  for (const [name, who] of [
-    [NORTH, 'Rose Tester'],
-    [SOUTH, 'Sam Tester'],
-  ] as const) {
-    const where = room(name).getByRole('group', { name: 'Where it goes' })
-    await typeAddress(ann, where, ['Who it is for', who])
-    await where.getByRole('button', { name: 'Save the household' }).click()
-    await expect(where.getByRole('radio', { name: new RegExp(who) })).toBeChecked()
-    await expect(row(name)).toContainText('Add your return address first.')
-  }
-  const sender = ann.getByRole('region', { name: 'Your return address' })
+  // Her own address, once for both: on each envelope, and where each goes.
+  const sender = ann.getByRole('region', { name: 'Your address, on the envelope' })
   await typeAddress(ann, sender, ['Your name', 'Ann Tester'])
-  await sender.getByRole('button', { name: 'Save your return address' }).click()
-  await expect(row(NORTH)).toContainText('Ready for its proof.')
-  await expect(row(SOUTH)).toContainText('Ready for its proof.')
+  await sender.getByRole('button', { name: 'Save your address' }).click()
+  for (const name of [NORTH, SOUTH]) {
+    const who = room(name).getByRole('group', { name: 'Who it goes to' })
+    await expect(who.getByRole('radio', { name: /Ann Tester/ })).toBeChecked()
+    await expect(who.getByText('address on file, Illinois')).toBeVisible()
+    await expect(row(name)).toContainText('Ready for its proof.')
+  }
 
   // A room taken out is left alone, and can be put back.
   const include = room(SOUTH).getByRole('checkbox', { name: "Post this room's gazette" })
@@ -170,14 +164,14 @@ test('a month for every room: a proof each, one step for all, and a failure that
   // The printer takes the first room, cannot be reached for the second, twice.
   const printer = await standIn(ann, userId, { [south]: ['refused', 'refused', 'answer-lost'] })
   await makeProofs.click()
-  await expect(row(NORTH)).toContainText('The proof is ready: 2 pages for Rose Tester.')
-  await expect(row(SOUTH)).toContainText('The proof is ready: 2 pages for Sam Tester.')
+  await expect(row(NORTH)).toContainText('The proof is ready: 2 pages for Ann Tester.')
+  await expect(row(SOUTH)).toContainText('The proof is ready: 2 pages for Ann Tester.')
   expect(printer.proofs).toEqual([north, south])
 
   // Only a room whose proof was opened goes, and the step says which stay.
   await expect(postAll).toBeDisabled()
   await openProof(ann, NORTH)
-  await expect(row(NORTH)).toContainText('Proof opened: 2 pages for Rose Tester.')
+  await expect(row(NORTH)).toContainText('Proof opened: 2 pages for Ann Tester.')
   await ann.getByRole('button', { name: 'Print and post 1 gazette' }).click()
   const dialog = ann.getByRole('dialog', { name: 'Print and post these gazettes' })
   await expect(dialog.getByText(`its proof has not been opened: ${SOUTH}.`)).toBeVisible()
@@ -195,15 +189,17 @@ test('a month for every room: a proof each, one step for all, and a failure that
 
   await openProof(ann, SOUTH)
   await ann.getByRole('button', { name: 'Print and post 2 gazettes' }).click()
-  await expect(dialog.getByText('Sam Tester')).toBeVisible()
+  await expect(dialog.getByRole('listitem').filter({ hasText: SOUTH })).toContainText(
+    'to Ann Tester, address on file, Illinois',
+  )
   await dialog.getByRole('button', { name: 'Print and post them' }).click()
 
   // The first room went. The second says why not, under its own name.
-  await expect(row(NORTH)).toContainText('It has gone to the printer for Rose Tester.')
+  await expect(row(NORTH)).toContainText('It has gone to the printer for Ann Tester.')
   await expect(row(SOUTH).getByText(`${SOUTH} was not posted`)).toBeVisible()
   await expect(row(SOUTH).getByText(UNREACHABLE)).toBeVisible()
   await expect(
-    room(NORTH).getByText('A test copy for Rose Tester went to the printer'),
+    room(NORTH).getByText('A test copy for Ann Tester went to the printer'),
   ).toBeVisible()
   expect(printer.posts).toEqual([north, south])
   await row(SOUTH)
@@ -215,17 +211,17 @@ test('a month for every room: a proof each, one step for all, and a failure that
 
   // Another visit: the room already posted is skipped, and the other goes on.
   await reload(ann)
-  await expect(row(NORTH)).toContainText('It has gone to the printer for Rose Tester.')
+  await expect(row(NORTH)).toContainText('It has gone to the printer for Ann Tester.')
   await expect(row(SOUTH)).toContainText('Ready for its proof.')
   await makeProofs.click()
-  await expect(row(SOUTH)).toContainText('The proof is ready: 2 pages for Sam Tester.')
+  await expect(row(SOUTH)).toContainText('The proof is ready: 2 pages for Ann Tester.')
   expect(printer.proofs).toEqual([north, south, south])
   await openProof(ann, SOUTH)
   await ann.getByRole('button', { name: 'Print and post 1 gazette' }).click()
   await dialog.getByRole('button', { name: 'Print and post it' }).click()
   // The printer took it and the answer never came back: the page asks the
   // server, finds the copy, and offers no second try.
-  await expect(row(SOUTH)).toContainText('It has gone to the printer for Sam Tester.')
+  await expect(row(SOUTH)).toContainText('It has gone to the printer for Ann Tester.')
   await expect(steps.getByRole('alert')).toHaveCount(0)
   await expect(steps.getByRole('button', { name: /again/ })).toHaveCount(0)
   await expect(makeProofs).toBeDisabled()

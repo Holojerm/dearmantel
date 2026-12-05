@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 const id = () =>
@@ -15,17 +16,23 @@ const timestamps = {
     .notNull(),
 }
 
-// Postal addresses a person typed in: households a gazette goes to (one
-// family each) and their own return address (no family). Only that person is
-// ever shown them. A row is deleted 90 days after it was last posted with
-// (print-retention.ts), when they remove it, and with their account.
+// A person's own postal address: one each, whichever family. It is where a
+// gazette paid for them is posted, and the return address on a gazette they
+// post. They may have typed it, or a family member paying for their gazette
+// typed it when they had none; either way it is theirs, only they are shown
+// it, and only they can change it. Others in the family see their name and
+// state. The kind is `return` because it began as the return address alone;
+// `household` rows (an address typed per household) are no longer written.
+// A row is deleted when its person removes it or deletes their account, and
+// PRINT_ADDRESS_DAYS after it was last saved or posted with, unless a gazette
+// is paid for them (print-extensions.ts).
 export const printAddresses = sqliteTable(
   'print_addresses',
   {
     id: id(),
     userId: text('user_id').notNull(),
     kind: text('kind', { enum: ['household', 'return'] }).notNull(),
-    // Null for a return address: it is the person's, whichever family they post for.
+    // Null on a person's address. Set only on old `household` rows.
     familyId: text('family_id'),
     name: text('name').notNull(),
     line1: text('line1').notNull(),
@@ -37,11 +44,17 @@ export const printAddresses = sqliteTable(
     usedAt: integer('used_at', { mode: 'timestamp' }),
     ...timestamps,
   },
-  (table) => [index('print_addresses_user_idx').on(table.userId, table.kind)],
+  (table) => [
+    index('print_addresses_user_idx').on(table.userId, table.kind),
+    // One address a person: a payer can add one only where there is none.
+    uniqueIndex('print_addresses_person_idx')
+      .on(table.userId)
+      .where(sql`${table.kind} = 'return'`),
+  ],
 )
 
 // One gazette on its way to one household, from proof to the post. It names
-// the issue and holds no photo, caption or address: the proof is a file under
+// the issue and the member it goes to, and holds no photo, caption or address: the proof is a file under
 // `print/<family>/` that is deleted once posted, or after a day.
 export const printOrders = sqliteTable(
   'print_orders',
@@ -51,8 +64,11 @@ export const printOrders = sqliteTable(
     issueId: text('issue_id').notNull(),
     // Null once that person deletes their account.
     userId: text('user_id'),
-    // Null once the address has been deleted.
+    // Unused since migration 0028, when an order stopped pointing at a typed
+    // address; dropped with the old household columns.
     householdId: text('household_id'),
+    // The member it is posted to. Null once they delete their account.
+    recipientId: text('recipient_id'),
     // A hash of the household's address, set while a copy is with the printer
     // or posted, so the same issue cannot go to the same address twice.
     addressKey: text('address_key'),
@@ -77,6 +93,7 @@ export const printOrders = sqliteTable(
   (table) => [
     index('print_orders_family_idx').on(table.familyId, table.issueId),
     index('print_orders_user_idx').on(table.userId),
+    index('print_orders_recipient_idx').on(table.recipientId),
     uniqueIndex('print_orders_once_idx').on(table.familyId, table.issueId, table.addressKey),
   ],
 )

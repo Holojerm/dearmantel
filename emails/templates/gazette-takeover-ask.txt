@@ -2,7 +2,7 @@
 
 {{name}}, {{from}} pays for the gazette posted to {{recipient}}{{#familyName}} from the room of {{familyName}}{{/familyName}}, and asks whether you would pay for it from now on.
 
-If you say yes, you pay from {{day}}, the day what {{from}} has paid for runs out. Nothing is charged before that day, and nobody pays twice. The household and its address stay as they are. The page says what it costs before you pay.
+If you say yes, you pay from {{day}}, the day what {{from}} has paid for runs out. Nothing is charged before that day, and nobody pays twice. It is still posted to {{recipient}}'s own address. The page says what it costs before you pay.
 
 If you would rather not, do nothing. {{from}} keeps paying.
 

@@ -1,20 +1,24 @@
 <script setup lang="ts">
-// Paying for a household's gazette: a month or a year, and whether it renews.
-// Renewal starts ticked (owner, 2026-12-05: a monthly paper that stops after
-// one issue is not what anyone bought), says what is charged and when, and one
-// click here turns it off before paying. The card and the address are asked
-// for on Stripe's page, never here.
+// Paying for a household's gazette: who in the family it is posted to, a
+// month or a year, and whether it renews. A household is a member, and it goes
+// to their own saved address: one without one on file gets one here first,
+// which becomes theirs. Renewal starts ticked (owner, 2026-12-05: a monthly
+// paper that stops after one issue is not what anyone bought), says what is
+// charged and when, and one click here turns it off before paying. The card is
+// asked for on Stripe's page, never here.
 import {
-  GAZETTE_ADDRESS_KEPT_DAYS,
+  gazetteAddressNote,
   gazettePrice,
   type GazettePlan,
   type GazettePlanId,
+  type GazettePost,
 } from '../../../shared/utils/room-gazette-post'
 
 const props = defineProps<{
   familyId: string
   plans: GazettePlan[]
-  countries: string[]
+  /** Everyone in the family, this person first. */
+  recipients: GazettePost['recipients']
   /** True when this person already pays for a household here. */
   another: boolean
   /** True when `plans` are the lower prices of a further household. */
@@ -25,7 +29,20 @@ const props = defineProps<{
   furtherPlans: GazettePlan[]
 }>()
 
+const emit = defineEmits<{ changed: [] }>()
+
 const plan = ref<GazettePlanId>(props.plans[0]?.id ?? 'monthly')
+// Someone who already gets it is not offered a second copy.
+const open = computed(() => props.recipients.filter((person) => !person.gets))
+const forId = ref<string | undefined>(open.value[0]?.id)
+const chosen = computed(() => open.value.find((person) => person.id === forId.value) ?? null)
+const people = computed(() =>
+  open.value.map((person) => ({
+    value: person.id,
+    label: person.you ? `${person.name} (you)` : person.name,
+    description: gazetteAddressNote(person.addressState),
+  })),
+)
 const renew = ref(true)
 const busy = ref(false)
 const failure = ref<string | null>(null)
@@ -49,20 +66,14 @@ const price = computed(() => {
   return chosen ? gazettePrice(chosen) : ''
 })
 
-const names = new Intl.DisplayNames(['en'], { type: 'region' })
-// "the United States", "the United Kingdom", "Canada".
-const named = (code: string) => (names.of(code) ?? code).replace(/^United /, 'the United ')
-const where = computed(() =>
-  new Intl.ListFormat('en', { type: 'disjunction' }).format(props.countries.map(named)),
-)
-
 async function pay() {
+  if (!chosen.value?.addressState) return
   busy.value = true
   failure.value = null
   try {
     const { url } = await $fetch<{ url: string }>(`/api/room/${props.familyId}/post/checkout`, {
       method: 'POST',
-      body: { plan: plan.value, renew: renew.value },
+      body: { plan: plan.value, renew: renew.value, for: chosen.value.id },
     })
     await navigateTo(url, { external: true })
   } catch (caught) {
@@ -75,7 +86,7 @@ async function pay() {
 <template>
   <section aria-labelledby="offer-heading" class="flex flex-col gap-4">
     <h2 id="offer-heading" class="text-xl text-highlighted">
-      {{ another ? 'Post it to another household' : 'Post it to a household' }}
+      {{ another ? 'Post it to someone else' : 'Post it to someone in the family' }}
     </h2>
     <p v-if="further && paysAlready" class="text-toned">
       You already pay for a gazette by post, so this one costs less.
@@ -87,7 +98,19 @@ async function pay() {
       Each further household is {{ later }}, for as long as it runs: another in this family, or
       another you pay for in any family room.
     </p>
-    <form class="flex flex-col gap-4" @submit.prevent="pay">
+    <p v-if="!open.length" class="text-toned">Everyone in the family gets it already.</p>
+    <URadioGroup v-else v-model="forId" :items="people" legend="Who it is posted to" name="for" />
+    <p v-if="chosen?.you && !chosen.addressState" class="text-toned">
+      Add your address under "Your address" below first. It goes to that.
+    </p>
+    <RoomGazetteAddressFor
+      v-else-if="chosen && !chosen.addressState"
+      :key="chosen.id"
+      :family-id="familyId"
+      :member="chosen"
+      @saved="emit('changed')"
+    />
+    <form v-if="chosen?.addressState" class="flex flex-col gap-4" @submit.prevent="pay">
       <UFormField label="How long" name="plan" help="Tax, where it applies, is added at checkout.">
         <URadioGroup v-model="plan" :items="choices" />
       </UFormField>
@@ -102,10 +125,11 @@ async function pay() {
         "
       />
       <WhoReads>
-        Only you see the address. Stripe takes the payment and asks for the address on its own page;
-        we keep the address to post the gazette and delete it
-        {{ GAZETTE_ADDRESS_KEPT_DAYS }} days after the last one you paid for.
-        <template v-if="countries.length">It can be posted to an address in {{ where }}.</template>
+        It is posted to {{ chosen.you ? 'your' : `${chosen.name}'s` }} own address, which only
+        {{ chosen.you ? 'you see' : 'they see' }}; if
+        {{ chosen.you ? 'you change' : 'they change' }}
+        it, the next one goes to the new one. Stripe takes the payment and asks for your card and
+        billing address on its own page, and works out the tax from those.
       </WhoReads>
       <UAlert v-if="failure" color="error" variant="subtle" :description="failure" />
       <UButton type="submit" class="self-start" :loading="busy">Pay for the gazette</UButton>

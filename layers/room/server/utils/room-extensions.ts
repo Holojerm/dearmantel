@@ -22,17 +22,15 @@ export interface AccountExportRoomPhoto {
   createdAt: string
 }
 
-/** A household this person pays to have the gazette posted to. */
+/**
+ * A household this person pays to have the gazette posted to. It names the
+ * member by account; their address is theirs, in their own export.
+ */
 export interface AccountExportGazetteHousehold {
   id: string
   familyId: string
-  recipient: string
-  line1: string
-  line2: string | null
-  city: string
-  region: string | null
-  postalCode: string
-  country: string
+  /** The member it is posted to. Null once they deleted their account. */
+  forUser: string | null
   /** `monthly` or `yearly`. */
   plan: string | null
   createdAt: string
@@ -92,8 +90,9 @@ export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomSt
     },
   })
 
-  // The addresses a person pays to have the gazette posted to leave with them.
-  // Billing cancels the subscription itself (`billing.cancelOnDeletion`).
+  // The households a person pays for leave with them. Billing cancels the
+  // subscription itself (`billing.cancelOnDeletion`). A household someone
+  // else pays for them stays, for the payer to see and cancel, naming nobody.
   registerAccountContributor({
     key: 'roomGazetteHouseholds',
     // A takeover still waiting stays: billing cancels this person's
@@ -102,6 +101,10 @@ export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomSt
     // and no address, and is purged with the rest once settled.
     deletionStatements: (db, userId) => [
       db.delete(roomGazetteHouseholds).where(eq(roomGazetteHouseholds.paidBy, userId)),
+      db
+        .update(roomGazetteHouseholds)
+        .set({ forUser: null })
+        .where(eq(roomGazetteHouseholds.forUser, userId)),
       db
         .delete(roomGazetteTakeovers)
         .where(
@@ -117,21 +120,18 @@ export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomSt
         .from(roomGazetteHouseholds)
         .where(eq(roomGazetteHouseholds.paidBy, userId))
         .orderBy(roomGazetteHouseholds.createdAt, roomGazetteHouseholds.id)
-      return rows.map(
-        ({
-          paidBy: _payer,
-          billingRef: _ref,
-          priceId: _price,
-          renewalRemindedFor: _reminded,
-          createdAt,
-          ...household
-        }) => ({ ...household, createdAt: createdAt.toISOString() }),
-      )
+      return rows.map((row) => ({
+        id: row.id,
+        familyId: row.familyId,
+        forUser: row.forUser,
+        plan: row.plan,
+        createdAt: row.createdAt.toISOString(),
+      }))
     },
   })
 
-  // An address is kept only to post the gazette: gone some weeks after the
-  // subscription ends (room-gazette-post.ts).
+  // A household is kept some weeks after its subscription ends, so the last
+  // issue paid for can still be posted (room-gazette-post.ts).
   registerPurgeContributor({ key: 'roomGazetteHouseholds', run: purgeGazetteHouseholds })
   registerPurgeContributor({ key: 'roomGazetteTakeovers', run: purgeGazetteTakeovers })
 }
