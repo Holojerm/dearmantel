@@ -158,6 +158,18 @@ export interface MayPostView {
   posted: number
 }
 
+/** A family room this person may post a gazette from. */
+export interface PostRoom {
+  id: string
+  name: string
+}
+
+export interface PostRoomsView {
+  rooms: PostRoom[]
+  /** This month's issue, then last month's. */
+  postable: string[]
+}
+
 export interface ProofView {
   orderId: string
   pageCount: number

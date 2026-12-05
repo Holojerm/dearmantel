@@ -4,118 +4,52 @@
 // that hands it to the printer. Nothing leaves before that step.
 import { roomIssueLabel } from '#layers/room/shared/utils/room-issue'
 
-import { gazetteStops } from '../../../../../shared/utils/gazette-copy'
-import { layoutGazette } from '../../../../../shared/utils/gazette-layout'
-import {
-  GAZETTE_PAGE_CHOICES,
-  type GazettePageChoice,
-  type GazettePostView,
-  type ProofView,
-} from '../../../../../shared/utils/print-types'
+import { GAZETTE_PAGE_CHOICES, type GazettePostView } from '../../../../../shared/utils/print-types'
 
 definePageMeta({ middleware: 'auth' })
 
 const route = useRoute()
 const familyId = String(route.params.family)
 const issueId = String(route.params.issue)
-const base = `/api/print/${familyId}`
 const label = roomIssueLabel(issueId)
 
-const { data: view, error, refresh } = await useFetch<GazettePostView>(`${base}/gazette/${issueId}`)
+const { data } = await useFetch<GazettePostView>(`/api/print/${familyId}/gazette/${issueId}`)
+const {
+  base,
+  view,
+  refresh,
+  tooOld,
+  unfinished,
+  photos,
+  chosen,
+  leadId,
+  maxPages,
+  householdId,
+  household,
+  plan,
+  size,
+  proof,
+  busy,
+  failure,
+  alreadyPosted,
+  full,
+  stopped,
+  makeProof,
+  post: postProof,
+  stop,
+} = usePrintRoom(familyId, issueId, data.value ?? null)
 
-// This month's gazette and last month's can be posted. An older one is shown
-// with what was posted of it, and nothing more can be sent.
-const tooOld = computed(() => !!view.value && !view.value.postable.includes(issueId))
-// This month's is posted as it stands, before the room has laid it out to read.
-const unfinished = computed(() => view.value?.postable[0] === issueId)
-const photos = computed(() => view.value?.issue.months[0]?.photos ?? [])
-const chosen = ref(photos.value.map((photo) => photo.id))
-const leadId = ref<string | null>(null)
-const maxPages = ref<GazettePageChoice>(4)
-const householdId = ref<string | null>(view.value?.households[0]?.id ?? null)
-const household = computed(
-  () => view.value?.households.find((home) => home.id === householdId.value) ?? null,
-)
-
-const plan = computed(() => {
-  const byId = new Map(photos.value.map((photo) => [photo.id, photo]))
-  return layoutGazette({
-    photos: chosen.value.map((id) => byId.get(id)).filter((photo) => !!photo),
-    leadId: leadId.value,
-    people: (view.value?.issue.places ?? []).map((person) => gazetteStops(person.stops)),
-    maxPages: maxPages.value,
-  })
-})
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-const size = computed(
-  () =>
-    `${count(plan.value.pages.length, 'page', 'pages')} on ${count(plan.value.pages.length / 2, 'sheet', 'sheets')} of paper`,
-)
+const count = printCount
 const pageChoices = GAZETTE_PAGE_CHOICES.map((pages) => ({
   value: pages,
   label: `Up to ${pages} pages`,
 }))
-
-const proof = ref<ProofView | null>(null)
-const busy = ref<'proof' | 'post' | 'stop' | null>(null)
-const failure = ref<string | null>(null)
 const confirming = ref(false)
-// A proof is of one choice of photos for one household. Change either and it
-// is no longer what would be printed.
-watch([chosen, leadId, maxPages, householdId], () => {
-  proof.value = null
-})
-
-const ready = computed(
-  () => view.value?.mode !== 'off' && !!household.value && !!view.value?.returnAddress,
-)
-const alreadyPosted = computed(() =>
-  (view.value?.orders ?? []).some(
-    (order) => order.householdId === householdId.value && order.status !== 'stopped',
-  ),
-)
-// The family's allowance for one issue, counted across everyone who posts.
-const full = computed(() => !!view.value && view.value.posted >= view.value.limit)
-
-async function act(
-  step: 'proof' | 'post' | 'stop',
-  fallback: string,
-  request: () => Promise<void>,
-) {
-  busy.value = step
-  failure.value = null
-  try {
-    await request()
-  } catch (caught) {
-    failure.value = apiErrorMessage(caught, fallback)
-  } finally {
-    busy.value = null
-  }
+const ready = computed(() => stopped.value === null)
+function post() {
+  confirming.value = false
+  return postProof()
 }
-const makeProof = () =>
-  act('proof', 'The proof could not be made. Wait a minute, then try again.', async () => {
-    proof.value = await $fetch<ProofView>(`${base}/gazette/${issueId}/proof`, {
-      method: 'POST',
-      body: {
-        photoIds: chosen.value,
-        leadId: leadId.value,
-        householdId: householdId.value,
-        maxPages: maxPages.value,
-      },
-    })
-  })
-const post = () =>
-  act('post', 'The printer could not be reached. Nothing was posted. Try again.', async () => {
-    confirming.value = false
-    await $fetch(`${base}/orders/${proof.value?.orderId}/post`, { method: 'POST' })
-    proof.value = null
-    await refresh()
-  })
-const stop = (id: string) =>
-  act('stop', 'That did not work. Try again.', async () => {
-    await $fetch(`${base}/orders/${id}/stop`, { method: 'POST' })
-    await refresh()
-  })
 
 useSeo({
   title: `Post the gazette, ${label}`,
@@ -126,7 +60,7 @@ useSeo({
 
 <template>
   <div class="mx-auto flex max-w-3xl flex-col gap-8 py-8 sm:py-12">
-    <template v-if="error || !view">
+    <template v-if="!view">
       <UAlert
         color="neutral"
         variant="subtle"
@@ -304,6 +238,8 @@ useSeo({
           />
         </template>
       </template>
+
+      <PrintAllRoomsLink v-if="view.allowed && !tooOld" :issue-id="issueId" />
 
       <!-- This month's has no page to read until the month is over. -->
       <ULink
