@@ -3,23 +3,23 @@
   "repo": "Holojerm/nuxt-cf-template",
   "layers": {
     "billing": {
-      "ref": "main",
-      "sha": "bc69db843c9d9c78b2d586f377146e0ef1f5f56f",
+      "ref": "d986a06c027fe3e234b167ee0a493a560abc8825",
+      "sha": "d986a06c027fe3e234b167ee0a493a560abc8825",
       "hash": "d25b2d59cb1a43a27edca29a3002929eda2b0c8cdb91bfc411a667cb62152f91"
     },
     "credentials": {
-      "ref": "main",
-      "sha": "2dd3d6647b8608e6ee37578459df677a22c5db72",
+      "ref": "d986a06c027fe3e234b167ee0a493a560abc8825",
+      "sha": "d986a06c027fe3e234b167ee0a493a560abc8825",
       "hash": "4063cd0ff76b60c07869f64c4bb35a7079b344620473743df46b12c8703c0274"
     },
     "feedback": {
-      "ref": "main",
-      "sha": "5b69b2f57d438d89dbb652c91905f1663106897c",
-      "hash": "3f948dd56faac111ed0e30fe4c847484d3562a92366ebc03a5de22dbce4c077a"
+      "ref": "d986a06c027fe3e234b167ee0a493a560abc8825",
+      "sha": "d986a06c027fe3e234b167ee0a493a560abc8825",
+      "hash": "07fa79636a7567d24e6bd970b75ab72af2663f50db88d8fd1ed62fc5c6d535a8"
     },
     "pwa": {
-      "ref": "main",
-      "sha": "2dd3d6647b8608e6ee37578459df677a22c5db72",
+      "ref": "d986a06c027fe3e234b167ee0a493a560abc8825",
+      "sha": "d986a06c027fe3e234b167ee0a493a560abc8825",
       "hash": "c7d5291046f8975a12c364878989f7bbfd8d9c71771e7d95a762445121112856"
     }
   }

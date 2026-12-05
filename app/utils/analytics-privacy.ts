@@ -8,7 +8,7 @@
 // too. Left alone, that means the live sign-in token of every person signing in
 // is written to the analytics warehouse *before they click the confirm button*,
 // where anyone with read access to the project can redeem it inside the
-// fifteen-minute window. Session replay records the same URLs.
+// fifteen-minute window.
 //
 // That is a worse exposure than the one the magic-link design already defends
 // against (a mail scanner spending the token), because it is silent, retained,
@@ -25,7 +25,7 @@
 //   2. `$pageview` is captured with `to.path`, never `to.fullPath`.
 //   3. server/routes/ingest/[...path].ts strips the query and fragment from the
 //      Referer it forwards upstream.
-//   4. This sanitizer, wired to posthog-js's `sanitize_properties`, scrubs
+//   4. This sanitizer, wired to posthog-js's `before_send`, scrubs
 //      anything that got past 1–3 — which is the point of having it, since
 //      autocapture reads `location.href` directly and neither 1 nor 2 can reach
 //      that.
@@ -35,45 +35,42 @@
 // into D1. Anywhere a current URL is about to be *stored* rather than just
 // followed, it goes through here first.
 
-import type { CapturedNetworkRequest } from 'posthog-js'
+import type { CaptureResult } from 'posthog-js'
+
+/**
+ * The distinct id posthog-js reports in cookieless mode before `identify()`.
+ * Shared by every anonymous visitor, so it must never be sent as a person id.
+ */
+export const COOKIELESS_DISTINCT_ID = '$posthog_cookieless'
 
 /** What a redacted value is replaced with. Kept visible so URLs stay readable. */
 export const REDACTED = 'redacted'
 
 /**
- * The posthog-js options that keep credentials out of the pipeline, split out
- * of the plugin so a test can assert they are set.
+ * The posthog-js options that keep the app consent-free and credentials out of
+ * the pipeline, split out of the plugin so a test can assert they are set.
  *
- * ── Why `sanitize_properties` alone is not enough ────────────────────────────
- * It never runs for session replay. posthog-js's `calculateEventProperties`
- * returns EARLY for `$snapshot` events, before the sanitize hook — and rrweb's
- * Meta event, emitted with every full snapshot, carries `window.location.href`
- * including the fragment. So a replay of a magic-link sign-in recorded the live
- * token even with the hook in place, and `_maskReplayUrl` is a no-op unless
- * `disable_capture_url_hashes` (or a masking callback) is configured. The flag
- * below is the only thing that reaches that path.
+ * Storage: `cookieless_mode: 'always'` keeps nothing in the browser (no
+ * cookie, no localStorage), which is what lets every app skip a consent
+ * banner. PostHog counts visitors with a server-side hash that resets daily,
+ * and `identify()` still ties signed-in users to their id, held in memory for
+ * the page's life. Replay needs a stored session id, so it is off for good;
+ * `disable_session_recording` keeps the SDK from even fetching the recorder.
+ * The PostHog project must have cookieless tracking on (Settings › Project ›
+ * Web analytics) or it drops every event.
  *
- * Three layers, because each covers a hole the others cannot:
- *   - `disable_capture_url_hashes` strips the fragment everywhere, including
- *     the replay Meta event and `$pageview`'s automatic URL.
- *   - `maskCapturedNetworkRequestFn` scrubs the query form, which the flag
- *     above does not touch, off recorded network requests.
- *   - `sanitize_properties` catches everything on the ordinary event path,
- *     which is where autocapture's `location.href` lands.
+ * Credentials: `disable_capture_url_hashes` strips the fragment, where the
+ * magic-link token lives, from `$pageview`'s automatic URL;
+ * `before_send` catches the query form and everything else on the event path,
+ * which is where autocapture's `location.href` lands. (Not
+ * `sanitize_properties`: posthog-js deprecated it and logs an error on every
+ * event while it is set.)
  */
 export const ANALYTICS_PRIVACY_OPTIONS = {
-  sanitize_properties: sanitizeAnalyticsProperties,
+  cookieless_mode: 'always',
+  disable_session_recording: true,
+  before_send: scrubAnalyticsEvent,
   disable_capture_url_hashes: true,
-  session_recording: {
-    maskAllInputs: true,
-    /** Add `data-private` to any element whose text shouldn't be recorded. */
-    maskTextSelector: '[data-private]',
-    recordCrossOriginIframes: false,
-    maskCapturedNetworkRequestFn: (request: CapturedNetworkRequest): CapturedNetworkRequest => ({
-      ...request,
-      name: typeof request.name === 'string' ? scrubUrl(request.name) : request.name,
-    }),
-  },
 } as const
 
 /**
@@ -139,8 +136,22 @@ export function scrubUrl(value: string): string {
 }
 
 /**
- * posthog-js `sanitize_properties` hook: scrub every URL-ish property, one
- * level into the person-property bags.
+ * posthog-js `before_send` hook: scrub the event's properties and the person
+ * properties it carries. Never drops an event; `null` passes through only
+ * because the hook's type allows it.
+ */
+export function scrubAnalyticsEvent(event: CaptureResult | null): CaptureResult | null {
+  if (!event) return event
+  return {
+    ...event,
+    properties: sanitizeAnalyticsProperties(event.properties),
+    ...(event.$set && { $set: sanitizeAnalyticsProperties(event.$set) }),
+    ...(event.$set_once && { $set_once: sanitizeAnalyticsProperties(event.$set_once) }),
+  }
+}
+
+/**
+ * Scrub every URL-ish property, one level into the person-property bags.
  *
  * Mutating a copy rather than the original, because posthog-js hands over an
  * object it may reuse.
