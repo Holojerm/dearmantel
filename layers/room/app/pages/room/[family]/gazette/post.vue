@@ -86,6 +86,7 @@ useSeo({
         :countries="data.countries"
         :another="data.mine.length > 0"
         :further="data.further"
+        :pays-already="data.paysAlready"
         :further-plans="data.furtherPlans"
       />
       <p v-else-if="!data.mine.length" class="font-serif text-lg text-toned">
