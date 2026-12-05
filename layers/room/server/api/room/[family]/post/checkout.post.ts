@@ -5,7 +5,8 @@
 // The body names a plan and whether to renew, never a price or a family: the
 // price comes from this server's config and the family from the address, after
 // the membership check. Which of a plan's two prices is decided here too: the
-// lower one when a household of this family already has a running subscription
+// lower one when the person paying already pays for a running household in any
+// family, or a household of this family is already running
 // (room-gazette-plans.ts). Paying grants nothing by itself; the household is kept
 // when Stripe's webhook says the checkout was paid.
 //
@@ -33,7 +34,7 @@ import {
   GAZETTE_PRICE_KEY,
 } from '../../../../utils/room-gazette-checkout'
 import { gazettePriceId } from '../../../../utils/room-gazette-plans'
-import { familyGazetteRunning } from '../../../../utils/room-gazette-post'
+import { gazetteFurtherHousehold } from '../../../../utils/room-gazette-post'
 
 const bodySchema = z.object({
   plan: z.enum(['monthly', 'yearly']),
@@ -60,7 +61,8 @@ export default defineEventHandler(async (event) => {
 
   const config = useRuntimeConfig(event)
   const secretKey = config.stripe.secretKey
-  const priceId = gazettePriceId(config.public, plan, await familyGazetteRunning(db, family.id))
+  const { further } = await gazetteFurtherHousehold(db, family.id, user.id)
+  const priceId = gazettePriceId(config.public, plan, further)
   if (!secretKey || !priceId) {
     throw createError({
       statusCode: 503,

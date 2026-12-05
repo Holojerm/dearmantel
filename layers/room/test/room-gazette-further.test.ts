@@ -23,7 +23,7 @@ import {
   gazetteOffer,
   gazettePriceId,
 } from '../server/utils/room-gazette-plans'
-import { familyGazetteRunning, recordGazetteHousehold } from '../server/utils/room-gazette-post'
+import { gazetteFurtherHousehold, recordGazetteHousehold } from '../server/utils/room-gazette-post'
 import {
   dueGazetteRenewals,
   remindGazetteRenewals,
@@ -117,8 +117,9 @@ afterEach(() => {
 })
 
 describe('which price a household is charged', () => {
-  const priceFor = async (plan: 'monthly' | 'yearly', familyId = LEES) =>
-    gazettePriceId(prices, plan, await familyGazetteRunning(db, familyId))
+  // What the checkout route does: ask who is paying and for which family.
+  const priceFor = async (plan: 'monthly' | 'yearly', familyId = LEES, userId = 'ann') =>
+    gazettePriceId(prices, plan, (await gazetteFurtherHousehold(db, familyId, userId)).further)
 
   it('is the plain one for the first household of a family', async () => {
     expect(await priceFor('monthly')).toBe('price_m')
@@ -130,8 +131,53 @@ describe('which price a household is charged', () => {
     await subscription('sub_first', 'active', { userId: 'bob' })
     expect(await priceFor('monthly')).toBe('price_m2')
     expect(await priceFor('yearly')).toBe('price_y2')
-    // Another family is not this one.
+    expect(await gazetteFurtherHousehold(db, LEES, 'ann')).toEqual({
+      further: true,
+      paysAlready: false,
+    })
+    // Another family is not this one, for someone who pays for nothing.
     expect(await priceFor('monthly', STONES)).toBe('price_m')
+  })
+
+  it('is the lower one for someone who already pays for a running household in another family', async () => {
+    await household('sub_lees')
+    await subscription('sub_lees', 'active')
+    expect(await priceFor('monthly', STONES)).toBe('price_m2')
+    expect(await priceFor('yearly', STONES)).toBe('price_y2')
+    expect(await gazetteFurtherHousehold(db, STONES, 'ann')).toEqual({
+      further: true,
+      paysAlready: true,
+    })
+    // What one person pays for lowers nobody else's price in another family.
+    expect(await priceFor('monthly', STONES, 'bob')).toBe('price_m')
+    expect(await gazetteFurtherHousehold(db, STONES, 'bob')).toEqual({
+      further: false,
+      paysAlready: false,
+    })
+  })
+
+  it('is the plain one for someone whose household in another family is over, late or not started', async () => {
+    await household('sub_lees')
+    expect(await priceFor('monthly', STONES), 'starting').toBe('price_m')
+    await subscription('sub_lees', 'past_due')
+    expect(await priceFor('monthly', STONES), 'late').toBe('price_m')
+    for (const status of ['canceled', 'refunded', 'chargeback']) {
+      await db.update(entitlements).set({ status })
+      expect(await priceFor('monthly', STONES), status).toBe('price_m')
+      expect(await priceFor('yearly', STONES), status).toBe('price_y')
+    }
+  })
+
+  it('is the plain one once, then the lower one, for a household in each of three families', async () => {
+    const families = [LEES, STONES, 'cccccccc-0000-4000-8000-000000000003']
+    const sold: (string | null)[] = []
+    for (const [index, familyId] of families.entries()) {
+      const priceId = await priceFor('monthly', familyId)
+      sold.push(priceId)
+      await household(`sub_${index}`, { familyId, plan: 'monthly', priceId })
+      await subscription(`sub_${index}`, 'active')
+    }
+    expect(sold).toEqual(['price_m', 'price_m2', 'price_m2'])
   })
 
   it('still is while the first is paid up but will not renew', async () => {
@@ -171,7 +217,7 @@ describe('which price a household is charged', () => {
 
   it('is what the page shows, with the lower prices named for a first household', async () => {
     const deps = { secretKey: 'sk_test_x', prices, fetchPrice, now: NOW }
-    expect(await gazetteOffer({ ...deps, familyRunning: false })).toEqual({
+    expect(await gazetteOffer({ ...deps, further: false })).toEqual({
       plans: [
         { id: 'monthly', amount: 900, currency: 'usd' },
         { id: 'yearly', amount: 9000, currency: 'usd' },
@@ -182,7 +228,7 @@ describe('which price a household is charged', () => {
         { id: 'yearly', amount: 5000, currency: 'usd' },
       ],
     })
-    expect(await gazetteOffer({ ...deps, familyRunning: true })).toEqual({
+    expect(await gazetteOffer({ ...deps, further: true })).toEqual({
       plans: [
         { id: 'monthly', amount: 500, currency: 'usd' },
         { id: 'yearly', amount: 5000, currency: 'usd' },
@@ -192,7 +238,7 @@ describe('which price a household is charged', () => {
     })
     // No lower prices set: a further household is shown, and pays, the plain ones.
     const plain = { stripePriceMonthly: 'price_m', stripePriceYearly: 'price_y' }
-    expect(await gazetteOffer({ ...deps, prices: plain, familyRunning: true })).toMatchObject({
+    expect(await gazetteOffer({ ...deps, prices: plain, further: true })).toMatchObject({
       plans: [{ amount: 900 }, { amount: 9000 }],
       further: false,
       furtherPlans: [],

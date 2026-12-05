@@ -19,6 +19,8 @@ const props = defineProps<{
   another: boolean
   /** True when `plans` are the lower prices of a further household. */
   further: boolean
+  /** True when this person already pays for a running household, in any family. */
+  paysAlready: boolean
   /** What a further household would cost, where that is less than `plans`. */
   furtherPlans: GazettePlan[]
 }>()
@@ -75,11 +77,15 @@ async function pay() {
     <h2 id="offer-heading" class="text-xl text-highlighted">
       {{ another ? 'Post it to another household' : 'Post it to a household' }}
     </h2>
-    <p v-if="further" class="text-toned">
+    <p v-if="further && paysAlready" class="text-toned">
+      You already pay for a gazette by post, so this one costs less.
+    </p>
+    <p v-else-if="further" class="text-toned">
       A household in this family already gets the gazette by post, so this one costs less.
     </p>
     <p v-else-if="furtherPlans.length" class="text-toned">
-      Each further household in this family is {{ later }}, for as long as it runs.
+      Each further household is {{ later }}, for as long as it runs: another in this family, or
+      another you pay for in any family room.
     </p>
     <form class="flex flex-col gap-4" @submit.prevent="pay">
       <UFormField label="How long" name="plan" help="Tax, where it applies, is added at checkout.">
