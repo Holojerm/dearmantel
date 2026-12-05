@@ -8,6 +8,7 @@ import * as tables from '@nuxthub/db/schema'
 
 import type { ExtensionDb } from '#server/utils/extensions'
 
+import { gazetteMayBePosted } from '../../shared/utils/gazette-postable'
 import type { PrintOrderView } from '../../shared/utils/print-types'
 import type { PrintOrderRow } from '../db/schema'
 import type { PrintStore } from './gazette-proof'
@@ -100,7 +101,7 @@ const stateColumns = (state: PrintJobState, now: Date) => ({
 
 export type PostResult =
   | { status: 'posted' }
-  | { status: 'gone' | 'no-address' | 'already' | 'in-hand' | 'limit' }
+  | { status: 'gone' | 'too-old' | 'no-address' | 'already' | 'in-hand' | 'limit' }
   | { status: 'failed'; retry: boolean }
 
 export async function postProof(
@@ -116,6 +117,8 @@ export async function postProof(
   if (!order || !['proof', 'sending'].includes(order.status) || !order.proofKey) {
     return { status: 'gone' }
   }
+  // A proof of last month's made on the last day of this one is too old the next day.
+  if (!gazetteMayBePosted(order.issueId, now)) return { status: 'too-old' }
   const to = order.householdId ? await findHousehold(db, userId, familyId, order.householdId) : null
   const from = await findReturnAddress(db, userId)
   if (!to || !from) return { status: 'no-address' }

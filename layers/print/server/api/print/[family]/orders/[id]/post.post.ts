@@ -9,6 +9,7 @@ import { printStore, requirePoster } from '../../../../../utils/print-runtime'
 
 const REFUSALS = {
   gone: [404, 'That proof is gone. Make it again.'],
+  'too-old': [409, "Only this month's gazette and last month's can be posted on paper."],
   'no-address': [409, 'One of the addresses has been removed. Add it again, then make the proof.'],
   already: [409, 'This gazette has already been posted to that address.'],
   'in-hand': [409, 'It is already on its way to the printer.'],

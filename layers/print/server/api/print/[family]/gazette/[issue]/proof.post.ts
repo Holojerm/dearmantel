@@ -4,7 +4,7 @@
 import { db } from '@nuxthub/db'
 
 import { findRoomPhoto } from '#layers/room/server/utils/room-photos'
-import { readRoomIssue } from '#layers/room/server/utils/room-issues'
+import { readRoomGazetteSoFar } from '#layers/room/server/utils/room-issues'
 
 import { proofRequestSchema } from '../../../../../../shared/utils/print-types'
 import { makeProof } from '../../../../../utils/gazette-proof'
@@ -17,6 +17,7 @@ import {
 } from '../../../../../utils/print-runtime'
 
 const REFUSALS = {
+  'too-old': [409, "Only this month's gazette and last month's can be posted on paper."],
   'no-household': [400, 'Choose the household it goes to.'],
   'no-return-address': [400, 'Add your return address first.'],
   already: [409, 'This gazette has already been posted to that address.'],
@@ -35,8 +36,9 @@ export default defineEventHandler(async (event) => {
     identifier: user.id,
   })
   const request = await readValidatedBody(event, proofRequestSchema.parse)
-  const issue = await readRoomIssue(db, family, getRouterParam(event, 'issue') ?? '', new Date())
-  if (!issue || issue.kind !== 'gazette') {
+  const now = new Date()
+  const issue = await readRoomGazetteSoFar(db, family, getRouterParam(event, 'issue') ?? '', now)
+  if (!issue) {
     throw createError({ statusCode: 404, message: 'There is no gazette for that month.' })
   }
   try {
@@ -53,6 +55,7 @@ export default defineEventHandler(async (event) => {
       issue,
       request,
       limit,
+      now,
     )
     if (result.status !== 'made') {
       const [statusCode, message] = REFUSALS[result.status]
