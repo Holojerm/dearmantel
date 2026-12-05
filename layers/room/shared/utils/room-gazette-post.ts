@@ -45,10 +45,13 @@ export interface GazettePost {
   /** What a household started now would be charged. */
   plans: GazettePlan[]
   /**
-   * True when `plans` are the lower prices of a further household: a household
-   * of this family already has a running subscription, whoever pays for it.
+   * True when `plans` are the lower prices of a further household: this person
+   * already pays for a running household in any family, or a household of this
+   * family already has a running subscription, whoever pays for it.
    */
   further: boolean
+  /** True when this person pays for a running household, in any family. */
+  paysAlready: boolean
   /**
    * What a further household would be charged, where that is less than
    * `plans`. Empty when `plans` already are those prices.

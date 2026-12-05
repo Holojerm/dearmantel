@@ -139,8 +139,8 @@ export async function gazetteHouseholdsPaidBy(
 
 /**
  * True while any household of this family has a running subscription to the
- * gazette by post, whoever pays for it. A household started while this is true
- * is a further household and pays the lower price (room-gazette-plans.ts).
+ * gazette by post, whoever pays for it. One of the two things that make a
+ * household started now a further one (`gazetteFurtherHousehold`).
  */
 export async function familyGazetteRunning(db: RoomDb, familyId: string): Promise<boolean> {
   const [row] = await db
@@ -150,6 +150,37 @@ export async function familyGazetteRunning(db: RoomDb, familyId: string): Promis
     .where(and(eq(households.familyId, familyId), inArray(entitlements.status, ACTIVE_STATUSES)))
     .limit(1)
   return Boolean(row)
+}
+
+/**
+ * True while this person pays for a household with a running subscription to
+ * the gazette by post, in any family.
+ */
+export async function payerGazetteRunning(db: RoomDb, userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: households.id })
+    .from(households)
+    .innerJoin(entitlements, eq(entitlements.billingRef, households.billingRef))
+    .where(and(eq(households.paidBy, userId), inArray(entitlements.status, ACTIVE_STATUSES)))
+    .limit(1)
+  return Boolean(row)
+}
+
+/**
+ * Whether a household this person started paying for now, in this family,
+ * would be a further one and pay the lower price (room-gazette-plans.ts). It
+ * is billed by who pays (owner, 2026-12-05): the person already pays for a
+ * running household in any family, or a household of this family is already
+ * running, whoever pays for it. The page and the checkout route both ask here,
+ * so what is shown is what is charged.
+ */
+export async function gazetteFurtherHousehold(
+  db: RoomDb,
+  familyId: string,
+  userId: string,
+): Promise<{ further: boolean; paysAlready: boolean }> {
+  const paysAlready = await payerGazetteRunning(db, userId)
+  return { further: paysAlready || (await familyGazetteRunning(db, familyId)), paysAlready }
 }
 
 /**

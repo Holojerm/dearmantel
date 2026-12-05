@@ -3,14 +3,16 @@
 // price is active, and it bills at the interval the plan says: a yearly price
 // pasted into the monthly variable is not sold as "a month".
 //
-// Two prices a plan (owner, 2026-12-05). The first household of a family pays
-// the plain one. A household started while another household of the same
-// family has a running subscription (room-gazette-post.ts ›
-// familyGazetteRunning), whoever pays for either, is a further household and
-// pays the lower one. The price is chosen when the checkout starts and is the
-// subscription's from then on: it does not go up if the first household later
-// stops, and a household started after every other has stopped pays the plain
-// price. Where no further price is set, a further household pays the plain one.
+// Two prices a plan (owner, 2026-12-05), billed by who pays. A first household
+// pays the plain one. A further household pays the lower one: one started
+// while the person paying already pays for a running household in any family,
+// or while another household of the same family is running, whoever pays for
+// it (room-gazette-post.ts › gazetteFurtherHousehold). So someone with a
+// household in each of three families pays the plain price once. The price is
+// chosen when the checkout starts and is the subscription's from then on: it
+// does not go up if the first household later stops, and a household started
+// after every other has stopped pays the plain price. Where no further price
+// is set, a further household pays the plain one.
 
 import { retrievePrice, type PriceDetails } from '#layers/billing/server/utils/stripe-api'
 import { priceForPlan, type PriceConfig } from '#layers/billing/server/utils/stripe-prices'
@@ -87,7 +89,7 @@ export async function gazettePlans(deps: GazettePlanDeps): Promise<GazettePlan[]
  * further one would cost where that is less.
  */
 export async function gazetteOffer(
-  deps: Omit<GazettePlanDeps, 'further'> & { familyRunning: boolean },
+  deps: GazettePlanDeps & { further: boolean },
 ): Promise<{ plans: GazettePlan[]; further: boolean; furtherPlans: GazettePlan[] }> {
   const first = await gazettePlans({ ...deps, further: false })
   const later = await gazettePlans({ ...deps, further: true })
@@ -95,7 +97,7 @@ export async function gazetteOffer(
     const plain = first.find((other) => other.id === plan.id)
     return plain !== undefined && plan.amount < plain.amount
   })
-  if (!deps.familyRunning) return { plans: first, further: false, furtherPlans: lower }
+  if (!deps.further) return { plans: first, further: false, furtherPlans: lower }
   return { plans: later, further: lower.length > 0, furtherPlans: [] }
 }
 
