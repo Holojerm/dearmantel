@@ -37,11 +37,12 @@ import { GAZETTE_ADDRESS_KEPT_DAYS } from '../../../shared/utils/room-gazette-po
       <strong class="text-highlighted">The gazette by post.</strong> One person in a family can pay
       to have the gazette printed and posted to a household. Stripe takes the payment and asks for
       the address; we never see the card. We keep the name and address it is posted to, the family
-      it is for and who pays, and we show the address to nobody but the person who pays. We keep it
-      only to post the gazette: it is deleted {{ GAZETTE_ADDRESS_KEPT_DAYS }} days after the
-      subscription ends, so the last issue paid for can still be posted, and at once if the person
-      who pays deletes their account. Stripe keeps its own record of the payment and the address, as
-      tax law requires of it.
+      it is for and who pays. The others in the family see the name it is posted to and who pays, so
+      that one of them can take over paying; we show the address to nobody but the person who pays,
+      which from the day someone takes over is that person. We keep it only to post the gazette: it
+      is deleted {{ GAZETTE_ADDRESS_KEPT_DAYS }} days after the subscription ends, so the last issue
+      paid for can still be posted, and at once if the person who pays deletes their account. Stripe
+      keeps its own record of the payment and the address, as tax law requires of it.
     </p>
     <p>
       <strong class="text-highlighted">Removing photos.</strong> Whoever added a photo can delete
