@@ -16,23 +16,16 @@ const only = rooms.value.length === 1 ? rooms.value[0] : undefined
 if (only && route.query.all === undefined) await navigateTo(`/room/${only.id}`, { replace: true })
 
 const name = ref('')
-const starting = ref(false)
-const failure = ref<string | null>(null)
+const { busy: starting, failure, run } = useInlineAction()
 
-async function start() {
-  starting.value = true
-  failure.value = null
-  try {
+function start() {
+  return run(async () => {
     const made = await $fetch<{ id: string; next: string }>('/api/room', {
       method: 'POST',
       body: { name: name.value },
     })
     await navigateTo(made.next)
-  } catch (caught) {
-    failure.value = apiErrorMessage(caught, 'That did not work. Try again.')
-  } finally {
-    starting.value = false
-  }
+  })
 }
 
 useSeo({ title: 'Family rooms', description: 'The family rooms you are in.', noindex: true })
@@ -73,13 +66,7 @@ useSeo({ title: 'Family rooms', description: 'The family rooms you are in.', noi
         A family has a room for its photos, and letters to it go to everyone in it. You invite its
         members next.
       </p>
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="failure"
-      />
+      <FailureAlert :message="failure" />
       <form class="flex flex-col gap-3" @submit.prevent="start">
         <UFormField
           label="The family's name"

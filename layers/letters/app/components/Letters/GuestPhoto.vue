@@ -2,8 +2,6 @@
 // The one photo a guest's letter may carry. It is redrawn smaller here and
 // held on this device until the letter is sent: a guest has no draft on the
 // server, so nothing is uploaded before then.
-import { PHOTO_ALT_MAX } from '../../../shared/utils/letter-photo'
-
 export interface HeldPhoto {
   image: ArrayBuffer
   width: number
@@ -36,51 +34,24 @@ async function choose(event: Event) {
   }
 }
 
-const describe = (alt: string | number) => {
-  if (photo.value) photo.value = { ...photo.value, alt: String(alt) }
+const describe = (alt: string) => {
+  if (photo.value) photo.value = { ...photo.value, alt }
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-3">
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
-    <template v-if="photo">
-      <img
-        :src="photo.url"
-        :alt="photo.alt || 'The photo for this letter'"
-        :width="photo.width"
-        :height="photo.height"
-        class="h-auto max-h-80 w-auto self-start rounded-sm border border-default"
-      />
-      <UFormField
-        label="Describe the photo"
-        name="photo-alt"
-        help="For a reader who cannot see it. It is encrypted with the letter."
-      >
-        <UInput
-          :model-value="photo.alt"
-          :maxlength="PHOTO_ALT_MAX"
-          class="w-full"
-          @update:model-value="describe"
-        />
-      </UFormField>
-      <UButton
-        variant="ghost"
-        color="neutral"
-        icon="i-lucide-x"
-        class="self-start"
-        @click="photo = null"
-      >
-        Remove the photo
-      </UButton>
-    </template>
+    <LetterPhotoPreview
+      v-if="photo"
+      :url="photo.url"
+      :alt="photo.alt"
+      :width="photo.width"
+      :height="photo.height"
+      @describe="describe"
+      @remove="photo = null"
+    />
 
     <UFormField
       v-else

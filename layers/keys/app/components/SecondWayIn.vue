@@ -135,24 +135,12 @@ async function addPasskey() {
               class="w-full"
             />
           </UFormField>
-          <UAlert
-            v-if="failure"
-            color="error"
-            variant="subtle"
-            icon="i-lucide-circle-alert"
-            :description="failure"
-          />
+          <FailureAlert :message="failure" />
           <UButton type="submit" size="lg" block :loading="pending">Add a password</UButton>
         </UForm>
 
         <template v-else>
-          <UAlert
-            v-if="failure"
-            color="error"
-            variant="subtle"
-            icon="i-lucide-circle-alert"
-            :description="failure"
-          />
+          <FailureAlert :message="failure" />
           <UButton
             size="lg"
             block

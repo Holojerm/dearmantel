@@ -65,29 +65,6 @@ export function pickupTime(iso: string, zone: string): string {
   return `on ${weekday} at ${time}`
 }
 
-/** A calendar day ('YYYY-MM-DD') as "Friday 20 November". */
-export function longDay(date: string): string {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  })
-}
-
-/**
- * A calendar day with its year: "June 14, 2044". An opening day can be years
- * away, so unlike an arrival it is never shown without one.
- */
-export function yearDay(date: string): string {
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
-}
-
 /**
  * A calendar day as it is stamped on a postmark: "Mon 16 Nov", with its year
  * once that is not this one.

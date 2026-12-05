@@ -109,13 +109,7 @@ async function replace() {
             still open what is kept here. Only changing the key stops that: see “If the key got out”
             below.
           </p>
-          <UAlert
-            v-if="failure"
-            color="error"
-            variant="subtle"
-            icon="i-lucide-circle-alert"
-            :description="failure"
-          />
+          <FailureAlert :message="failure" />
           <div class="flex flex-wrap gap-3">
             <UButton :loading="working" @click="replace">Replace the recovery code</UButton>
             <UButton color="neutral" variant="ghost" :disabled="working" @click="asking = false">

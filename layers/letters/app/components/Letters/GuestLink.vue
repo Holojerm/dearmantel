@@ -24,8 +24,7 @@ const hasPost = ref(false)
 const address = ref<string | null>(null)
 const opensOn = ref('')
 const closesOn = ref('')
-const busy = ref(false)
-const failure = ref<string | null>(null)
+const { busy, failure, run } = useInlineAction()
 // False when this device cannot open the mantel, and so cannot work out the address.
 const opens = ref(true)
 
@@ -60,10 +59,8 @@ onMounted(() => {
   })
 })
 
-async function create() {
-  busy.value = true
-  failure.value = null
-  try {
+const create = () =>
+  run(async () => {
     const key = await mantelKey()
     if (!key) {
       opens.value = false
@@ -82,24 +79,13 @@ async function create() {
       },
     })
     await load()
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
-  } finally {
-    busy.value = false
-  }
-}
+  })
 </script>
 
 <template>
   <section aria-labelledby="guest-link-heading" class="flex flex-col gap-4">
     <h2 id="guest-link-heading" class="text-xl text-highlighted">Letters from guests</h2>
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <p v-if="!opens" class="text-muted">
       This device cannot open the mantel, so it cannot show or make the write link. Open this page

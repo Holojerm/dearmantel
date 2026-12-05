@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // Shown to a mantel's keepers after one of them has left, or once they have
-// agreed that its key got out (`MantelChangeKey`). Whoever left, or whoever
+// agreed that its key got out (`MantelProposal`). Whoever left, or whoever
 // has the key, may still hold it, so a keeper changes it here.
 // Everything that follows from that is said before the button, because the
 // old recovery code and any printed write link stop working for good.
 import type { KeptMantel } from '#layers/keys/app/composables/useMantelKeys'
+import type { MantelKind } from '#layers/keys/shared/utils/mantel-format'
 
 const props = defineProps<{
   mantel: KeptMantel & {
-    kind: 'child' | 'anniversary'
+    kind: MantelKind
     name: string
     publicKey: string
     rekeyDue: boolean
@@ -106,13 +107,7 @@ async function change() {
             afterwards.
           </li>
         </ul>
-        <UAlert
-          v-if="failure"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-alert"
-          :description="failure"
-        />
+        <FailureAlert :message="failure" />
         <UButton class="self-start" :loading="working" @click="change">Change the key</UButton>
       </div>
     </UCard>

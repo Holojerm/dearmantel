@@ -10,8 +10,7 @@ const emit = defineEmits<{ done: [] }>()
 
 const mantelKeys = useMantelKeys()
 const { takeMantel } = useHandover()
-const busy = ref(false)
-const failure = ref<string | null>(null)
+const { busy, failure, run } = useInlineAction()
 const fingerprint = ref<string | null>(null)
 const progress = ref<{ done: number; total: number } | null>(null)
 const taken = ref(false)
@@ -22,22 +21,15 @@ onMounted(async () => {
   }
 })
 
-async function accept() {
-  busy.value = true
-  failure.value = null
-  try {
+const accept = () =>
+  run(async () => {
     await $fetch('/api/mantels/handover/accept', {
       method: 'POST',
       body: { mantelId: props.handover.mantelId },
     })
     fingerprint.value = await mantelKeys.myFingerprint().catch(() => null)
     emit('done')
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
-  } finally {
-    busy.value = false
-  }
-}
+  })
 
 const OUTCOME = {
   'cannot-open':
@@ -64,13 +56,7 @@ async function take() {
   <UCard>
     <div class="flex flex-col gap-3">
       <p class="text-highlighted">{{ handover.name }}</p>
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="failure"
-      />
+      <FailureAlert :message="failure" />
 
       <template v-if="taken">
         <p>The letters are yours. They are on your mantel, and nobody else holds their key.</p>

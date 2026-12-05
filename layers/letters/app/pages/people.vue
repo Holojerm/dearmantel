@@ -18,25 +18,19 @@ const people = computed(() => data.value?.people ?? [])
 const invites = computed(() => data.value?.invites ?? [])
 
 const email = ref('')
-const pending = ref(false)
-const failure = ref<string | null>(null)
+const { busy: pending, failure, run: runInvite } = useInlineAction()
 const sent = ref<{ email: string; link: string; emailed: boolean } | null>(null)
 const copied = ref(false)
-
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 
 async function nameSaved() {
   editingName.value = false
   await refreshName()
 }
 
-async function invite() {
-  pending.value = true
-  failure.value = null
-  sent.value = null
-  copied.value = false
-  try {
+function invite() {
+  return runInvite(async () => {
+    sent.value = null
+    copied.value = false
     const result = await $fetch<{ link: string; emailed: boolean }>('/api/letters/invites', {
       method: 'POST',
       body: { email: email.value },
@@ -44,11 +38,7 @@ async function invite() {
     sent.value = { email: email.value.trim(), ...result }
     email.value = ''
     await refresh()
-  } catch (error) {
-    failure.value = apiErrorMessage(error, 'Could not send that invitation. Try again.')
-  } finally {
-    pending.value = false
-  }
+  }, 'Could not send that invitation. Try again.')
 }
 
 async function copyLink() {
@@ -62,33 +52,23 @@ async function copyLink() {
 }
 
 const stopping = ref<string | null>(null)
-const stopFailure = ref<string | null>(null)
-const withdrawFailure = ref<string | null>(null)
+const { failure: stopFailure, run: runStop } = useInlineAction()
+const { failure: withdrawFailure, run: runWithdraw } = useInlineAction()
 
 async function stopWriting(correspondenceId: string) {
-  stopFailure.value = null
-  try {
-    await $fetch('/api/letters/correspondences/close', {
+  await runStop(() =>
+    $fetch('/api/letters/correspondences/close', {
       method: 'POST',
       body: { id: correspondenceId },
-    })
-  } catch (error) {
-    stopFailure.value = apiErrorMessage(error, 'That did not work. Try again.')
-  } finally {
-    stopping.value = null
-    await refresh()
-  }
+    }),
+  )
+  stopping.value = null
+  await refresh()
 }
 
 async function withdraw(id: string) {
-  withdrawFailure.value = null
-  try {
-    await $fetch('/api/letters/invites/withdraw', { method: 'POST', body: { id } })
-  } catch (error) {
-    withdrawFailure.value = apiErrorMessage(error, 'That did not work. Try again.')
-  } finally {
-    await refresh()
-  }
+  await runWithdraw(() => $fetch('/api/letters/invites/withdraw', { method: 'POST', body: { id } }))
+  await refresh()
 }
 
 useSeo({
@@ -129,7 +109,7 @@ useSeo({
         >
           <div class="min-w-0">
             <p class="text-highlighted">{{ person.name }}</p>
-            <p class="text-sm text-muted">since {{ day(person.since) }}</p>
+            <p class="text-sm text-muted">since {{ stampYearDay(person.since) }}</p>
           </div>
           <div v-if="stopping === person.correspondenceId" class="flex shrink-0 items-center gap-2">
             <UButton
@@ -181,13 +161,7 @@ useSeo({
           </p>
         </li>
       </ul>
-      <UAlert
-        v-if="stopFailure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="stopFailure"
-      />
+      <FailureAlert :message="stopFailure" />
     </section>
 
     <section v-if="name" aria-labelledby="invite-heading" class="flex flex-col gap-3">
@@ -208,13 +182,7 @@ useSeo({
               required
             />
           </UFormField>
-          <UAlert
-            v-if="failure"
-            color="error"
-            variant="subtle"
-            icon="i-lucide-circle-alert"
-            :description="failure"
-          />
+          <FailureAlert :message="failure" />
           <!-- The page's one primary action is "Write", once there is someone to write to. -->
           <UButton
             type="submit"
@@ -263,7 +231,7 @@ useSeo({
         >
           <div class="min-w-0">
             <p class="truncate text-highlighted">{{ waiting.email }}</p>
-            <p class="text-sm text-muted">Good until {{ day(waiting.expiresAt) }}</p>
+            <p class="text-sm text-muted">Good until {{ stampYearDay(waiting.expiresAt) }}</p>
           </div>
           <UButton
             size="sm"
@@ -277,13 +245,7 @@ useSeo({
           </UButton>
         </li>
       </ul>
-      <UAlert
-        v-if="withdrawFailure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="withdrawFailure"
-      />
+      <FailureAlert :message="withdrawFailure" />
     </section>
 
     <PeopleNews v-if="name" />

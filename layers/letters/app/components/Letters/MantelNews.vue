@@ -11,12 +11,7 @@ interface News {
 }
 
 const news = ref<News | null>(null)
-const email = ref('')
-const link = ref<string | null>(null)
-const failure = ref<string | null>(null)
-const busy = ref(false)
-
-const message = (error: unknown) => apiErrorMessage(error, 'That did not work. Try again.')
+const { busy, failure, run } = useInlineAction()
 
 async function load() {
   try {
@@ -25,43 +20,23 @@ async function load() {
       body: { mantelId: props.mantelId },
     })
   } catch (error) {
-    failure.value = message(error)
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
   }
 }
 onMounted(load)
 
-async function act(run: () => Promise<unknown>) {
-  failure.value = null
-  busy.value = true
-  try {
-    await run()
-    await load()
-  } catch (error) {
-    failure.value = message(error)
-  } finally {
-    busy.value = false
-  }
-}
-
-const invite = () =>
-  act(async () => {
-    const made = await $fetch<{ link: string }>('/api/letters/invites', {
-      method: 'POST',
-      body: { email: email.value, mantelId: props.mantelId, news: true },
-    })
-    link.value = made.link
-    email.value = ''
-  })
 const withdraw = (id: string) =>
-  act(async () => {
+  run(async () => {
     await $fetch('/api/letters/invites/withdraw', { method: 'POST', body: { id } })
+    await load()
   })
 const remove = (readerId: string) =>
-  act(async () => {
+  run(async () => {
     await $fetch('/api/letters/news/remove', {
       method: 'POST',
       body: { mantelId: props.mantelId, readerId },
     })
+    await load()
   })
 </script>
 
@@ -76,13 +51,7 @@ const remove = (readerId: string) =>
       </p>
     </div>
 
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <template v-if="news">
       <UButton
@@ -145,29 +114,19 @@ const remove = (readerId: string) =>
         </WhoReads>
       </div>
 
-      <form class="flex flex-col gap-3" @submit.prevent="invite">
-        <UFormField
-          label="Ask someone to read it"
-          name="news-email"
-          help="We send one email with your name, the child's name and a link. They need an account to read, because each letter is encrypted to them."
-        >
-          <UInput v-model="email" type="email" size="lg" class="w-full" autocomplete="off" />
-        </UFormField>
-        <UButton
-          type="submit"
-          variant="outline"
-          color="neutral"
-          class="self-start"
-          :loading="busy"
-          :disabled="!email.trim()"
-        >
-          Send the invitation
-        </UButton>
-      </form>
-      <p v-if="link" class="text-sm text-muted">
-        Sent. You can also pass this link on yourself:
-        <span class="break-all text-default" data-testid="news-invite-link">{{ link }}</span>
-      </p>
+      <LettersInviteForm
+        :to="{ mantelId, news: true }"
+        label="Ask someone to read it"
+        name="news-email"
+        help="We send one email with your name, the child's name and a link. They need an account to read, because each letter is encrypted to them."
+        submit-label="Send the invitation"
+        outline
+        test-id="news-invite-link"
+        :busy="busy"
+        :run="run"
+        :reload="load"
+        keep-link
+      />
     </template>
   </section>
 </template>

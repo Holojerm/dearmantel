@@ -306,13 +306,7 @@ useSeo({
 
     <p v-if="loading" class="text-muted" role="status">Opening…</p>
     <template v-else>
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="failure"
-      />
+      <FailureAlert :message="failure" />
 
       <template v-if="sealed">
         <p class="font-serif text-lg text-toned">

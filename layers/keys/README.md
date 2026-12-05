@@ -93,7 +93,7 @@ Re-keying a mantel (`rekey.ts`, and `layers/letters/server/utils/kept-rekey.ts` 
 keys): a keeper who leaves, by a vote or by deleting their account, may still hold the
 mantel's key, so `mantels.rekeyDueAt` is set and the keepers who remain are asked to change it
 (`LettersMantelRekey` on the mantel's page). The keepers can also ask for one when nobody has
-left, if they think the key got out: a `rekey` proposal (`rekey-vote.ts`, `MantelChangeKey`)
+left, if they think the key got out: a `rekey` proposal (`rekey-vote.ts`, `MantelProposal`)
 carried like any custody change, which only sets `rekeyDueAt` (a mantel's only keeper carries it
 alone); every re-key settles any `rekey` proposal still open. A keeper leaving still asks with no
 vote (decision D5). One keeper's browser makes a new key pair and

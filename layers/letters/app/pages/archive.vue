@@ -2,7 +2,7 @@
 // A copy of your letters to keep: one archive per correspondence, made on
 // this device from the letters you sent and the ones you have opened.
 import { fileSafe, type ArchiveShelf } from '../../shared/utils/archive'
-import { buildArchive } from '../utils/archive-build'
+import { archiveDay, buildArchive, letterCount } from '../utils/archive-build'
 import { saveFile } from '#layers/post/app/utils/save-file'
 
 definePageMeta({ middleware: ['auth', 'keys'] })
@@ -18,20 +18,13 @@ const outcome = ref<{ id: string; text: string; failed: boolean } | null>(null)
 
 const title = (shelf: ArchiveShelf) =>
   shelf.kind === 'news' ? `news of ${shelf.name}` : shelf.name || 'Someone who has left'
-const count = (n: number) => `${n} ${n === 1 ? 'letter' : 'letters'}`
-
-function today(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
 
 async function keep(shelf: ArchiveShelf) {
   working.value = shelf.correspondenceId
   outcome.value = null
   progress.value = 'Opening your letters…'
   try {
-    const day = today()
+    const day = archiveDay()
     const built = await buildArchive(shelf, letterKeys.open, day, site, (done, total) => {
       progress.value = `Opening letter ${Math.min(done + 1, total)} of ${total}…`
     })
@@ -48,8 +41,8 @@ async function keep(shelf: ArchiveShelf) {
       id: shelf.correspondenceId,
       text:
         built.skipped > 0
-          ? `Saved ${count(built.letters)}. ${count(built.skipped)} could not be opened on this device and ${built.skipped === 1 ? 'was' : 'were'} left out.`
-          : `Saved ${count(built.letters)}.`,
+          ? `Saved ${letterCount(built.letters)}. ${letterCount(built.skipped)} could not be opened on this device and ${built.skipped === 1 ? 'was' : 'were'} left out.`
+          : `Saved ${letterCount(built.letters)}.`,
       failed: false,
     }
   } catch {
@@ -94,7 +87,7 @@ useSeo({
           <div class="min-w-0">
             <p class="truncate text-highlighted">{{ title(shelf) }}</p>
             <p class="text-sm text-muted">
-              {{ count(shelf.entries.length) }}
+              {{ letterCount(shelf.entries.length) }}
               <template v-if="shelf.unopened">
                 · {{ shelf.unopened }} unopened, left out until you open
                 {{ shelf.unopened === 1 ? 'it' : 'them' }}

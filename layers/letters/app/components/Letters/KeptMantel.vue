@@ -3,6 +3,8 @@
 // letters to it open, writing to it and, for a child's mantel, from it, and
 // what has arrived. A letter sealed until a day shows that day and nothing else.
 // Once its keepers close it, only what has arrived is shown.
+import type { MantelKind } from '#layers/keys/shared/utils/mantel-format'
+import type { CityOption } from '#layers/post/app/composables/usePostalProfile'
 import { ALL_MAIL_DAYS } from '#layers/post/shared/utils/mail-days'
 
 import type { KeptItem, KeptPost } from '../../../shared/utils/kept'
@@ -11,16 +13,9 @@ import type { OpeningsView } from '../../../shared/utils/openings'
 const props = defineProps<{
   mantelId: string
   name: string
-  kind: 'child' | 'anniversary'
+  kind: MantelKind
   closed?: boolean
 }>()
-
-interface City {
-  id: number
-  name: string
-  region: string | null
-  country: string
-}
 
 const post = ref<KeptPost | null>(null)
 const letters = ref<KeptItem[]>([])
@@ -28,15 +23,9 @@ const sent = ref(0)
 const openings = ref<OpeningsView | null>(null)
 const writers = ref<{ userId: string; name: string; keeper: boolean }[]>([])
 const invited = ref<{ id: string; email: string }[]>([])
-const writerEmail = ref('')
-const inviteLink = ref<string | null>(null)
 const loaded = ref(false)
-const failure = ref<string | null>(null)
-const busy = ref(false)
-const query = ref('')
-const options = ref<City[]>([])
-
-const message = (error: unknown) => apiErrorMessage(error, 'That did not work. Try again.')
+const { busy, failure, run } = useInlineAction()
+const { query, options } = useCitySearch()
 
 async function load() {
   try {
@@ -55,29 +44,15 @@ async function load() {
     writers.value = view.writers
     invited.value = view.invited
   } catch (error) {
-    failure.value = message(error)
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
   } finally {
     loaded.value = true
   }
 }
 onMounted(load)
 
-let latest = 0
-watch(query, async (text) => {
-  const request = (latest += 1)
-  if (text.trim().length < 2) {
-    options.value = []
-    return
-  }
-  const found = await $fetch<{ cities: City[] }>('/api/post/cities', { query: { q: text } })
-  if (request === latest) options.value = found.cities
-})
-const place = (city: City) => [city.name, city.region, city.country].filter(Boolean).join(', ')
-
-async function choose(city: City) {
-  busy.value = true
-  failure.value = null
-  try {
+const choose = (city: CityOption) =>
+  run(async () => {
     await $fetch('/api/letters/kept/post', {
       method: 'PUT',
       body: {
@@ -89,13 +64,9 @@ async function choose(city: City) {
     })
     query.value = ''
     await load()
-  } catch (error) {
-    failure.value = message(error)
-  } finally {
-    busy.value = false
-  }
-}
+  })
 
+// On success the page moves on to the desk, so busy stays set.
 async function write() {
   busy.value = true
   failure.value = null
@@ -106,45 +77,19 @@ async function write() {
     })
     await navigateTo({ path: '/write', query: { to: made.correspondenceId } })
   } catch (error) {
-    failure.value = message(error)
+    failure.value = apiErrorMessage(error, 'That did not work. Try again.')
     busy.value = false
   }
 }
 
-async function invite() {
-  busy.value = true
-  failure.value = null
-  inviteLink.value = null
-  try {
-    const sent = await $fetch<{ link: string }>('/api/letters/invites', {
-      method: 'POST',
-      body: { email: writerEmail.value, mantelId: props.mantelId },
-    })
-    inviteLink.value = sent.link
-    writerEmail.value = ''
-    await load()
-  } catch (error) {
-    failure.value = message(error)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function writerAction(body: Record<string, string>) {
-  busy.value = true
-  failure.value = null
-  try {
+const writerAction = (body: Record<string, string>) =>
+  run(async () => {
     await $fetch('/api/letters/kept/writers', {
       method: 'POST',
       body: { ...body, mantelId: props.mantelId },
     })
     await load()
-  } catch (error) {
-    failure.value = message(error)
-  } finally {
-    busy.value = false
-  }
-}
+  })
 
 // A return is the mantel's own letter that could not be delivered.
 function title(letter: KeptItem): string {
@@ -177,13 +122,7 @@ function describe(letter: KeptItem): string {
 <template>
   <section aria-labelledby="kept-letters-heading" class="flex flex-col gap-4">
     <h2 id="kept-letters-heading" class="text-xl text-highlighted">Letters</h2>
-    <UAlert
-      v-if="failure"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
-      :description="failure"
-    />
+    <FailureAlert :message="failure" />
 
     <template v-if="loaded && !post && !closed">
       <p class="text-muted">
@@ -191,21 +130,7 @@ function describe(letter: KeptItem): string {
         Letters travel to it as they would to a person there.
       </p>
       <UFormField label="The mantel's city" name="mantel-city" help="Start typing and pick it.">
-        <UInput v-model="query" autocomplete="off" size="lg" class="w-full" />
-        <ul v-if="options.length" class="mt-2 flex flex-col divide-y divide-default">
-          <li v-for="city in options" :key="city.id">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              block
-              class="justify-start"
-              :loading="busy"
-              @click="choose(city)"
-            >
-              {{ place(city) }}
-            </UButton>
-          </li>
-        </ul>
+        <CityPicker v-model="query" :options="options" :loading="busy" @pick="choose" />
       </UFormField>
     </template>
 
@@ -299,26 +224,16 @@ function describe(letter: KeptItem): string {
             </UButton>
           </li>
         </ul>
-        <form class="flex flex-col gap-3" @submit.prevent="invite">
-          <UFormField label="Invite a writer by email" name="writer-email">
-            <UInput
-              v-model="writerEmail"
-              type="email"
-              size="lg"
-              class="w-full"
-              autocomplete="off"
-            />
-          </UFormField>
-          <UButton type="submit" class="self-start" :loading="busy" :disabled="!writerEmail.trim()">
-            Send invitation
-          </UButton>
-        </form>
-        <p v-if="inviteLink" class="text-sm text-muted">
-          Sent. You can also pass this link on yourself:
-          <span class="break-all text-default" data-testid="writer-invite-link">{{
-            inviteLink
-          }}</span>
-        </p>
+        <LettersInviteForm
+          :to="{ mantelId }"
+          label="Invite a writer by email"
+          name="writer-email"
+          submit-label="Send invitation"
+          test-id="writer-invite-link"
+          :busy="busy"
+          :run="run"
+          :reload="load"
+        />
       </template>
     </template>
   </section>

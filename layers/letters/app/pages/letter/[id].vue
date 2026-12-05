@@ -60,13 +60,7 @@ useSeo({
         </p>
       </div>
 
-      <UAlert
-        v-if="failure"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :description="failure"
-      />
+      <FailureAlert :message="failure" />
 
       <template v-if="letter">
         <UAlert
