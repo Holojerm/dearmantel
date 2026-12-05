@@ -1,0 +1,152 @@
+// What print adds to an account, and what it does not keep. Addresses leave
+// with the account and 90 days after they were last posted with; a proof
+// leaves after a day. A posted copy stays as a row with no person and no
+// address on it, so the same issue is not posted twice and the printer's
+// bill can be checked.
+
+import { and, count, eq, inArray, isNull, lt, or } from 'drizzle-orm'
+import * as tables from '@nuxthub/db/schema'
+
+import { registerAccountContributor, registerPurgeContributor } from '#server/utils/extensions'
+
+import type { PostalAddress } from '../../shared/utils/print-types'
+import type { PrintStore } from './gazette-proof'
+
+export const PRINT_ADDRESS_DAYS = 90
+export const PRINT_PROOF_HOURS = 24
+
+const DAY = 24 * 60 * 60 * 1000
+// Each row costs a storage call or a batch entry; the cron runs again tomorrow.
+const PRINT_PURGE_BATCH = 200
+
+export interface AccountExportPrint {
+  addresses: (PostalAddress & { kind: string; familyId: string | null })[]
+  gazettes: {
+    familyId: string
+    issue: string
+    status: string
+    pages: number
+    sentAt: string | null
+  }[]
+}
+
+declare module '#server/utils/extensions' {
+  interface AccountExportSections {
+    print: AccountExportPrint
+  }
+}
+
+export function registerPrintExtensions(store: Pick<PrintStore, 'remove'>): void {
+  const { printAddresses, printOrders } = tables
+  const unposted = inArray(printOrders.status, ['proof', 'sending'])
+
+  registerAccountContributor({
+    key: 'print',
+    async countForDeletion(db, userId) {
+      const [row] = await db
+        .select({ total: count() })
+        .from(printAddresses)
+        .where(eq(printAddresses.userId, userId))
+      return row?.total ?? 0
+    },
+    async beforeDeletion(db, userId) {
+      const rows = await db
+        .select({ key: printOrders.proofKey })
+        .from(printOrders)
+        .where(and(eq(printOrders.userId, userId), unposted))
+      const keys = rows.map((row) => row.key).filter((key) => !!key) as string[]
+      if (keys.length === 0) return
+      try {
+        await store.remove(keys)
+      } catch (error) {
+        console.error(JSON.stringify({ kind: 'print_delete_proofs_failed', error: String(error) }))
+      }
+    },
+    deletionStatements: (db, userId) => [
+      db.delete(printOrders).where(and(eq(printOrders.userId, userId), unposted)),
+      db
+        .update(printOrders)
+        .set({ userId: null, householdId: null })
+        .where(eq(printOrders.userId, userId)),
+      db.delete(printAddresses).where(eq(printAddresses.userId, userId)),
+    ],
+    async exportSection(db, userId) {
+      const addresses = await db
+        .select()
+        .from(printAddresses)
+        .where(eq(printAddresses.userId, userId))
+      const orders = await db.select().from(printOrders).where(eq(printOrders.userId, userId))
+      return {
+        addresses: addresses.map((row) => ({
+          kind: row.kind,
+          familyId: row.familyId,
+          name: row.name,
+          line1: row.line1,
+          line2: row.line2,
+          city: row.city,
+          state: row.state,
+          zip: row.zip,
+        })),
+        gazettes: orders
+          .filter((row) => row.status !== 'proof' && row.status !== 'sending')
+          .map((row) => ({
+            familyId: row.familyId,
+            issue: row.issueId,
+            status: row.status,
+            pages: row.pageCount,
+            sentAt: row.sentAt?.toISOString() ?? null,
+          })),
+      }
+    },
+  })
+
+  registerPurgeContributor({
+    key: 'printPurged',
+    async run(db, options) {
+      const now = options.now ?? Date.now()
+      const limit = Math.min(options.limit ?? PRINT_PURGE_BATCH, PRINT_PURGE_BATCH)
+      const proofs = await db
+        .select({ id: printOrders.id, key: printOrders.proofKey })
+        .from(printOrders)
+        .where(
+          and(unposted, lt(printOrders.updatedAt, new Date(now - PRINT_PROOF_HOURS * 3_600_000))),
+        )
+        .limit(limit)
+      if (proofs.length) {
+        await store.remove(proofs.map((row) => row.key).filter((key) => !!key) as string[])
+        await db.delete(printOrders).where(
+          inArray(
+            printOrders.id,
+            proofs.map((row) => row.id),
+          ),
+        )
+      }
+
+      const cutoff = new Date(now - PRINT_ADDRESS_DAYS * DAY)
+      const old = await db
+        .select({ id: printAddresses.id })
+        .from(printAddresses)
+        .where(
+          or(
+            lt(printAddresses.usedAt, cutoff),
+            and(isNull(printAddresses.usedAt), lt(printAddresses.updatedAt, cutoff)),
+          ),
+        )
+        .limit(limit)
+      if (old.length) {
+        const ids = old.map((row) => row.id)
+        await db.batch([
+          db
+            .update(printOrders)
+            .set({ householdId: null })
+            .where(inArray(printOrders.householdId, ids)),
+          db.delete(printAddresses).where(inArray(printAddresses.id, ids)),
+        ])
+      }
+      return {
+        count: proofs.length + old.length,
+        truncated: proofs.length === limit || old.length === limit,
+      }
+    },
+  })
+}

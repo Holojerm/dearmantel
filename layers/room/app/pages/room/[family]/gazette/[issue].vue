@@ -105,6 +105,8 @@ useSeo({
       </section>
 
       <RoomNotice />
+      <!-- From layers/print: the room does not know how a gazette is posted. -->
+      <PrintGazetteLink v-if="!almanac" :family-id="familyId" :issue-id="issue.id" />
       <ULink :to="`/room/${familyId}/gazette`" class="self-start underline underline-offset-4">
         Every issue
       </ULink>

@@ -11,7 +11,7 @@
 // GAZETTE_ADDRESS_KEPT_DAYS after the subscription ends (the nightly purge),
 // and at once when the person who pays deletes their account.
 
-import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
 import {
@@ -150,6 +150,20 @@ export async function familyGazetteRunning(db: RoomDb, familyId: string): Promis
     .where(and(eq(households.familyId, familyId), inArray(entitlements.status, ACTIVE_STATUSES)))
     .limit(1)
   return Boolean(row)
+}
+
+/**
+ * How many households of this family have a running subscription, whoever
+ * pays: the first and each further one. It is how many households a month's
+ * gazette may be printed and posted to (layers/print asks).
+ */
+export async function familyGazetteHouseholds(db: RoomDb, familyId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(households)
+    .innerJoin(entitlements, eq(entitlements.billingRef, households.billingRef))
+    .where(and(eq(households.familyId, familyId), inArray(entitlements.status, ACTIVE_STATUSES)))
+  return row?.total ?? 0
 }
 
 /**
