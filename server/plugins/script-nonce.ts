@@ -1,14 +1,12 @@
-// Every rendered page gets its own script nonce and a policy naming it, in
-// place of 'unsafe-inline' (server/utils/script-nonce.ts says why).
+// Every rendered page gets its own script nonce and a policy naming it, in place of
+// 'unsafe-inline' (shared/script-nonce.ts says why).
 //
-// The header is set on the finished Response, not from `render:html`: Nitro 3
-// applies the `/**` route-rule headers after the page renders, so a header set
-// during render is overwritten by the un-nonced policy and the page falls back
-// to 'unsafe-inline'.
+// The header is set on the finished Response, not from `render:html`: Nitro 3 applies
+// the `/**` route-rule headers after the page renders, so a header set during render is
+// overwritten by the un-nonced policy and the page falls back to 'unsafe-inline'.
 
+import { newNonce, nonceFrameworkScripts, noncedPolicy } from '~~/shared/script-nonce'
 import { contentSecurityPolicy } from '~~/shared/security-headers'
-
-import { newNonce, nonceFrameworkScripts, noncedPolicy } from '../utils/script-nonce'
 
 const NONCE_KEY = 'scriptNonce'
 

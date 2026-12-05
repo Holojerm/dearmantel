@@ -1,5 +1,5 @@
-// Which account an OAuth sign-in lands on, and linking a provider to the
-// signed-in account, against real D1 in workerd. Apple has no credentials in
+// Which account an OAuth sign-in lands on, and the identities an account
+// holds, against real D1 in workerd. Apple has no credentials in
 // the template, so every Apple case here is a faked provider result: the
 // profile its handler would build from a verified id_token.
 
@@ -10,16 +10,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import * as schema from '../server/db/schema'
 import { deleteAccount, exportAccount } from '../server/utils/account'
-import {
-  attachLinkedIdentity,
-  signLinkIntent,
-  verifyLinkIntent,
-} from '../server/utils/identity-link'
 import { signInOAuthUser } from '../server/utils/oauth-sign-in'
 import { findIdentityOwner, linkIdentity } from '../server/utils/user-identities'
 
 const db = drizzle(env.DB, { schema })
-const PASSWORD = 'test-session-password-of-reasonable-length'
 const RELAY = 'x7k2@privaterelay.appleid.com'
 
 const google = (email = 'ada@example.com', sub = 'g-123') => ({
@@ -122,82 +116,12 @@ describe('signInOAuthUser', () => {
   })
 })
 
-describe('linking a provider to the signed-in account', () => {
-  const intentFor = (userId: string, provider = 'apple') => ({
-    userId,
-    provider,
-    issuedAt: Math.floor(Date.now() / 1000),
-    expiresAt: Math.floor(Date.now() / 1000) + 600,
-  })
-
-  it('attaches the identity to the intent user, and Apple then signs in to that account', async () => {
-    const owner = await signIn(google())
-    const ref = { provider: 'apple', subject: 'apple-001', email: RELAY }
-    expect(await attachLinkedIdentity(db, intentFor(owner.user.id), ref)).toEqual({
-      outcome: 'linked',
-    })
-    const viaApple = await signIn(apple())
-    expect(viaApple).toMatchObject({ matchedBy: 'identity' })
-    expect(viaApple.user.id).toBe(owner.user.id)
-  })
-
-  it('refuses an identity that already signs in to another account, and changes nothing', async () => {
-    const appleAccount = await signIn(apple())
-    const other = await signIn(google())
-    const ref = { provider: 'apple', subject: 'apple-001', email: RELAY }
-    expect(await attachLinkedIdentity(db, intentFor(other.user.id), ref)).toEqual({
-      outcome: 'taken',
-    })
-    expect(await findIdentityOwner(db, 'apple', 'apple-001')).toBe(appleAccount.user.id)
-  })
-
+describe('linking a provider to an account', () => {
   it('reports a second link of the same identity as already linked', async () => {
     const owner = await signIn(google())
     expect(await linkIdentity(db, owner.user.id, { provider: 'google', subject: 'g-123' })).toEqual(
       { outcome: 'already_linked' },
     )
-  })
-
-  it('refuses when the browser now holds a different session user', async () => {
-    const owner = await signIn(google())
-    const ref = { provider: 'apple', subject: 'apple-001' }
-    expect(await attachLinkedIdentity(db, intentFor(owner.user.id), ref, 'someone-else')).toEqual({
-      outcome: 'expired',
-    })
-    expect(await findIdentityOwner(db, 'apple', 'apple-001')).toBeNull()
-  })
-
-  it('refuses when the starting session was revoked since', async () => {
-    const owner = await signIn(google())
-    const intent = { ...intentFor(owner.user.id), issuedAt: 1000 }
-    await db
-      .update(schema.users)
-      .set({ sessionsInvalidBefore: new Date() })
-      .where(eq(schema.users.id, owner.user.id))
-    const ref = { provider: 'apple', subject: 'apple-001' }
-    expect(await attachLinkedIdentity(db, intent, ref)).toEqual({ outcome: 'expired' })
-  })
-})
-
-describe('the link-intent cookie value', () => {
-  const intent = { userId: 'u1', provider: 'apple', issuedAt: 1, expiresAt: 2_000_000_000 }
-
-  it('round-trips for its provider only', async () => {
-    const raw = await signLinkIntent(PASSWORD, intent)
-    expect(await verifyLinkIntent(PASSWORD, raw, 'apple', 0)).toEqual(intent)
-    expect(await verifyLinkIntent(PASSWORD, raw, 'google', 0)).toBeNull()
-  })
-
-  it('rejects an edited body, another key, and an expired intent', async () => {
-    const raw = await signLinkIntent(PASSWORD, intent)
-    const [, signature] = raw.split('.')
-    const forged = await signLinkIntent(PASSWORD, { ...intent, userId: 'victim' })
-    const [forgedBody] = forged.split('.')
-    expect(await verifyLinkIntent(PASSWORD, `${forgedBody}.${signature}`, 'apple', 0)).toBeNull()
-    expect(await verifyLinkIntent('another-password', raw, 'apple', 0)).toBeNull()
-    expect(await verifyLinkIntent(PASSWORD, raw, 'apple', 2_000_000_000_000)).toBeNull()
-    expect(await verifyLinkIntent(PASSWORD, 'garbage', 'apple', 0)).toBeNull()
-    expect(await verifyLinkIntent('', raw, 'apple', 0)).toBeNull()
   })
 })
 

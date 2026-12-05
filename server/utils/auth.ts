@@ -1,33 +1,16 @@
-// The shared tail of every sign-in: verify, provision, seal a session, work out
-// where the user was headed. Provider handlers (github.get.ts, google.get.ts)
-// map their API's shape to a normalized profile and hand it here.
+// The shared tail of every sign-in: verify, provision, seal a session. The
+// credentials layer hands its profile here. Dear Mantel has no OAuth callback,
+// so the template's redirect helpers for one are gone.
 //   establishSession()     → provisions + seals, returns data. Throws on refusal.
-//   completeOAuthSignIn()  → wraps it in the 302s an OAuth callback must return.
 
 import type { H3Event } from 'nitro/h3'
 import type { UserSession } from '#auth-utils'
 import type { Attribution } from '#shared/utils/attribution'
 import { ATTRIBUTION_COOKIE, readAttributionCookie } from '#shared/utils/attribution'
-import { safeRedirectPath } from '#shared/utils/redirect'
 import { getSignupContributors } from './signup-contributors'
 import { signInOAuthUser } from './oauth-sign-in'
 import type { OAuthProfile } from './users'
 import { logEvent } from './log'
-
-/** Cookie the login page sets before bouncing to a provider. */
-export const REDIRECT_COOKIE = 'auth-redirect'
-
-/** Read-and-clear the redirect cookie the login page set, safely. */
-export function popRedirectTarget(event: H3Event, fallback = '/'): string {
-  const raw = getCookie(event, REDIRECT_COOKIE)
-  deleteCookie(event, REDIRECT_COOKIE)
-  return safeRedirectPath(raw, fallback)
-}
-
-/** Send the user back to /login with a code the page renders as a sentence. */
-export function redirectToLoginError(event: H3Event, code: string) {
-  return sendRedirect(event, `/login?error=${encodeURIComponent(code)}`)
-}
 
 interface EstablishSessionOptions {
   profile: OAuthProfile
@@ -40,10 +23,9 @@ interface EstablishSessionOptions {
   emailVerified: boolean
   /**
    * First-touch attribution to record if this call creates the account. Omit it
-   * (OAuth: the browser that started the flow finishes it) and it is read from
-   * the `attr` cookie. Magic-link finishes on another device, so it captures
-   * attribution at mint time and passes it explicitly (server/utils/magic-link.ts);
-   * `null` asserts "none" and suppresses the cookie fallback, `undefined` keeps it.
+   * and it is read from the `attr` cookie. A flow that finishes on another
+   * device passes what it captured at the start instead; `null` asserts "none"
+   * and suppresses the cookie fallback, `undefined` keeps it.
    */
   attribution?: Attribution | null
 }
@@ -61,8 +43,7 @@ export const SESSION_PAYLOAD_KEYS = ['user', 'issuedAt'] as const
 /**
  * Run something that happens AFTER the session cookie is sealed, and never let
  * it fail the sign-in. Once `replaceUserSession` has run the user IS signed in,
- * but the caller is still inside `completeOAuthSignIn`'s try/catch, which turns
- * a throw into `sign_in_failed`; on magic-link the token is already spent. Even
+ * and a throw would still reach the caller as a failed sign-in. Even
  * a welcome email can throw around `sendEmail` (`isNotificationEnabled` is a
  * D1 read, `buildUnsubscribeUrl` throws on a missing session password). Put
  * anything added to that tail inside this.
@@ -112,16 +93,15 @@ export async function establishSession(
   // The `attr` cookie is untrusted but parsed through a strict, length-capped
   // schema (null otherwise), so a forged one dirties one row's marketing
   // columns. Read ONLY when the caller did not decide: no merging, because
-  // topping up a magic-link caller's attribution from this request's cookie is
-  // how a shared browser credits a stranger's referral link (see
-  // server/api/auth/magic-link/verify.post.ts).
+  // topping up a caller's attribution from this request's cookie is how a
+  // shared browser credits a stranger's referral link.
   const attribution =
     providedAttribution !== undefined
       ? providedAttribution
       : readAttributionCookie(getCookie(event, ATTRIBUTION_COOKIE))
 
   // Identity first, then verified email (server/utils/oauth-sign-in.ts). With no
-  // `subject` (magic link, credentials) this is the verified-email path alone.
+  // `subject` (credentials) this is the verified-email path alone.
   const outcome = await signInOAuthUser(db, { profile, emailVerified, attribution })
   if ('refused' in outcome) {
     logEvent('warn', `auth_${outcome.refused}`, { provider: profile.provider })
@@ -175,18 +155,4 @@ export async function establishSession(
   }
 
   return { user, created }
-}
-
-/** The OAuth-callback flavour: every outcome is a redirect, since the browser followed a 302. */
-export async function completeOAuthSignIn(event: H3Event, opts: EstablishSessionOptions) {
-  let created: boolean
-  try {
-    ;({ created } = await establishSession(event, opts))
-  } catch (error) {
-    const code = (error as { data?: { code?: string } }).data?.code ?? 'sign_in_failed'
-    return redirectToLoginError(event, code)
-  }
-
-  // New accounts land in the product; returning users go where they were going.
-  return sendRedirect(event, popRedirectTarget(event, created ? '/dashboard' : '/'))
 }

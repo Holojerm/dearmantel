@@ -87,14 +87,10 @@ export const userIdentities = sqliteTable(
   ],
 )
 
-// Magic-link tokens — the primary consumer sign-in path (POST /api/auth/magic-link,
-// redeemed from /auth/verify). SHA-256 hash only,
-// single-use, minutes to live.
-//
-// Deliberately NOT joined to `users`: a link is minted for an *address*, which
-// lets one endpoint serve sign-in and sign-up with an identical response (a
-// differing one is an account-enumeration oracle). The account is
-// found-or-created at redemption.
+// Magic-link tokens: the template's emailed sign-in link. Dear Mantel signs in
+// with the credentials layer and mints none, so nothing writes this table; it
+// stays because dropping it is a migration on the D1 norandel shares. Account
+// deletion and the purge task still sweep it by address and expiry.
 export const magicLinkTokens = sqliteTable(
   'magic_link_tokens',
   {
@@ -125,8 +121,7 @@ export const magicLinkTokens = sqliteTable(
     ...timestamps,
   },
   (table) => [
-    // Lookup is by `token_hash` (unique); this serves the sweep by address in
-    // server/utils/magic-link.ts › createMagicLinkToken and support queries.
+    // Serves the deletion by address in server/utils/account.ts.
     index('magic_link_tokens_email_created_idx').on(table.email, table.createdAt),
     // The per-address budget, counted in the same D1 transaction as the insert.
     index('magic_link_tokens_mailbox_created_idx').on(table.mailbox, table.createdAt),

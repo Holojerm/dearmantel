@@ -43,21 +43,23 @@ Most rows trace to the teardown: referrals, the MCP worker, the blog and the tem
 | `server/api/blog/` | No blog. |
 | `server/api/mcp/` | No MCP worker, so no connect codes. |
 | `server/plugins/blog-routes.ts` | No blog. |
-| `server/plugins/script-nonce.ts` | Not brought over: `layers/keys/server/plugins/script-nonce.ts` already nonces every rendered page (the template upstreamed it from this app). Two plugins would each set a different nonce and break every page's scripts. Delete the keys layer's plugin and util to take core's instead. |
+| `server/plugins/script-nonce.ts` | Sets the nonced policy from Nitro's `response` hook, not `render:html`: this app runs Nitro 3, which applies the `/**` route-rule headers after the page renders and so overwrote the template's header with the un-nonced policy (`test/csp/csp.spec.ts` fails with the template's file). It replaces the keys layer's copy, which did the same. |
 | `server/routes/llms.txt.get.ts` | No blog posts to append. |
 | `server/routes/sitemap.xml.get.ts` | No blog posts to list. |
 | `server/tasks/lifecycle-email.ts` | Comment only: no billing step (`pass_expiring`) in the lifecycle sequence. |
 | `server/tasks/purge-expired-tokens.ts` | Description only: no MCP connect codes or billing event ids to purge. |
 | `server/utils/account.ts` | Deletion and export without MCP connect codes or referral codes. |
 | `server/utils/auth-providers.ts` | No provider list: one sign-in method. |
+| `server/utils/auth.ts` | No OAuth callback to finish, so `completeOAuthSignIn` and its redirect helpers (`popRedirectTarget`, `redirectToLoginError`, `REDIRECT_COOKIE`) are deleted; `establishSession` stays for the credentials layer. |
 | `server/utils/blog-routes.ts` | No blog. |
 | `server/utils/blog.ts` | No blog. |
-| `server/utils/email-templates.ts` | The purchase and payment-failed emails speak of the gazette by post, and `gazetteRenewalEmail` is its yearly renewal reminder. |
-| `server/utils/magic-link.ts` | No referral code carried on a link. |
+| `server/utils/email-templates.ts` | The purchase and payment-failed emails speak of the gazette by post, and `gazetteRenewalEmail` is its yearly renewal reminder. No magic-link email, as there is no magic-link sign-in. |
+| `server/utils/identity-link.ts` | No provider sign-in to link, so the signed link intent and the callback half are deleted. Only the cookie's name and `hasLinkIntentCookie`/`clearLinkIntentCookie` stay, for sign-out. |
+| `server/utils/magic-link.ts` | Removed: sign-in is the credentials layer's, and no route mints a link. The `magic_link_tokens` table stays until a migration drops it from the D1 norandel shares. |
 | `server/utils/mcp-connect.ts` | No MCP worker, so no connect codes. |
 | `server/utils/oauth-callback.ts` | No OAuth provider routes to finish (TEARDOWN › Credentials only). |
 | `server/utils/public-routes.ts` | Comment only: no blog routes to register. |
-| `server/utils/purge.ts` | One single-use credential table to sweep (magic links); no MCP connect codes. |
+| `server/utils/purge.ts` | One single-use credential table to sweep (magic links, which nothing mints now); no MCP connect codes. |
 | `shared/page-collections/` | The template's sample glossary is removed (see `app/pages/glossary/`). |
 | `shared/utils/analytics-events.ts` | No subscription or referral events. |
 | `shared/utils/attribution.ts` | No referral code in the attribution cookie. |
