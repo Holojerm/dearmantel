@@ -7,8 +7,9 @@ export default defineNuxtConfig({
   $meta: { name: 'room' },
   runtimeConfig: {
     public: {
-      // The gazette by post for a further household of a family that already
-      // has one: its own, lower Stripe prices (price_…), a month and a year.
+      // The gazette by post for a further household (its payer already pays
+      // for one, or its family already has one): its own, lower Stripe prices
+      // (price_…), a month and a year.
       // Billing grants for them because of their names
       // (layers/billing/server/utils/stripe-prices.ts › PriceConfig). Empty =
       // a further household pays what the first one does.
