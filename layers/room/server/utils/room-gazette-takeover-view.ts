@@ -1,8 +1,7 @@
 // What the paying page shows about takeovers (room-gazette-takeover.ts): the
 // running households others in the family pay for, and who is set to take
-// over which. A member who does not pay sees the name a gazette is posted to
-// and who pays for it, so they can offer to; the address stays with whoever
-// pays.
+// over which. A member who does not pay sees who a gazette is posted to (a
+// name and a state) and who pays for it, so they can offer to.
 
 import { and, eq, inArray } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
@@ -15,6 +14,7 @@ import type {
   GazetteTakeover,
 } from '../../shared/utils/room-gazette-post'
 import type { RoomDb } from './room-families'
+import { gazetteRecipientOf } from './room-gazette-addresses'
 import { gazetteFurtherHousehold } from './room-gazette-post'
 import { GAZETTE_TAKEOVER_LEAD_MS } from './room-gazette-takeover'
 import { GAZETTE_SOMEONE } from './room-gazette-takeover-deps'
@@ -25,6 +25,8 @@ export interface GazetteTakeoverViewDeps {
   now: number
   /** The names the members of the family chose, by account. */
   names: Map<string, string>
+  /** The state each member's address is in, for those who have one. */
+  states: Map<string, string>
   /** What a household taken over now would be charged, at the plain or the lower prices. */
   offer: (further: boolean) => Promise<{ plans: GazettePlan[]; further: boolean }>
   /** What one Stripe price charges, or null when it cannot be read. */
@@ -71,7 +73,7 @@ export async function gazetteTakeoverView(
     if (household.paidBy === userId || !until) continue
     const base = {
       id: household.id,
-      recipient: household.recipient,
+      for: gazetteRecipientOf(household.forUser, deps.names, deps.states),
       paidBy: name(household.paidBy),
       until: until.toISOString(),
       plans: [],

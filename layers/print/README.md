@@ -1,13 +1,19 @@
 # layers/print
 
-A month's gazette on paper, posted to one household (`/room/<family>/post/<issue>`). Read
+A month's gazette on paper, posted to a member of the family (`/room/<family>/post/<issue>`). Read
 [AGENTS.md](../../AGENTS.md) › Rules the code must never break first; this file is the detail.
 Who pays for a household is the room's ([`layers/room/README.md`](../room/README.md)).
 
 - The `PrintProvider` interface (`layers/print/server/utils/print-provider.ts`) with Lob as its
   one provider (`layers/print/server/utils/lob.ts`).
-- Postal addresses, seen only by whoever typed them and deleted ninety days after they were
-  last used.
+- Each person's one postal address (`print-addresses.ts`), shared across their families: where
+  a gazette paid for them goes, and the return address on one they post. The person types it,
+  or a family member paying for them does while they have none (`saveAddressFor`; a partial
+  unique index decides a race). Either way it is theirs: only they see it whole or change it,
+  everyone else is told the state (`gazetteAddressNote`), and Lob gets it to post. It is
+  deleted ninety days after it was last saved or posted with, unless a gazette is paid for
+  them (`gazetteRecipientsKept`): the one retention rule for addresses. The room reads states
+  and a person's own address through `registerGazetteAddressBook`, which this layer fills.
 - The paginator the page and the server share (`layers/print/shared/utils/gazette-layout.ts`:
   US Letter, even page counts).
 - The proof, a PDF laid out by Cloudflare Browser Rendering's REST endpoint
@@ -16,8 +22,11 @@ Who pays for a household is the room's ([`layers/room/README.md`](../room/README
 
 This month's gazette, as it stands before the month is over (`readRoomGazetteSoFar`), and last
 month's can be posted, nothing older, whoever asks (`gazetteMayBePosted`, checked when the proof
-is made and again at the hand-off; owner, 2026-12-05). One copy of an issue per address: a
-unique index here and an idempotency key at Lob.
+is made and again at the hand-off; owner, 2026-12-05). It is posted to a member
+(`print-recipients.ts`: those with a running household, or anyone in the family for admins and
+the allow-list), at their address as it is at the hand-off, so a changed address is used for
+the next gazette. One copy of an issue per address and per member: a unique index here and an
+idempotency key at Lob.
 
 Someone who posts from several rooms does a month for all of them on one page (`/rooms/post`,
 `layers/print/app/pages/rooms-post.vue`; `GET /api/print/rooms` names the rooms,

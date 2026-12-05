@@ -1,5 +1,6 @@
 // How many households a family may post one month's gazette to. Zero means
-// this person may not post at all.
+// this person may not post at all. Who those households are is
+// print-recipients.ts.
 //
 // It is the households the family pays for: the gazette by post is sold per
 // household, a first one and then each further one, and the room counts the
@@ -24,17 +25,33 @@ export const parseAllowList = (raw: string) =>
 /** For those who may post without paying. */
 export const PRINT_HOUSEHOLDS_OPEN = 12
 
+/**
+ * An admin or someone on the list: they may post without a subscription, to
+ * anyone in the family who has an address, up to PRINT_HOUSEHOLDS_OPEN.
+ */
+export async function postsWithoutPaying(
+  db: ExtensionDb,
+  user: { id: string; email?: string | null },
+  allowEmails: string[],
+): Promise<boolean> {
+  if (user.email && allowEmails.includes(user.email.toLowerCase())) return true
+  const [row] = await db
+    .select({ role: tables.users.role })
+    .from(tables.users)
+    .where(eq(tables.users.id, user.id))
+  return row?.role === 'admin'
+}
+
+/** A family's own allowance: the households it pays for. */
+export const familyLimit = (db: ExtensionDb, familyId: string) =>
+  familyGazetteHouseholds(db, familyId)
+
 export async function gazetteHouseholdsAllowed(
   db: ExtensionDb,
   user: { id: string; email?: string | null },
   familyId: string,
   allowEmails: string[],
 ): Promise<number> {
-  if (user.email && allowEmails.includes(user.email.toLowerCase())) return PRINT_HOUSEHOLDS_OPEN
-  const [row] = await db
-    .select({ role: tables.users.role })
-    .from(tables.users)
-    .where(eq(tables.users.id, user.id))
-  if (row?.role === 'admin') return PRINT_HOUSEHOLDS_OPEN
-  return familyGazetteHouseholds(db, familyId)
+  if (await postsWithoutPaying(db, user, allowEmails)) return PRINT_HOUSEHOLDS_OPEN
+  return familyLimit(db, familyId)
 }

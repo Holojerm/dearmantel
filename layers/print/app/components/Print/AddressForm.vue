@@ -1,11 +1,12 @@
 <script setup lang="ts">
 // One postal address in the United States. The page decides what it is for
 // and sends it; the server checks it with the printer before it is kept.
+import { US_STATES } from '#layers/room/shared/utils/us-states'
+
 import {
   postalAddressSchema,
   PRINT_NAME_MAX,
   PRINT_STREET_MAX,
-  US_STATES,
   type PostalAddress,
 } from '../../../shared/utils/print-types'
 

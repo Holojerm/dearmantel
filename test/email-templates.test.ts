@@ -162,7 +162,11 @@ describe('the gazette takeover emails', () => {
       `Ada, Robert has taken over paying for the gazette posted to Robert Lee. It changes hands on ${DAY}`,
     )
     expect(email.text).toContain('Your card is not charged again, and nothing is refunded')
-    expect(email.text).toContain('From that day Robert can see the address')
+    // Taking over paying is no way to see the address.
+    expect(email.text).toContain(
+      "It is still posted to Robert Lee's own address, which only Robert Lee can see.",
+    )
+    expect(email.text).not.toContain('can see the address')
     expect(email.text).toContain(
       `"Keep paying for it myself" on the gazette page undoes it in one step, any day before ${DAY}.`,
     )

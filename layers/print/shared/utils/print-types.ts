@@ -4,62 +4,7 @@
 import { z } from 'zod'
 
 import type { RoomIssue } from '#layers/room/shared/utils/room-issue'
-
-/** The printer posts within the United States, and needs a return address there. */
-export const US_STATES = [
-  ['AL', 'Alabama'],
-  ['AK', 'Alaska'],
-  ['AZ', 'Arizona'],
-  ['AR', 'Arkansas'],
-  ['CA', 'California'],
-  ['CO', 'Colorado'],
-  ['CT', 'Connecticut'],
-  ['DE', 'Delaware'],
-  ['DC', 'District of Columbia'],
-  ['FL', 'Florida'],
-  ['GA', 'Georgia'],
-  ['HI', 'Hawaii'],
-  ['ID', 'Idaho'],
-  ['IL', 'Illinois'],
-  ['IN', 'Indiana'],
-  ['IA', 'Iowa'],
-  ['KS', 'Kansas'],
-  ['KY', 'Kentucky'],
-  ['LA', 'Louisiana'],
-  ['ME', 'Maine'],
-  ['MD', 'Maryland'],
-  ['MA', 'Massachusetts'],
-  ['MI', 'Michigan'],
-  ['MN', 'Minnesota'],
-  ['MS', 'Mississippi'],
-  ['MO', 'Missouri'],
-  ['MT', 'Montana'],
-  ['NE', 'Nebraska'],
-  ['NV', 'Nevada'],
-  ['NH', 'New Hampshire'],
-  ['NJ', 'New Jersey'],
-  ['NM', 'New Mexico'],
-  ['NY', 'New York'],
-  ['NC', 'North Carolina'],
-  ['ND', 'North Dakota'],
-  ['OH', 'Ohio'],
-  ['OK', 'Oklahoma'],
-  ['OR', 'Oregon'],
-  ['PA', 'Pennsylvania'],
-  ['PR', 'Puerto Rico'],
-  ['RI', 'Rhode Island'],
-  ['SC', 'South Carolina'],
-  ['SD', 'South Dakota'],
-  ['TN', 'Tennessee'],
-  ['TX', 'Texas'],
-  ['UT', 'Utah'],
-  ['VT', 'Vermont'],
-  ['VA', 'Virginia'],
-  ['WA', 'Washington'],
-  ['WV', 'West Virginia'],
-  ['WI', 'Wisconsin'],
-  ['WY', 'Wyoming'],
-] as const
+import { US_STATES } from '#layers/room/shared/utils/us-states'
 
 const STATE_CODES = new Set<string>(US_STATES.map(([code]) => code))
 
@@ -108,7 +53,8 @@ export const proofRequestSchema = z.object({
   /** The photos to print, in order. The first of them leads unless `leadId` says otherwise. */
   photoIds: z.array(z.string().uuid()).max(120),
   leadId: z.string().uuid().nullable(),
-  householdId: z.string().uuid(),
+  /** The member it is posted to (print-recipients.ts). */
+  recipientId: z.string().min(1).max(128),
   maxPages: z.union([z.literal(4), z.literal(6), z.literal(8)]).default(4),
 })
 export type ProofRequest = z.infer<typeof proofRequestSchema>
@@ -122,13 +68,22 @@ export interface PrintOrderView {
   /** False when the printer's test key took it: nothing is printed. */
   live: boolean
   pageCount: number
-  /** Null once the address has been deleted. */
-  householdId: string | null
-  householdName: string | null
+  /** The member it went to. Null once they deleted their account. */
+  recipientId: string | null
+  /** Their name in the family, or null when they are no longer in it. */
+  recipientName: string | null
   sentAt: string | null
   stoppableUntil: string | null
   expectedOn: string | null
   postedAt: string | null
+}
+
+/** A member a gazette may be posted to, as the person posting sees them. */
+export interface PostRecipient {
+  id: string
+  name: string
+  /** The US state of their address (`OH`), or null when they have none on file. */
+  addressState: string | null
 }
 
 /** `off`: no printer is set up. `test`: proofs only. `live`: paper and postage. */
@@ -144,8 +99,10 @@ export interface GazettePostView {
   limit: number
   posted: number
   mode: PrintMode
-  households: SavedAddress[]
-  returnAddress: SavedAddress | null
+  /** Who it may be posted to, by name and state: never their address. */
+  recipients: PostRecipient[]
+  /** This person's own address, the return address. Only they see it. */
+  myAddress: SavedAddress | null
   orders: PrintOrderView[]
 }
 

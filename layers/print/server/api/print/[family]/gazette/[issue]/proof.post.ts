@@ -9,6 +9,7 @@ import { readRoomGazetteSoFar } from '#layers/room/server/utils/room-issues'
 import { proofRequestSchema } from '../../../../../../shared/utils/print-types'
 import { makeProof } from '../../../../../utils/gazette-proof'
 import { PdfRenderError } from '../../../../../utils/pdf-renderer'
+import { postRecipients } from '../../../../../utils/print-recipients'
 import {
   gazetteFonts,
   printStore,
@@ -18,8 +19,9 @@ import {
 
 const REFUSALS = {
   'too-old': [409, "Only this month's gazette and last month's can be posted on paper."],
-  'no-household': [400, 'Choose the household it goes to.'],
-  'no-return-address': [400, 'Add your return address first.'],
+  'not-recipient': [400, 'Choose who it goes to.'],
+  'no-address': [409, 'They have no address on file yet. It can be posted once they do.'],
+  'no-return-address': [400, 'Add your own address first. It goes on the envelope.'],
   already: [409, 'This gazette has already been posted to that address.'],
   limit: [409, 'This gazette has gone to every household the family may post it to.'],
   'too-large': [413, 'These photos are too large to print together. Leave a few out.'],
@@ -27,7 +29,7 @@ const REFUSALS = {
 } as const
 
 export default defineEventHandler(async (event) => {
-  const { user, family, limit } = await requirePoster(event)
+  const { user, family, limit, open } = await requirePoster(event)
   // Each proof is a real browser printing a page: a handful is plenty.
   await rateLimit(event, {
     name: 'print-proof',
@@ -54,7 +56,7 @@ export default defineEventHandler(async (event) => {
       user.id,
       issue,
       request,
-      limit,
+      { limit, recipients: (await postRecipients(db, family.id, open)).map((one) => one.id) },
       now,
     )
     if (result.status !== 'made') {

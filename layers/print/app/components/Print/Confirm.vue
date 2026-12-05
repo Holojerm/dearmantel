@@ -1,13 +1,16 @@
 <script setup lang="ts">
 // The one step that puts a gazette on paper. It names who gets it, who it
-// says it is from and who prints it, so nobody posts by pressing twice.
-import type { PostalAddress } from '../../../shared/utils/print-types'
+// says it is from and who prints it, so nobody posts by pressing twice. Who
+// gets it is a name and a state: their address is theirs to see.
+import { gazetteAddressNote } from '#layers/room/shared/utils/room-gazette-post'
+
+import type { PostRecipient } from '../../../shared/utils/print-types'
 
 defineProps<{
   /** "November 2026" */
   label: string
   pages: string
-  household: PostalAddress
+  recipient: PostRecipient
   returnName: string
   /** The printer has a test key: it makes a proof and stops there. */
   test: boolean
@@ -29,16 +32,13 @@ const open = defineModel<boolean>('open', { required: true })
           The {{ label }} gazette, {{ pages }}, will be printed and posted First Class to:
         </p>
         <p class="rounded-md border border-default p-3 text-default">
-          <span class="text-highlighted">{{ household.name }}</span>
-          <br />
-          {{ household.line1 }}<template v-if="household.line2">, {{ household.line2 }}</template>
-          <br />
-          {{ household.city }}, {{ household.state }} {{ household.zip }}
+          <span class="text-highlighted">{{ recipient.name }}</span>,
+          {{ gazetteAddressNote(recipient.addressState) }}
         </p>
         <p class="text-sm text-muted">
-          The envelope names {{ returnName }} as who sent it. Lob, a printing company in the United
-          States, receives the gazette and both addresses. Once it is printed it cannot be changed
-          or called back.
+          It goes to the address they have on file now. The envelope names {{ returnName }} as who
+          sent it. Lob, a printing company in the United States, receives the gazette and both
+          addresses. Once it is printed it cannot be changed or called back.
         </p>
         <p v-if="test" class="text-sm text-muted">
           The printer is in test mode, so this time it makes its own proof and stops there.

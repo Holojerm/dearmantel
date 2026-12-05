@@ -1,7 +1,9 @@
 // The gazette by post: a printed gazette posted to one household each month.
-// Shared by the server and the page.
+// A household is a member of the family, and each copy goes to that member's
+// own saved address. Shared by the server and the page.
 
 import type { RoomFamily } from './room-types'
+import { US_STATE_NAMES } from './us-states'
 
 export type GazettePlanId = 'monthly' | 'yearly'
 
@@ -17,20 +19,39 @@ export interface GazettePlan {
  * - `starting`: paid for; the subscription has not reached us yet.
  * - `running`: paid up to `until`.
  * - `late`: a renewal payment failed and is being tried again.
- * - `ended`: over. The address is deleted `GAZETTE_ADDRESS_KEPT_DAYS` later.
+ * - `ended`: over. The row is deleted `GAZETTE_HOUSEHOLD_KEPT_DAYS` later.
  */
 export type GazetteHouseholdState = 'starting' | 'running' | 'late' | 'ended'
+
+/**
+ * A member of the family a gazette can be posted to, as anyone but that
+ * member sees them: the name they chose in the family and the state their
+ * address is in, never the address. "Mom: address on file, Ohio".
+ */
+export interface GazetteRecipient {
+  /** Their account. Null once they have deleted it. */
+  id: string | null
+  name: string
+  /** The US state of their saved address (`OH`). Null when they have none. */
+  addressState: string | null
+}
+
+/** A person's own address, as only that person is shown it. */
+export interface GazetteAddress {
+  id: string
+  name: string
+  line1: string
+  line2: string | null
+  city: string
+  state: string
+  zip: string
+}
 
 /** One household, as the person who pays for it sees it. */
 export interface GazetteHousehold {
   id: string
-  recipient: string
-  line1: string
-  line2: string | null
-  city: string
-  region: string | null
-  postalCode: string
-  country: string
+  /** Who it is posted to. The payer sees their name and state, not the address. */
+  for: GazetteRecipient
   state: GazetteHouseholdState
   /** The day the paid period ends. Null until the subscription reaches us. */
   until: string | null
@@ -50,11 +71,12 @@ export interface GazetteTakeover {
 
 /**
  * A running household someone else pays for, as another member of the family
- * sees it: the name it is posted to and who pays, never the address.
+ * sees it: who it is posted to and who pays, never the address.
  */
 export interface GazetteOtherHousehold {
   id: string
-  recipient: string
+  /** Who it is posted to, by name and state. */
+  for: GazetteRecipient
   /** Who pays for it now, by the name they chose in the family. */
   paidBy: string
   /** When what they paid for runs out: the day paying would change hands. */
@@ -95,21 +117,33 @@ export interface GazettePost {
    * `plans`. Empty when `plans` already are those prices.
    */
   furtherPlans: GazettePlan[]
-  /** ISO codes of the countries it can be posted to. */
-  countries: string[]
-  /** The households this person pays for. Only they see the address. */
+  /** The households this person pays for. */
   mine: GazetteHousehold[]
   /** The running households others in the family pay for. */
   others: GazetteOtherHousehold[]
   /** The other people in the family, whom a payer can ask to pay instead. */
   members: { id: string; name: string }[]
+  /**
+   * Everyone in the family, this person first, whom a household can be
+   * started for: `gets` is true when one is already paid for them.
+   */
+  recipients: (GazetteRecipient & { id: string; gets: boolean; you: boolean })[]
+  /** This person's own address, which only they see. */
+  myAddress: GazetteAddress | null
 }
 
 /**
- * How long an address is kept after its subscription ends, so the last issue
- * that was paid for can still be posted. The privacy page says this number.
+ * How long a household, and a settled takeover of it, is kept after its
+ * subscription ends, so the last issue that was paid for can still be posted.
+ * Neither holds an address.
  */
-export const GAZETTE_ADDRESS_KEPT_DAYS = 45
+export const GAZETTE_HOUSEHOLD_KEPT_DAYS = 45
+
+/** "Mom: address on file, Ohio" without the name: what anyone but Mom is told. */
+export function gazetteAddressNote(addressState: string | null): string {
+  if (!addressState) return 'no address on file'
+  return `address on file, ${US_STATE_NAMES[addressState] ?? addressState}`
+}
 
 /**
  * How long before a yearly subscription renews its payer is told, once, by

@@ -55,7 +55,7 @@ async function tell(db: RoomDb, notice: GazetteTakeoverNotice): Promise<void> {
   const other = names.get(notice.other) ?? GAZETTE_SOMEONE
   const family = await roomFamily(db, notice.to, notice.familyId)
   const common = {
-    recipient: notice.recipient ?? 'a household',
+    recipient: (notice.forUser && names.get(notice.forUser)) || 'a household',
     day: notice.startsAt,
     url: `${brand.appUrl}/room/${notice.familyId}/gazette/post`,
   }
