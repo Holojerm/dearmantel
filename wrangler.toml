@@ -194,7 +194,7 @@ custom_domain = true
 [vars]
 NUXT_PUBLIC_APP_NAME = "Dear Mantel"
 # The one-sentence description: meta description, /llms.txt and schema.org.
-NUXT_PUBLIC_APP_DESCRIPTION = "Letters for family and friends, slowly."
+NUXT_PUBLIC_APP_DESCRIPTION = "Slow letters for friends far away, and a printed gazette of your family’s photos posted to grandma every month. Letters are end-to-end encrypted."
 # Which queue server/plugins/email-queue-consumer.ts owns. MUST equal the
 # `queue` in [[queues.consumers]] above — and the [env.preview] copy must equal
 # ITS consumer's queue, which is a different string. That is the whole reason
@@ -209,6 +209,8 @@ NUXT_PUBLIC_APP_URL = "https://dearmantel.com"
 # Named on /terms and /privacy, and used as Reply-To on transactional email.
 NUXT_PUBLIC_SUPPORT_EMAIL = "support@dearmantel.com"
 NUXT_PUBLIC_LEGAL_ENTITY = "Holojerm LLC"
+# The company behind Dear Mantel, whose own site lists it: Organization.sameAs.
+NUXT_PUBLIC_SAME_AS = '["https://holojerm.com"]'
 # Passkeys (layers/keys/server/utils/passkey-origins.ts). Every passkey made here
 # belongs to this relying-party id, and its PRF output opens the account key, so
 # the id never changes once set: a new id strands every passkey. Another

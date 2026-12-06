@@ -76,7 +76,7 @@ const quiet = [
 const LINK = 'text-primary underline underline-offset-2'
 
 useSeo({
-  title: 'Who can read what',
+  title: 'Encrypted letters: who can read what',
   description:
     'What Dear Mantel encrypts and what it does not: letters are locked in your browser, and the family room is shared and says so.',
   breadcrumb: [

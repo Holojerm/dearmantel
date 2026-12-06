@@ -1,5 +1,6 @@
 import { registerCheckoutCompletedHandler } from '#layers/billing/server/utils/checkout-completed'
 import { registerBillingOutcomeHandler } from '#server/utils/billing-outcome'
+import { registerPublicApiRoutes } from '#server/utils/public-routes'
 
 import { registerRoomExtensions } from '../utils/room-extensions'
 import { gazetteCheckoutCompleted } from '../utils/room-gazette-checkout'
@@ -8,6 +9,8 @@ import { gazetteTakeoverDeps } from '../utils/room-gazette-takeover-deps'
 
 export default defineNitroPlugin(() => {
   registerRoomExtensions()
+  // The public /gazette page shows what the gazette costs to someone signed out.
+  registerPublicApiRoutes([{ path: '/api/gazette/prices', methods: ['GET'] }])
   // A paid checkout for a family's gazette: keep the household it is posted
   // to, or, for one that takes over a household, set the hand-over.
   registerCheckoutCompletedHandler('room-gazette', async ({ db, checkout }) => {
