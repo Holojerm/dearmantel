@@ -467,7 +467,7 @@ export default defineNuxtConfig({
       // description — so an answer engine reads the same claim everywhere
       // rather than three paraphrases it has to reconcile.
       appDescription:
-        'A full-stack SaaS template on Nuxt 4 and Cloudflare Workers: auth, email, and analytics already wired together.',
+        'Slow letters for friends far away, and a printed gazette of your family’s photos posted to grandma every month. Letters are end-to-end encrypted.',
       // PostHog — paste your project's phc_… key here (or set
       // NUXT_PUBLIC_POSTHOG_KEY in env). Public-by-design; ships in the
       // client bundle. Empty key = plugin no-ops, nothing tracked.

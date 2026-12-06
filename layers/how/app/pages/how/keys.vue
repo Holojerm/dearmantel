@@ -34,7 +34,7 @@ const losses = [
 const LINK = 'text-primary underline underline-offset-2'
 
 useSeo({
-  title: 'Keys and the recovery code',
+  title: 'Encryption keys and the recovery code',
   description:
     'The key that opens your letters is made on your device. We hold only locked copies, and your recovery code is the spare.',
   breadcrumb: [
