@@ -14,7 +14,7 @@
   "deploy": "github-actions",
   "template": {
     "repo": "Holojerm/nuxt-cf-template",
-    "syncedSha": "d986a06c027fe3e234b167ee0a493a560abc8825",
+    "syncedSha": "1e32139d9e5dac0073a1aa2ad9e5e998a98bfc2e",
     "customized": [
       ".github/workflows/deploy.yml",
       "app/components/Account/SignInMethods.vue",
@@ -75,7 +75,8 @@
       "shared/utils/fleet-manifest.ts",
       "shared/utils/notifications.ts",
       "shared/utils/onboarding-steps.ts",
-      "shared/utils/referral-code.ts"
+      "shared/utils/referral-code.ts",
+      "nuxt.config.ts"
     ]
   },
   "features": { "auth": true, "billing": true, "posthog": null, "opsEvents": true },
