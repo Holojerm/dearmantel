@@ -218,6 +218,10 @@ NUXT_WEBAUTHN_RP_ID = "dearmantel.com"
 # Comma-separated https origins that may use passkeys made for the id above.
 # Empty = only this deployment's own origin.
 NUXT_WEBAUTHN_RELATED_ORIGINS = "https://norandeltracker.com"
+# IndexNow key (server/utils/indexnow.ts). Public by design: /indexnow-key.txt
+# serves it so Bing can check that a submission came from this host. The 04:00
+# seo:indexnow task pings the sitemap URLs changed since its last accepted run.
+NUXT_INDEXNOW_KEY = "d6b5f6dc1ae7ae925206668d9cc2452b"
 # Cloudflare Turnstile site key (public by design — it names the widget, it
 # authorises nothing). Empty = no widget renders and no challenge script loads.
 # Its partner, NUXT_TURNSTILE_SECRET_KEY, is a secret — see the list below.
