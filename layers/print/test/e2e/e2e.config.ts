@@ -4,5 +4,6 @@ import type { LayerE2e } from '../../../../test/e2e/layers'
 
 export default {
   env: { NUXT_PRINT_LOB_KEY: 'test_e2e', NUXT_PRINT_RENDER_TOKEN: '' },
+  globalSetup: ['./global-setup.ts'],
   globalTeardown: ['./global-teardown.ts'],
 } satisfies LayerE2e

@@ -1,15 +1,19 @@
 // What the print specs share: the dev database (the dev server has the file
-// open too, so each statement gets its own connection), a photo, an address.
+// open too, so each statement gets its own connection, and global-setup.ts puts
+// it in WAL mode), a photo, an address.
 
 import { DatabaseSync } from 'node:sqlite'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, Route } from '@playwright/test'
 
 import { open } from '../../../keys/test/e2e/navigation'
 
-const DB_PATH = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../.data/db/sqlite.db')
+export const DB_PATH = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../.data/db/sqlite.db',
+)
 
 // A 1 × 1 PNG.
 export const PNG = Buffer.from(
@@ -34,6 +38,25 @@ export const write = (sql: string, values: Value[]) =>
 
 export const read = <T>(sql: string, values: Value[]) =>
   withDb((db) => db.prepare(sql).all(...values) as T[])
+
+/**
+ * Answers a request the spec stands in for. If the stand-in's own writes throw,
+ * the page gets a 500 instead of a request that never ends, and the test fails
+ * on the stand-in's error rather than on a page still waiting for an answer.
+ */
+export async function standInAnswer(
+  route: Route,
+  answer: () => Parameters<Route['fulfill']>[0],
+): Promise<void> {
+  let response: Parameters<Route['fulfill']>[0]
+  try {
+    response = answer()
+  } catch (error) {
+    await route.fulfill({ status: 500, json: { statusCode: 500, message: 'The stand-in failed.' } })
+    throw error
+  }
+  await route.fulfill(response)
+}
 
 export const CHICAGO = { line1: '2418 N Burling St', city: 'Chicago', state: 'IL', zip: '60614' }
 export const OAKLAND = { line1: '185 Berry St', city: 'Oakland', state: 'CA', zip: '94607' }
