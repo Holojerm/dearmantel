@@ -140,6 +140,22 @@ describe('the printed document', () => {
     expect(html.match(/<section class="page">/g)).toHaveLength(made.pages.length)
   })
 
+  it('ends the back page with one line for whoever picks the copy up', () => {
+    const made = layoutGazette({
+      photos: [photo('p0')],
+      leadId: null,
+      people: [],
+      maxPages: 4,
+    })
+    const html = gazetteHtml({ ...content, site: 'norandeltracker.com' }, made)
+    expect(html.match(/class="colophon"/g)).toHaveLength(1)
+    expect(html).toContain(
+      'Want one for your family? <span class="address">norandeltracker.com/gazette</span>',
+    )
+    expect(html).not.toContain('dearmantel.com/gazette')
+    expect(html).not.toMatch(/utm_|\?from=/)
+  })
+
   it('counts the pages of a PDF, not the tree they hang from', () => {
     const pdf = new TextEncoder().encode(
       '%PDF-1.4\n1 0 obj<</Type /Pages /Count 2>>\n2 0 obj<</Type /Page /Parent 1 0 R>>\n3 0 obj<</Type /Page>>',

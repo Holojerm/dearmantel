@@ -45,6 +45,8 @@ figcaption .by { font-size: 9pt; color: #78716c; margin-top: 0.02in; }
 .closing svg { width: 2.3in; flex: none; }
 .closing p { font-family: 'Instrument Serif', 'Noto Serif', serif; font-size: 16pt; line-height: 1.25; }
 .closing p + p { font-family: 'Inter', 'Noto Sans', sans-serif; font-size: 9.5pt; color: #78716c; margin-top: 0.1in; }
+.colophon { margin-top: 0.3in; padding-top: 0.1in; border-top: 0.75pt solid #d6d3d1; text-align: center; font-size: 9.5pt; color: #57534e; }
+.colophon .address { font-family: 'JetBrains Mono', monospace; font-size: 9pt; color: #292524; }
 .foot { position: absolute; left: 0.7in; right: 0.7in; bottom: 0.4in; display: flex; justify-content: space-between; }
 .c { fill: #db6a4b; } .b { fill: #f8d5cb; } .k { fill: #292524; } .p { fill: #fdfbf6; }
 .l { fill: none; stroke: #292524; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
