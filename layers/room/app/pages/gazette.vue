@@ -77,8 +77,8 @@ useSeo({
       </p>
       <p class="font-serif text-lg text-toned">
         Everyone puts their photos in the family room. Once a month someone chooses the best of
-        them, and the gazette goes out in an envelope with a family return address on it.
-        Grandma opens her post, not an app.
+        them, and the gazette goes out in an envelope with a family return address on it. Grandma
+        opens her post, not an app.
       </p>
       <div class="flex flex-wrap items-center gap-3">
         <UButton :to="loggedIn ? '/rooms' : '/auth/sign-up'" size="lg">
