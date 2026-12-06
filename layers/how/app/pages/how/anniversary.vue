@@ -36,7 +36,7 @@ const limits = [
 ]
 
 useSeo({
-  title: 'Anniversary letters',
+  title: 'Wedding guest letters that open on your anniversary',
   description:
     'Wedding guests write to a couple from a card on the table, with no account. Every letter stays sealed until the first anniversary.',
   breadcrumb: [

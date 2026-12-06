@@ -63,6 +63,8 @@ const ROUTES = [
   '/how/who-reads',
   '/how/keys',
   '/how/joining',
+  // The gazette by post, for someone signed out (layers/room).
+  '/gazette',
 ]
 
 /** Where each page collection's generated pages live: `/glossary/`. */

@@ -78,7 +78,7 @@ const never = [
 ]
 
 useSeo({
-  title: 'A family mantel and its room',
+  title: 'Family letters and a shared photo room with a gazette',
   description:
     'One letter for a whole family, a copy for each person on their own post, and a shared room for photos and a monthly gazette.',
   breadcrumb: [

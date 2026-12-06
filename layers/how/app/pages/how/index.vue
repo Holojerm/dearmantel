@@ -32,7 +32,7 @@ const PROPS: Partial<Record<keyof typeof ART, Record<string, string>>> = {
 }
 
 useSeo({
-  title: 'How it works',
+  title: 'How slow letters and the family room work',
   description:
     'Plain explanations with diagrams: letters between two people, a family, a child’s mantel, anniversary letters, the post and the keys.',
   breadcrumb: [{ name: 'How it works', path: '/how' }],

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { JsonLdNode } from '#shared/utils/schema'
+
 // The landing page: what Dear Mantel is, how a letter travels, and what the
 // product leaves out on purpose.
 //
@@ -78,6 +80,7 @@ const house = [
     art: resolveComponent('ArtPlant'),
     description:
       'A place for the family’s photos and where everyone is, with a gazette on the first of each month. It is shared and not encrypted, and it says so.',
+    link: { to: '/gazette', label: 'The gazette by post' },
   },
 ]
 
@@ -111,8 +114,13 @@ useSeo({
   titleMode: 'exact',
   title: `${config.public.appName} — letters for family and friends, slowly`,
   description,
-  schema: [softwareApplicationSchema(site, { description, offers: [] })],
+  schema: [lifestyleApplication(softwareApplicationSchema(site, { description, offers: [] }))],
 })
+
+// The template's builder says BusinessApplication; this is a consumer product.
+function lifestyleApplication(node: JsonLdNode | null): JsonLdNode | null {
+  return node && { ...node, applicationCategory: 'LifestyleApplication' }
+}
 </script>
 
 <template>
@@ -127,7 +135,9 @@ useSeo({
       </h1>
       <p class="max-w-2xl font-serif text-lg text-toned">
         {{ config.public.appName }} is for writing to the people you already know, at the pace of
-        the post. A letter takes days to arrive, so nobody has to answer quickly.
+        the post: letters to a friend who moved far away, and a printed gazette of the family’s
+        photos, posted to Grandma every month. A letter takes days to arrive, so nobody has to
+        answer quickly.
       </p>
       <div class="flex flex-wrap items-center justify-center gap-3">
         <UButton :to="loggedIn ? '/mantel' : '/auth/sign-up'" size="lg">
@@ -135,6 +145,12 @@ useSeo({
         </UButton>
         <UButton to="/how" size="lg" color="neutral" variant="outline">See how it works</UButton>
       </div>
+      <p class="text-default">
+        Sending photos to a grandparent?
+        <ULink to="/gazette" class="text-primary underline underline-offset-2">
+          The gazette by post
+        </ULink>
+      </p>
 
       <!-- The mantel, with the post in. -->
       <div class="mt-4 w-full max-w-2xl" aria-hidden="true">
@@ -259,7 +275,16 @@ useSeo({
         >
           <component :is="place.art" class="h-16 self-start" />
           <dt class="font-display text-xl text-highlighted">{{ place.title }}</dt>
-          <dd class="text-default">{{ place.description }}</dd>
+          <dd class="text-default">
+            {{ place.description }}
+            <ULink
+              v-if="place.link"
+              :to="place.link.to"
+              class="text-primary underline underline-offset-2"
+            >
+              {{ place.link.label }}
+            </ULink>
+          </dd>
         </div>
       </dl>
       <!-- One page for each kind of mantel and each thing they share. -->

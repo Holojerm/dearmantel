@@ -21,7 +21,7 @@ const steps = [
 const LINK = 'text-primary underline underline-offset-2'
 
 useSeo({
-  title: 'Joining from an invitation',
+  title: 'Joining a family or a friend from an invitation',
   description:
     'Someone invited you to write letters. Here is what the email is, the four steps to an account, and how to send your first letter.',
   breadcrumb: [
