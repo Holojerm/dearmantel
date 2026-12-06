@@ -14,7 +14,7 @@ import { scanPage } from '../../../../test/lib/axe'
 
 import { makePair, open, reload } from '../../../letters/test/e2e/helpers'
 
-import { addPhoto, read, typeAddress, write } from './helpers'
+import { addPhoto, read, standInAnswer, typeAddress, write } from './helpers'
 
 type Answer = 'posted' | 'refused' | 'answer-lost'
 const UNREACHABLE = 'The printer could not be reached. Nothing was posted. Try again.'
@@ -24,44 +24,57 @@ async function standIn(page: Page, userId: string, answers: Record<string, Answe
   const asked = { proofs: [] as string[], posts: [] as string[] }
   const now = () => Math.floor(Date.now() / 1000)
 
-  await page.route('**/api/print/*/gazette/*/proof', async (route) => {
-    const [, familyId, issueId] = /print\/([^/]+)\/gazette\/([^/]+)\/proof/.exec(
-      route.request().url(),
-    )!
-    const { recipientId } = route.request().postDataJSON() as { recipientId: string }
-    const orderId = crypto.randomUUID()
-    asked.proofs.push(familyId!)
-    // One proof at a time per issue: making another replaces the last.
-    write(
-      "DELETE FROM print_orders WHERE user_id = ? AND family_id = ? AND issue_id = ? AND status = 'proof'",
-      [userId, familyId!, issueId!],
-    )
-    write(
-      `INSERT INTO print_orders (id, family_id, issue_id, user_id, recipient_id, proof_key,
-         page_count, status, provider, live, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 2, 'proof', 'lob', 0, ?, ?)`,
-      [orderId, familyId!, issueId!, userId, recipientId, `print/e2e/${orderId}.pdf`, now(), now()],
-    )
-    await route.fulfill({ json: { orderId, pageCount: 2, leftOut: [] } })
-  })
-
-  await page.route('**/api/print/*/orders/*/post', async (route) => {
-    const [, familyId, orderId] = /print\/([^/]+)\/orders\/([^/]+)\/post/.exec(
-      route.request().url(),
-    )!
-    asked.posts.push(familyId!)
-    const answer = answers[familyId!]?.shift() ?? 'posted'
-    if (answer !== 'refused') {
-      // The claim a hand-off makes: a proof becomes a copy with the printer, once.
+  await page.route('**/api/print/*/gazette/*/proof', (route) =>
+    standInAnswer(route, () => {
+      const [, familyId, issueId] = /print\/([^/]+)\/gazette\/([^/]+)\/proof/.exec(
+        route.request().url(),
+      )!
+      const { recipientId } = route.request().postDataJSON() as { recipientId: string }
+      const orderId = crypto.randomUUID()
+      asked.proofs.push(familyId!)
+      // One proof at a time per issue: making another replaces the last.
       write(
-        `UPDATE print_orders SET status = 'printing', address_key = ?, proof_key = NULL,
-           sent_at = ?, updated_at = ? WHERE id = ? AND status = 'proof'`,
-        [`e2e-${orderId}`, now(), now(), orderId!],
+        "DELETE FROM print_orders WHERE user_id = ? AND family_id = ? AND issue_id = ? AND status = 'proof'",
+        [userId, familyId!, issueId!],
       )
-    }
-    if (answer === 'posted') return route.fulfill({ json: { posted: true } })
-    await route.fulfill({ status: 502, json: { statusCode: 502, message: UNREACHABLE } })
-  })
+      write(
+        `INSERT INTO print_orders (id, family_id, issue_id, user_id, recipient_id, proof_key,
+           page_count, status, provider, live, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 2, 'proof', 'lob', 0, ?, ?)`,
+        [
+          orderId,
+          familyId!,
+          issueId!,
+          userId,
+          recipientId,
+          `print/e2e/${orderId}.pdf`,
+          now(),
+          now(),
+        ],
+      )
+      return { json: { orderId, pageCount: 2, leftOut: [] } }
+    }),
+  )
+
+  await page.route('**/api/print/*/orders/*/post', (route) =>
+    standInAnswer(route, () => {
+      const [, familyId, orderId] = /print\/([^/]+)\/orders\/([^/]+)\/post/.exec(
+        route.request().url(),
+      )!
+      asked.posts.push(familyId!)
+      const answer = answers[familyId!]?.shift() ?? 'posted'
+      if (answer !== 'refused') {
+        // The claim a hand-off makes: a proof becomes a copy with the printer, once.
+        write(
+          `UPDATE print_orders SET status = 'printing', address_key = ?, proof_key = NULL,
+             sent_at = ?, updated_at = ? WHERE id = ? AND status = 'proof'`,
+          [`e2e-${orderId}`, now(), now(), orderId!],
+        )
+      }
+      if (answer === 'posted') return { json: { posted: true } }
+      return { status: 502, json: { statusCode: 502, message: UNREACHABLE } }
+    }),
+  )
   return asked
 }
 
