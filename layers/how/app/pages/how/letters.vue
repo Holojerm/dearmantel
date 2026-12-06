@@ -48,7 +48,7 @@ const changes = [
 ]
 
 useSeo({
-  title: 'Letters between two people',
+  title: 'Slow letters to a friend far away',
   description:
     'How a letter travels on Dear Mantel: an invitation, a seal, days in the post, a morning arrival, and no read receipts.',
   breadcrumb: [

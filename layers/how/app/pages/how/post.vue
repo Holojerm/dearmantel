@@ -62,7 +62,7 @@ const distances = [
 ]
 
 useSeo({
-  title: 'How the post keeps time',
+  title: 'How long a letter takes: the postal calendar',
   description:
     'Collected at five, two to nine postal days by distance, never on a Sunday, and delivered on the days and at the hour you chose.',
   breadcrumb: [

@@ -88,8 +88,9 @@ except the allowlist in `server/utils/public-routes.ts`. Core ships:
 
 Dear Mantel's layers add theirs: `POST /api/letters/invites/view` (an invitation opened
 signed out) and `POST /api/letters/guest/*` (a guest's letter) from
-`layers/letters/server/utils/letters-extensions.ts`, and `POST /api/webhooks/resend` from
-`layers/post/server/plugins/post.ts`.
+`layers/letters/server/utils/letters-extensions.ts`, `POST /api/webhooks/resend` from
+`layers/post/server/plugins/post.ts`, and `GET /api/gazette/prices` (what the gazette by post
+costs, for the public `/gazette` page) from `layers/room/server/plugins/room.ts`.
 
 Features add their own from a Nitro plugin; **never edit the middleware**:
 

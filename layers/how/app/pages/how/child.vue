@@ -37,7 +37,7 @@ const lost = [
 ]
 
 useSeo({
-  title: 'A child’s mantel',
+  title: 'Letters to a child, sealed until they are grown',
   description:
     'Letters kept for a child who cannot read yet: two keepers, letters sealed until a day, a key we never hold, and a handover.',
   breadcrumb: [
