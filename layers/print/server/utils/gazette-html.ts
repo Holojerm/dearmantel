@@ -10,6 +10,7 @@
 
 import { roomIssueLabel } from '#layers/room/shared/utils/room-issue'
 
+import { gazetteColophon } from '../../shared/utils/gazette-copy'
 import { GAZETTE, type GazettePagePlan, type GazettePlan } from '../../shared/utils/gazette-layout'
 import { GAZETTE_ART, GAZETTE_CSS } from './gazette-style'
 
@@ -99,11 +100,13 @@ ${lead ? figure(lead, 7.1, plan.leadMaxHeight, true) : ''}`
       )
       .join('')}</ul>`
 
+  const colophon = gazetteColophon(content.site)
   const closing = () =>
     `<h2 class="gap">Kept on the mantel</h2><div class="closing">${GAZETTE_ART.mantel}<div>
 <p>This is what the family put in the room in ${month}.</p>
 <p>Made from the family room of ${family} at ${escapeHtml(content.site)}. Anyone in the family can add a photo or say where they are, and it will be in the next issue.</p>
-</div></div>`
+</div></div>
+<p class="colophon">${colophon.ask} <span class="address">${escapeHtml(colophon.address)}</span></p>`
 
   const body = (page: GazettePagePlan) =>
     [
