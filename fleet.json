@@ -84,6 +84,23 @@
     "activation": { "event": "user_activated", "withinDays": 7 },
     "retention": { "event": "$pageview", "window": "weekly" }
   },
+  "search": {
+    "indexable": true,
+    "prompts": [
+      "How can I send family photos to my grandma if she doesn't have a smartphone?",
+      "What is the best printed family newsletter for grandparents?",
+      "Is there a monthly printed family newspaper I can mail to my grandmother?",
+      "What are the best Famileo alternatives?",
+      "How can I share family news with an elderly parent who isn't online?",
+      "What's a good gift for a grandmother who lives far away?",
+      "How do I send letters to a friend far away that arrive by post?",
+      "Is there an app for writing letters to friends that arrive on a schedule?",
+      "What is a private, end-to-end encrypted way to share family letters and photos?",
+      "Which services turn family photos into a printed booklet every month?",
+      "What are good apps for staying close with a long-distance best friend?",
+      "Private family photo album app without social media"
+    ]
+  },
   "secrets": [
     "NUXT_APP_SECRET",
     "NUXT_SESSION_PASSWORD",
