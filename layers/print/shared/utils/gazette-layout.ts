@@ -54,7 +54,8 @@ export const GAZETTE = {
 const LINE = 0.232
 const HEADING = 0.48
 const MORE = 0.35
-const CLOSING = 1.6
+// The closing words, the drawing and the colophon line under them.
+const CLOSING = 2.15
 const SECTION_GAP = 0.7
 // What page one has left under the panel and the masthead.
 const LEAD_SPACE = 4.3
