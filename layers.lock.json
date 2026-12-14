@@ -3,9 +3,9 @@
   "repo": "Holojerm/nuxt-cf-template",
   "layers": {
     "billing": {
-      "ref": "d986a06c027fe3e234b167ee0a493a560abc8825",
-      "sha": "d986a06c027fe3e234b167ee0a493a560abc8825",
-      "hash": "d25b2d59cb1a43a27edca29a3002929eda2b0c8cdb91bfc411a667cb62152f91"
+      "ref": "0cd4fba002d38482e7ec3b57ce0a63915bdcaddd",
+      "sha": "0cd4fba002d38482e7ec3b57ce0a63915bdcaddd",
+      "hash": "de0487bf29a945aed23bd0378152c669eea215c203613eec9a88dd50877b5ffd"
     },
     "credentials": {
       "ref": "d986a06c027fe3e234b167ee0a493a560abc8825",
