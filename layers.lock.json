@@ -18,9 +18,9 @@
       "hash": "07fa79636a7567d24e6bd970b75ab72af2663f50db88d8fd1ed62fc5c6d535a8"
     },
     "pwa": {
-      "ref": "d986a06c027fe3e234b167ee0a493a560abc8825",
-      "sha": "d986a06c027fe3e234b167ee0a493a560abc8825",
-      "hash": "c7d5291046f8975a12c364878989f7bbfd8d9c71771e7d95a762445121112856"
+      "ref": "main",
+      "sha": "9b055987d77cfe1eac7e37748e1f2e590e8e67ea",
+      "hash": "844ee6c17c8be0d1f24f7b4e32f9c9d581f4e0e64acac94773000125b6604772"
     }
   }
 }
