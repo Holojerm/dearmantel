@@ -435,6 +435,10 @@ NUXT_PUBLIC_TURNSTILE_SITE_KEY = ""
 #   NUXT_PRINT_ALLOW_EMAILS      comma-separated account emails that may post a gazette,
 #                                until billing decides it. Admins always may. A secret
 #                                so that no address is written in this repository.
+#   NUXT_ROOM_QUICK_UPLOAD_EMAILS  who has quick upload in the family room (photos a few
+#                                at a time, a caption box beside each): comma-separated
+#                                account emails, or * for everyone. Unset = no one but
+#                                admins, who always have it.
 #   NUXT_FLEET_TOKEN             bearer the portfolio dashboard presents to /api/fleet.
 #                                32+ chars (`openssl rand -base64 32`). Unset = the
 #                                route 404s and the app is simply not on the dashboard.

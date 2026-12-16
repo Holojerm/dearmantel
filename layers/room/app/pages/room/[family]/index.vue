@@ -10,6 +10,8 @@ interface RoomView {
   me: string
   albums: RoomAlbum[]
   usage: { photos: number; bytes: number; limit: number }
+  /** Quick upload, the flag in layers/room/shared/utils/quick-upload.ts. */
+  quickUpload?: boolean
 }
 interface PhotoPage {
   photos: RoomPhoto[]
@@ -73,13 +75,18 @@ async function loadMore() {
 const refreshAll = () => Promise.all([refreshPhotos(), refreshRoom()])
 
 const fileInput = ref<HTMLInputElement>()
+const quickUpload = computed(() => room.value?.quickUpload ?? false)
 const {
   items: uploads,
   busy: uploading,
   upload,
   retry,
+  setCaption,
+  saveCaption,
   clearFinished,
-} = useRoomUpload({ id: familyId, name: () => family.value?.name ?? '' }, refreshAll)
+} = useRoomUpload({ id: familyId, name: () => family.value?.name ?? '' }, refreshAll, {
+  quick: () => quickUpload.value,
+})
 
 // Someone in several families says which rooms a photo goes in. With one room
 // there is nothing to ask, and choosing photos adds them as it always has.
@@ -232,7 +239,15 @@ useSeo({ title: 'Family room', description: "A family's shared photos.", noindex
         :can-add="canAdd"
         @create="nameModal = 'create'"
       />
-      <RoomUploadList :items="uploads" :busy="uploading" @clear="clearFinished" @retry="retry" />
+      <RoomUploadList
+        :items="uploads"
+        :busy="uploading"
+        :quick="quickUpload"
+        @clear="clearFinished"
+        @retry="retry"
+        @caption="setCaption"
+        @save-caption="saveCaption"
+      />
       <RoomGrid :family-id="familyId" :photos="photos" @open="view" />
 
       <UButton
