@@ -39,6 +39,7 @@ interface Prepared {
   thumb: Blob
   width: number
   height: number
+  takenOn: string | null
 }
 interface Job {
   file: File
@@ -68,6 +69,7 @@ export function useRoomUpload(
     form.append('height', String(prepared.height))
     form.append('uploadId', job.item.key)
     if (job.caption) form.append('caption', job.caption)
+    if (prepared.takenOn) form.append('takenOn', prepared.takenOn)
     if (job.albumId && room.id === family.id) form.append('albumId', job.albumId)
     try {
       await $fetch(`/api/room/${room.id}/photos`, { method: 'POST', body: form })

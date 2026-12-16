@@ -48,6 +48,7 @@ const any = computed(() => rooms.find((room) => room.gazette.view)?.gazette.view
 const refreshAll = () => Promise.all(rooms.map((room) => room.gazette.refresh()))
 
 const count = printCount
+const styles = [...gazetteStyleChoices]
 const pageChoices = GAZETTE_PAGE_CHOICES.map((pages) => ({
   value: pages,
   label: `Up to ${pages} pages`,
@@ -58,7 +59,7 @@ const pages = (room: Room) => count(room.gazette.proof?.pageCount ?? 0, 'page', 
 const choosing = (room: Room) =>
   [null, 'no-address', 'no-return-address'].includes(room.gazette.stopped)
 const open = (room: Room) =>
-  room.gazette.stopped === null && !room.out && room.gazette.chosen.length > 0
+  room.gazette.stopped === null && !room.out && room.gazette.printing.photoIds.length > 0
 const toProof = computed(() => rooms.filter((room) => open(room) && !room.gazette.proof))
 const proofed = computed(() => rooms.filter((room) => open(room) && !!room.gazette.proof))
 const toPost = computed(() => proofed.value.filter((room) => room.gazette.proofRead))
@@ -91,7 +92,8 @@ function standing(room: Room): string {
       return 'Add your own address first.'
   }
   if (room.out) return 'Left out this time. Nothing is posted for this room.'
-  if (!gazette.chosen.length) return 'No photo is chosen, so nothing is posted for this room.'
+  if (!gazette.printing.photoIds.length)
+    return 'No photo is chosen, so nothing is posted for this room.'
   if (!gazette.proof) return 'Ready for its proof.'
   return gazette.proofRead
     ? `Proof opened: ${pages(room)} for ${to}.${gazette.failure ? '' : ' It will be posted.'}`
@@ -204,13 +206,20 @@ useSeo({
               >.
             </p>
             <template v-else>
-              <p class="text-muted">
-                Every photo of the month, oldest first. Leave it as it is, or choose which are
-                printed, their order, and the one on the front page.
+              <URadioGroup
+                v-model="room.gazette.style"
+                :items="styles"
+                legend="How you put it together"
+              />
+              <p v-if="room.gazette.style === 'full'" class="text-muted">
+                Choose which photos are printed, their order, the one on the front page, and what is
+                written under each, for these copies only.
               </p>
               <PrintCurate
+                v-if="room.gazette.style === 'full'"
                 v-model:chosen="room.gazette.chosen"
                 v-model:lead-id="room.gazette.leadId"
+                v-model:edits="room.gazette.edits"
                 :family-id="room.id"
                 :photos="room.gazette.photos"
                 :left-out="room.gazette.plan.leftOut"
@@ -235,6 +244,13 @@ useSeo({
                 sub
                 :family-id="room.id"
                 :recipients="room.gazette.view.recipients"
+              />
+              <PrintWords
+                v-if="room.gazette.recipient"
+                v-model="room.gazette.words"
+                sub
+                :quick="room.gazette.style === 'quick'"
+                :recipient-name="room.gazette.recipient.name"
               />
             </template>
           </template>

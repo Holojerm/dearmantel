@@ -18,6 +18,8 @@ export interface AccountExportRoomPhoto {
   familyId: string
   albumId: string | null
   caption: string | null
+  /** The day it was taken, 'YYYY-MM-DD', when the camera recorded one. */
+  takenOn: string | null
   sizeBytes: number
   createdAt: string
 }
@@ -84,6 +86,7 @@ export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomSt
         familyId: row.familyId,
         albumId: row.albumId,
         caption: row.caption,
+        takenOn: row.takenOn,
         sizeBytes: row.sizeBytes,
         createdAt: row.createdAt.toISOString(),
       }))

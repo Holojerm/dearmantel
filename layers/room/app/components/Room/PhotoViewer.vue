@@ -21,6 +21,15 @@ const by = computed(() => props.photo.uploaderName ?? 'someone in the family')
 const addedOn = computed(() =>
   new Date(props.photo.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }),
 )
+// The day the camera recorded, a calendar day with no time zone.
+const takenOn = computed(() =>
+  props.photo.takenOn
+    ? new Date(`${props.photo.takenOn}T00:00:00Z`).toLocaleDateString(undefined, {
+        dateStyle: 'medium',
+        timeZone: 'UTC',
+      })
+    : null,
+)
 
 const caption = ref('')
 const albumId = ref('none')
@@ -70,7 +79,7 @@ const remove = () => act('delete', () => $fetch(address.value, { method: 'DELETE
   <UModal
     v-model:open="open"
     :title="photo.caption || 'A family photo'"
-    :description="`Added by ${by} on ${addedOn}`"
+    :description="`${takenOn ? `Taken on ${takenOn}. ` : ''}Added by ${by} on ${addedOn}`"
     :ui="{ content: 'sm:max-w-3xl' }"
   >
     <template #body>

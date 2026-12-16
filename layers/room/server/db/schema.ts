@@ -44,6 +44,11 @@ export const roomPhotos = sqliteTable(
     width: integer('width').notNull(),
     height: integer('height').notNull(),
     caption: text('caption'),
+    // The day it was taken, 'YYYY-MM-DD', as the camera recorded it and the
+    // browser read it before redrawing the photo. Only the day: no hour, no
+    // place. Null when the file had no record, and for photos from before
+    // this column. The gazette dates a photo by it, or by `created_at`.
+    takenOn: text('taken_on'),
     createdAt: createdAt(),
   },
   (table) => [

@@ -1,13 +1,15 @@
 // POST /api/room/<family>/photos — one photo per request, as a form: `file`
 // and `thumb` (both JPEGs the browser already made smaller, which also drops
 // where the picture was taken), `width`, `height`, and optionally `albumId`,
-// `caption` and `uploadId`. A photo for several rooms is sent here once per
+// `caption`, `takenOn` (the day the camera recorded, read in the browser) and
+// `uploadId`. A photo for several rooms is sent here once per
 // room, so each room checks who is in it and what it can hold; `uploadId`, the
 // same in every one of them, makes sending it to a room again add nothing.
 
 import { db } from '@nuxthub/db'
 import { z } from 'zod'
 
+import { isPhotoDay } from '../../../../../shared/utils/photo-taken-on'
 import {
   ROOM_CAPTION_MAX,
   ROOM_PHOTO_BYTES_MAX,
@@ -25,6 +27,11 @@ const fieldsSchema = z.object({
   albumId: z.string().uuid().optional(),
   caption: z.string().trim().max(ROOM_CAPTION_MAX).optional(),
   uploadId: z.string().uuid().optional(),
+  // A day that is not real is dropped, not refused: the photo still goes in.
+  takenOn: z
+    .string()
+    .optional()
+    .transform((value) => (value && isPhotoDay(value) ? value : undefined)),
 })
 const FORM_BYTES_MAX = ROOM_PHOTO_BYTES_MAX + ROOM_THUMB_BYTES_MAX + 16_384
 
@@ -44,6 +51,7 @@ export default defineEventHandler(async (event) => {
     albumId: form?.get('albumId') || undefined,
     caption: form?.get('caption') || undefined,
     uploadId: form?.get('uploadId') || undefined,
+    takenOn: form?.get('takenOn') || undefined,
   })
   if (!file || typeof file === 'string' || !thumb || typeof thumb === 'string' || !fields.success) {
     throw createError({ statusCode: 400, message: 'That is not a photo.' })

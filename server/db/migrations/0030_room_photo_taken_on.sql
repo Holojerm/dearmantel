@@ -1,0 +1,1 @@
+ALTER TABLE `room_photos` ADD `taken_on` text;
