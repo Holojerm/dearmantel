@@ -24,7 +24,7 @@ body { font-family: 'Inter', 'Noto Sans', sans-serif; font-size: 11.5pt; line-he
 .masthead h1 { font-size: 58pt; line-height: 1; margin-top: 0.03in; }
 .masthead .when { font-family: 'Instrument Serif', 'Noto Serif', serif; font-size: 15pt; color: #57534e; margin-top: 0.06in; }
 h2 { font-family: 'Instrument Serif', 'Noto Serif', serif; font-weight: 400; font-size: 22pt; line-height: 1.1; margin-bottom: 0.14in; }
-h2.gap, .cols + h2, .more + h2, .places + h2 { margin-top: 0.7in; }
+h2.gap, .cols + h2, .more + h2, .places + h2, .afterword + h2 { margin-top: 0.7in; }
 .page > h2.gap:first-child { margin-top: 0; }
 figure { margin-bottom: 0.26in; }
 figure img { display: block; height: auto; margin: 0 auto; border: 0.75pt solid #d6d3d1; }
@@ -34,6 +34,8 @@ figcaption .by { font-size: 9pt; color: #78716c; margin-top: 0.02in; }
 .lead { margin-top: 0.24in; margin-bottom: 0; }
 .lead figcaption .said { font-family: 'Instrument Serif', 'Noto Serif', serif; font-size: 17pt; line-height: 1.2; }
 .lead.long figcaption .said { font-family: inherit; font-size: 11.5pt; line-height: 1.45; }
+.greeting { margin-top: 0.24in; font-size: 14pt; line-height: 1.3; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
+.afterword { font-size: 14pt; line-height: 1.3; white-space: pre-line; overflow-wrap: anywhere; }
 .cols { display: flex; gap: 0.32in; align-items: flex-start; }
 .col { width: 3.39in; flex: none; }
 .places li { list-style: none; padding: 0.12in 0; border-bottom: 0.75pt solid #d6d3d1; overflow-wrap: anywhere; }

@@ -8,7 +8,7 @@ import * as tables from '@nuxthub/db/schema'
 import type { RoomIssue } from '#layers/room/shared/utils/room-issue'
 import type { ExtensionDb } from '#server/utils/extensions'
 
-import { gazetteByline, gazetteStops } from '../../shared/utils/gazette-copy'
+import { gazetteByline, gazetteCaption, gazetteStops } from '../../shared/utils/gazette-copy'
 import { layoutGazette } from '../../shared/utils/gazette-layout'
 import { gazetteMayBePosted } from '../../shared/utils/gazette-postable'
 import type { ProofRequest, ProofView } from '../../shared/utils/print-types'
@@ -31,6 +31,8 @@ export interface ProofDeps {
   photoKey: (photoId: string) => Promise<string | null>
   fonts: Record<string, string>
   site: string
+  /** The name of the person posting, over the words they wrote for the household. */
+  from?: string | null
 }
 
 /** Every photo in one PDF, before base64. Past this the render request is refused. */
@@ -95,9 +97,14 @@ export async function makeProof(
 
   const month = issue.months[0]
   const inIssue = new Map((month?.photos ?? []).map((photo) => [photo.id, photo]))
+  // A caption or day written for this copy prints in place of the album's,
+  // and is in no record: only in the proof itself.
+  const edit = (id: string) => request.edits[id]
   const chosen = [...new Set(request.photoIds)]
     .map((id) => inIssue.get(id))
     .filter((photo) => !!photo)
+    .map((photo) => ({ ...photo, caption: gazetteCaption(photo, edit(photo.id)) }))
+  const byId = new Map(chosen.map((photo) => [photo.id, photo]))
   const people = issue.places.map((person) => ({
     name: person.name,
     stops: gazetteStops(person.stops),
@@ -110,12 +117,14 @@ export async function makeProof(
     people: people.map((person) => person.stops),
     maxPages: request.maxPages,
     unchosen: (month?.total ?? 0) - chosen.length,
+    greeting: request.greeting,
+    afterword: request.afterword,
   })
 
   const photos = new Map<string, GazettePhoto>()
   let bytesUsed = 0
   for (const id of plan.placed) {
-    const photo = inIssue.get(id)!
+    const photo = byId.get(id)!
     const storageKey = await deps.photoKey(id)
     const bytes = storageKey ? await deps.store.get(storageKey) : null
     // Deleted between the page loading and now: the gazette goes without it.
@@ -128,7 +137,7 @@ export async function makeProof(
       width: photo.width,
       height: photo.height,
       caption: photo.caption,
-      byline: gazetteByline(photo),
+      byline: gazetteByline(photo, edit(id)),
     })
   }
 
@@ -142,6 +151,9 @@ export async function makeProof(
         people,
         site: deps.site,
         fonts: deps.fonts,
+        greeting: request.greeting,
+        afterword: request.afterword,
+        from: deps.from,
       },
       plan,
     ),

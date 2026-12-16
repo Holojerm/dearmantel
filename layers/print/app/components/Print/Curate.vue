@@ -1,15 +1,24 @@
 <script setup lang="ts">
-// Choosing what is printed: which photos, in what order, and which one leads.
-// It starts as the whole month, oldest first, so leaving it alone still makes
-// a gazette. Captions are the room's: they change in the album, not here.
-import { roomPhotoSrc, type RoomPhoto } from '#layers/room/shared/utils/room-types'
+// Choosing what is printed: which photos, in what order, which one leads, and
+// what is written under each. It starts as the whole month, oldest first, with
+// the album's captions and the day each photo was taken, so leaving it alone
+// still makes a gazette. A caption changed here is for these copies only: the
+// album keeps its own.
+import {
+  ROOM_CAPTION_MAX,
+  roomPhotoSrc,
+  type RoomPhoto,
+} from '#layers/room/shared/utils/room-types'
 
-import { gazetteByline } from '../../../shared/utils/gazette-copy'
+import { gazetteByline, gazetteCaption, gazetteTakenOn } from '../../../shared/utils/gazette-copy'
+import type { GazettePhotoEdit, GazettePhotoEdits } from '../../../shared/utils/print-types'
 
 const props = defineProps<{ familyId: string; photos: RoomPhoto[]; leftOut: string[] }>()
 /** The photos to print, in order. */
 const chosen = defineModel<string[]>('chosen', { required: true })
 const leadId = defineModel<string | null>('leadId', { required: true })
+/** What is written under each photo in these copies, where it differs from the album. */
+const edits = defineModel<GazettePhotoEdits>('edits', { required: true })
 
 // Every photo of the month in the order shown; `chosen` is the ticked ones.
 const order = ref(props.photos.map((photo) => photo.id))
@@ -38,7 +47,40 @@ function move(index: number, by: -1 | 1) {
   order.value = next
   sync(new Set(chosen.value))
 }
-const label = (photo: RoomPhoto) => photo.caption ?? `Photo by ${gazetteByline(photo)}`
+const caption = (photo: RoomPhoto) => gazetteCaption(photo, edits.value[photo.id])
+const byline = (photo: RoomPhoto) => gazetteByline(photo, edits.value[photo.id])
+const label = (photo: RoomPhoto) => caption(photo) ?? `Photo by ${byline(photo)}`
+
+// One photo's words open at a time, so the list stays a list.
+const editing = ref<string | null>(null)
+const edited = (id: string) => !!edits.value[id]
+
+/** Changes one part of a photo's edit; a part set back to the album's is dropped. */
+function change(photo: RoomPhoto, part: Partial<GazettePhotoEdit>) {
+  const next: GazettePhotoEdit = { ...edits.value[photo.id], ...part }
+  if (next.caption !== undefined && next.caption.trim() === (photo.caption ?? '')) {
+    delete next.caption
+  }
+  if (next.takenOn !== undefined && next.takenOn === photo.takenOn) delete next.takenOn
+  if (next.showName === true) delete next.showName
+  const all = { ...edits.value }
+  if (Object.keys(next).length) all[photo.id] = next
+  else delete all[photo.id]
+  edits.value = all
+}
+function reset(id: string) {
+  const all = { ...edits.value }
+  delete all[id]
+  edits.value = all
+}
+
+/** The day in the date field: the one printed, or the day it was added. */
+const dayValue = (photo: RoomPhoto) =>
+  gazetteTakenOn(photo, edits.value[photo.id]) ?? photo.createdAt.slice(0, 10)
+const setDay = (photo: RoomPhoto, value: string) =>
+  // Cleared, it prints the day the photo was added.
+  change(photo, { takenOn: value === photo.createdAt.slice(0, 10) || !value ? null : value })
+const today = new Date().toISOString().slice(0, 10)
 </script>
 
 <template>
@@ -46,7 +88,7 @@ const label = (photo: RoomPhoto) => photo.caption ?? `Photo by ${gazetteByline(p
     <li v-for="(photo, index) in listed" :key="photo.id" class="flex gap-4 py-4">
       <img
         :src="roomPhotoSrc(familyId, photo.id, 'thumb')"
-        :alt="photo.caption ?? ''"
+        :alt="caption(photo) ?? ''"
         :width="photo.width"
         :height="photo.height"
         loading="lazy"
@@ -55,8 +97,63 @@ const label = (photo: RoomPhoto) => photo.caption ?? `Photo by ${gazetteByline(p
       />
       <div class="flex min-w-0 flex-1 flex-col gap-2">
         <div>
-          <p v-if="photo.caption" class="font-serif text-default">{{ photo.caption }}</p>
-          <p class="text-sm text-muted">{{ gazetteByline(photo) }}</p>
+          <p v-if="caption(photo)" class="font-serif text-default">{{ caption(photo) }}</p>
+          <p class="text-sm text-muted">{{ byline(photo) }}</p>
+          <p v-if="edited(photo.id)" class="text-sm text-muted">Changed for these copies.</p>
+        </div>
+        <div
+          v-if="editing === photo.id"
+          class="flex flex-col gap-4 rounded-sm border border-default p-4"
+        >
+          <UFormField
+            label="Caption in these copies"
+            :name="`caption-${photo.id}`"
+            :help="`The album keeps its own. Up to ${ROOM_CAPTION_MAX} characters.`"
+          >
+            <UTextarea
+              :model-value="caption(photo) ?? ''"
+              :maxlength="ROOM_CAPTION_MAX"
+              :rows="2"
+              autoresize
+              class="w-full"
+              @update:model-value="change(photo, { caption: String($event ?? '') })"
+            />
+          </UFormField>
+          <UFormField
+            label="Day under the photo"
+            :name="`day-${photo.id}`"
+            :help="
+              photo.takenOn
+                ? 'The day the camera recorded. Clear it to print the day it was added.'
+                : 'The camera recorded no day, so it is the day it was added.'
+            "
+          >
+            <UInput
+              type="date"
+              :model-value="dayValue(photo)"
+              :max="today"
+              min="1900-01-01"
+              @update:model-value="setDay(photo, String($event ?? ''))"
+            />
+          </UFormField>
+          <UCheckbox
+            :model-value="edits[photo.id]?.showName !== false"
+            :label="`Print who added it${photo.uploaderName ? ` (${photo.uploaderName})` : ''}`"
+            @update:model-value="change(photo, { showName: $event === true })"
+          />
+          <div class="flex flex-wrap items-center gap-4">
+            <UButton size="sm" @click="editing = null">Done</UButton>
+            <UButton
+              v-if="edited(photo.id)"
+              size="sm"
+              variant="link"
+              color="neutral"
+              class="p-0"
+              @click="reset(photo.id)"
+            >
+              Use the album's
+            </UButton>
+          </div>
         </div>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
           <UCheckbox
@@ -80,6 +177,16 @@ const label = (photo: RoomPhoto) => photo.caption ?? `Photo by ${gazetteByline(p
               Put it on the front page
             </UButton>
           </template>
+          <UButton
+            v-if="printed(photo.id) && editing !== photo.id"
+            variant="link"
+            color="neutral"
+            class="p-0"
+            :aria-label="`Change what is written under it: ${label(photo)}`"
+            @click="editing = photo.id"
+          >
+            Change the caption
+          </UButton>
           <p v-if="leftOut.includes(photo.id)" class="text-sm text-muted">Does not fit</p>
         </div>
       </div>

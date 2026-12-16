@@ -101,6 +101,55 @@ describe('laying out a gazette', () => {
   })
 })
 
+describe('words for the household a copy goes to', () => {
+  it('keeps the pages even with a few words on the back, and puts them before the places', () => {
+    const afterword = 'We miss you both. '.repeat(30)
+    for (const maxPages of [4, 6, 8]) {
+      for (let count = 0; count <= 30; count += 3) {
+        const made = layoutGazette({
+          photos: photos(count),
+          leadId: null,
+          people: ['Denver, United States from 2 November'],
+          maxPages,
+          afterword,
+          greeting: 'Dear Mom and Dad, here is our December.',
+        })
+        expect(made.pages.length % 2, `${count} photos, ${maxPages} pages`).toBe(0)
+        expect(made.pages.length).toBeLessThanOrEqual(maxPages)
+        expect(made.pages.filter((page) => page.afterword)).toHaveLength(1)
+        const at = made.pages.findIndex((page) => page.afterword)
+        expect(made.pages.findIndex((page) => page.places)).toBeGreaterThanOrEqual(at)
+      }
+    }
+  })
+
+  it('is laid out as before when nothing was written', () => {
+    const before = layoutGazette({ photos: photos(9), leadId: null, people: [], maxPages: 4 })
+    const blank = layoutGazette({
+      photos: photos(9),
+      leadId: null,
+      people: [],
+      maxPages: 4,
+      greeting: '  ',
+      afterword: '',
+    })
+    expect(blank).toEqual(before)
+    expect(before.pages.some((page) => page.afterword)).toBe(false)
+  })
+
+  it('gives the front page to the greeting when it leaves the lead too little room', () => {
+    const long = photo('p0', 'word '.repeat(99))
+    const asked = { photos: [long, ...photos(4).slice(1)], leadId: null, people: [], maxPages: 4 }
+    expect(layoutGazette(asked).leadId).toBe('p0')
+    const crowded = layoutGazette({ ...asked, greeting: 'We had a lovely month. '.repeat(10) })
+    expect(crowded.leadId).toBeNull()
+    expect(crowded.placed).toEqual(['p0', 'p1', 'p2', 'p3'])
+    const short = layoutGazette({ ...asked, greeting: 'Dear Gran,' })
+    expect(short.leadId).toBe('p0')
+    expect(short.leadMaxHeight).toBeLessThan(layoutGazette(asked).leadMaxHeight)
+  })
+})
+
 describe('the printed document', () => {
   const content = {
     familyName: 'The <b>Lee</b> family',
@@ -154,6 +203,38 @@ describe('the printed document', () => {
     )
     expect(html).not.toContain('dearmantel.com/gazette')
     expect(html).not.toMatch(/utm_|\?from=/)
+  })
+
+  it('prints the words for the household, escaped, and signs the back page', () => {
+    const made = layoutGazette({
+      photos: [photo('p0')],
+      leadId: null,
+      people: ['Lisbon, Portugal from 3 November'],
+      maxPages: 4,
+      greeting: 'Dear <Mom>,',
+      afterword: 'See you at Christmas & bring the dog.',
+    })
+    const html = gazetteHtml(
+      {
+        ...content,
+        greeting: 'Dear <Mom>,',
+        afterword: 'See you at Christmas & bring the dog.',
+        from: 'Ann <Lee>',
+      },
+      made,
+    )
+    expect(html).toContain('<p class="greeting display">Dear &lt;Mom&gt;,</p>')
+    expect(html).toContain('<h2 class="gap">From Ann &lt;Lee&gt;</h2>')
+    expect(html).toContain('See you at Christmas &amp; bring the dog.')
+    expect(html.indexOf('class="afterword')).toBeLessThan(html.indexOf('class="places'))
+    expect(html.match(/<section class="page">/g)).toHaveLength(made.pages.length)
+  })
+
+  it('prints no space for words nobody wrote', () => {
+    const made = layoutGazette({ photos: [photo('p0')], leadId: null, people: [], maxPages: 4 })
+    const html = gazetteHtml({ ...content, greeting: '', afterword: '' }, made)
+    expect(html).not.toContain('class="greeting')
+    expect(html).not.toContain('class="afterword')
   })
 
   it('counts the pages of a PDF, not the tree they hang from', () => {

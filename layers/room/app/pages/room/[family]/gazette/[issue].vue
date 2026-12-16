@@ -2,7 +2,11 @@
 // One gazette or almanac, laid out like a small paper: a masthead, the photos
 // of the period with what was written under them, and where people said they
 // were. Built from the room as it stands, so a deleted photo is not in it.
-import { roomIssueLabel, type RoomIssue } from '../../../../../shared/utils/room-issue'
+import {
+  roomIssueLabel,
+  roomPhotoDay,
+  type RoomIssue,
+} from '../../../../../shared/utils/room-issue'
 import type { RoomPhoto } from '../../../../../shared/utils/room-types'
 
 definePageMeta({ middleware: 'auth' })
@@ -19,8 +23,9 @@ const total = computed(() => (issue.value?.months ?? []).reduce((sum, m) => sum 
 
 const day = (at: string) =>
   new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+// The day it was taken where the camera recorded one, else the day it was added.
 const byline = (photo: RoomPhoto) =>
-  `${photo.uploaderName ? `${photo.uploaderName}, ` : ''}${day(photo.createdAt)}`
+  `${photo.uploaderName ? `${photo.uploaderName}, ` : ''}${roomPhotoDay(photo)}`
 
 useSeo({
   title: () => `${name.value}, ${roomIssueLabel(issueId)}`,
