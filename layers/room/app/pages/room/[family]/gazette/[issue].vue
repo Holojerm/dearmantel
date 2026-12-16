@@ -23,9 +23,11 @@ const total = computed(() => (issue.value?.months ?? []).reduce((sum, m) => sum 
 
 const day = (at: string) =>
   new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
-// The day it was taken where the camera recorded one, else the day it was added.
+// The day it was taken where the camera recorded one and the roomPhotoDates
+// flag is on, else the day it was added.
+const dated = useRuntimeConfig().public.roomPhotoDates === true
 const byline = (photo: RoomPhoto) =>
-  `${photo.uploaderName ? `${photo.uploaderName}, ` : ''}${roomPhotoDay(photo)}`
+  `${photo.uploaderName ? `${photo.uploaderName}, ` : ''}${roomPhotoDay(photo, dated ? photo.takenOn : null)}`
 
 useSeo({
   title: () => `${name.value}, ${roomIssueLabel(issueId)}`,

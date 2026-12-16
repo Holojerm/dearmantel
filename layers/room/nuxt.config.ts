@@ -16,6 +16,11 @@ export default defineNuxtConfig({
       // NUXT_PUBLIC_STRIPE_PRICE_MONTHLY_FURTHER, NUXT_PUBLIC_STRIPE_PRICE_YEARLY_FURTHER.
       stripePriceMonthlyFurther: '',
       stripePriceYearlyFurther: '',
+      // Show the day a photo was taken (read from the camera's record at
+      // upload) in the photo viewer and the room's gazette. Off = only the
+      // day it was added shows, as before; the day is still kept, so turning
+      // it on dates photos already added. NUXT_PUBLIC_ROOM_PHOTO_DATES=true.
+      roomPhotoDates: false,
     },
   },
 })

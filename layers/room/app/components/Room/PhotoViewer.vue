@@ -21,9 +21,11 @@ const by = computed(() => props.photo.uploaderName ?? 'someone in the family')
 const addedOn = computed(() =>
   new Date(props.photo.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' }),
 )
-// The day the camera recorded, a calendar day with no time zone.
+// The day the camera recorded, a calendar day with no time zone, while the
+// roomPhotoDates flag is on.
+const dated = useRuntimeConfig().public.roomPhotoDates === true
 const takenOn = computed(() =>
-  props.photo.takenOn
+  dated && props.photo.takenOn
     ? new Date(`${props.photo.takenOn}T00:00:00Z`).toLocaleDateString(undefined, {
         dateStyle: 'medium',
         timeZone: 'UTC',
