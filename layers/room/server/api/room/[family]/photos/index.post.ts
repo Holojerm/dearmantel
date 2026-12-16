@@ -37,8 +37,15 @@ const FORM_BYTES_MAX = ROOM_PHOTO_BYTES_MAX + ROOM_THUMB_BYTES_MAX + 16_384
 
 export default defineEventHandler(async (event) => {
   const { user, family } = await requireRoom(event)
-  // A batch of thirty phone photos arrives as thirty requests within a minute.
-  await rateLimit(event, { name: 'room-upload', limit: 60, windowSeconds: 60, identifier: user.id })
+  // A batch of thirty phone photos arrives as thirty requests within a minute,
+  // and quick upload sends three at a time, to each ticked room. Past the
+  // limit, quick upload waits as long as the answer asks and sends again.
+  await rateLimit(event, {
+    name: 'room-upload',
+    limit: 120,
+    windowSeconds: 60,
+    identifier: user.id,
+  })
   if (Number(getHeader(event, 'content-length') ?? 0) > FORM_BYTES_MAX) {
     throw createError({ statusCode: 413, message: 'That photo is too large.' })
   }

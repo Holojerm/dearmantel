@@ -6,6 +6,13 @@
 export default defineNuxtConfig({
   $meta: { name: 'room' },
   runtimeConfig: {
+    room: {
+      // Who has quick upload (photos a few at a time, a caption box beside
+      // each): comma-separated account emails, or * for everyone. Empty = no
+      // one. A secret, so no address is written in this repository.
+      // NUXT_ROOM_QUICK_UPLOAD_EMAILS; the rule is shared/utils/quick-upload.ts.
+      quickUploadEmails: '',
+    },
     public: {
       // The gazette by post for a further household (its payer already pays
       // for one, or its family already has one): its own, lower Stripe prices
