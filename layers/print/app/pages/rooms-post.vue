@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// One month's gazette for every room a person posts from, on one page:
-// choose each room's photos and who it goes to, make a proof of each, read them,
-// then one step that hands over every room whose proof was opened. Each room
+// One month's gazette for every room a person posts from, on one page: choose
+// each room's photos, tick who gets it, make a proof of each copy, read them,
+// then one step that hands over every copy whose proof was opened. Each room
 // goes through its own routes, so a room that cannot go never holds up the
 // others, and nothing can be posted here that its own page would refuse.
 import { roomIssueLabel } from '#layers/room/shared/utils/room-issue'
@@ -53,25 +53,16 @@ const pageChoices = GAZETTE_PAGE_CHOICES.map((pages) => ({
   value: pages,
   label: `Up to ${pages} pages`,
 }))
-const pages = (room: Room) => count(room.gazette.proof?.pageCount ?? 0, 'page', 'pages')
 
 /** Photos, pages and who it goes to can be chosen: nothing stands in the way but an address. */
 const choosing = (room: Room) =>
   [null, 'no-address', 'no-return-address'].includes(room.gazette.stopped)
 const open = (room: Room) =>
   room.gazette.stopped === null && !room.out && room.gazette.printing.photoIds.length > 0
-const toProof = computed(() => rooms.filter((room) => open(room) && !room.gazette.proof))
-const proofed = computed(() => rooms.filter((room) => open(room) && !!room.gazette.proof))
-const toPost = computed(() => proofed.value.filter((room) => room.gazette.proofRead))
-const unread = computed(() => proofed.value.filter((room) => !room.gazette.proofRead))
 
-/** Where one room's gazette stands, in a sentence. */
+/** Why nothing goes from a room with no copy to show, in a sentence. */
 function standing(room: Room): string {
-  const gazette = room.gazette
-  const to = gazette.recipient?.name
-  if (gazette.busy === 'proof') return 'Making the proof.'
-  if (gazette.busy === 'post') return 'On its way to the printer.'
-  switch (gazette.stopped) {
+  switch (room.gazette.stopped) {
     case 'nothing':
       return `Nothing to post. A gazette needs a photo or a check-in from ${label}.`
     case 'not-open':
@@ -79,7 +70,7 @@ function standing(room: Room): string {
     case 'too-old':
       return "Only this month's gazette and last month's can be posted on paper."
     case 'posted':
-      return `It has gone to the printer for ${to}. Each person gets one copy of an issue.`
+      return 'It has gone to everyone it can go to. Each person gets one copy of an issue.'
     case 'full':
       return 'It has gone to every household the family may post it to.'
     case 'printer-off':
@@ -92,31 +83,52 @@ function standing(room: Room): string {
       return 'Add your own address first.'
   }
   if (room.out) return 'Left out this time. Nothing is posted for this room.'
-  if (!gazette.printing.photoIds.length)
+  if (!room.gazette.printing.photoIds.length)
     return 'No photo is chosen, so nothing is posted for this room.'
-  if (!gazette.proof) return 'Ready for its proof.'
-  return gazette.proofRead
-    ? `Proof opened: ${pages(room)} for ${to}.${gazette.failure ? '' : ' It will be posted.'}`
-    : `The proof is ready: ${pages(room)} for ${to}. Open it and read it through. It is not posted until you have.`
+  return 'Nobody is ticked, so nothing is posted for this room.'
 }
+
+// Every copy that may go, whichever room it is of.
+interface Going {
+  room: Room
+  copy: GazetteCopy
+  id: string
+  name: string
+}
+const copiesOf = (room: Room): Going[] =>
+  open(room)
+    ? room.gazette.copies.map((copy) => ({
+        room,
+        copy,
+        id: `${room.id}:${copy.recipient.id}`,
+        name: `${room.name}, for ${copy.recipient.name}`,
+      }))
+    : []
+const going = computed(() => rooms.flatMap(copiesOf))
+const toProof = computed(() => going.value.filter(({ copy }) => !copy.proof))
+const toPost = computed(() => going.value.filter(({ copy }) => copy.proof && copy.proofRead))
+const unread = computed(() => going.value.filter(({ copy }) => copy.proof && !copy.proofRead))
 
 const working = ref<'proofs' | 'post' | null>(null)
 const confirming = ref(false)
-// One room at a time: each proof is a browser printing a page, and a room
-// that fails says so under its own name while the next one goes ahead.
-async function each(step: 'proofs' | 'post', batch: Room[], act: (room: Room) => Promise<unknown>) {
+// One copy at a time, whichever room it is of.
+async function each(
+  step: 'proofs' | 'post',
+  batch: Going[],
+  act: (one: Going) => Promise<unknown>,
+) {
   working.value = step
   try {
-    for (const room of batch) await act(room)
+    for (const one of batch) await act(one)
   } finally {
     working.value = null
   }
 }
 const makeProofs = (batch = toProof.value) =>
-  each('proofs', [...batch], (room) => room.gazette.makeProof())
+  each('proofs', [...batch], ({ room, copy }) => room.gazette.makeProofs([copy.recipient.id]))
 function postAll(batch = toPost.value) {
   confirming.value = false
-  return each('post', [...batch], (room) => room.gazette.post())
+  return each('post', [...batch], ({ room, copy }) => room.gazette.post([copy.recipient.id]))
 }
 
 useSeo({
@@ -134,7 +146,7 @@ useSeo({
       </h1>
       <p class="font-serif text-lg text-toned">
         The month's gazette from each of your family rooms, printed in colour and posted in an
-        envelope: one proof a room, then one step for all of them.
+        envelope: a proof of each copy, then one step for all of them.
       </p>
       <p v-if="otherId" class="text-toned">
         <ULink
@@ -190,6 +202,13 @@ useSeo({
           :busy="room.gazette.busy === 'stop'"
           @stop="room.gazette.stop"
         />
+        <UAlert
+          v-if="room.gazette.stopFailure"
+          color="error"
+          variant="subtle"
+          icon="i-lucide-circle-alert"
+          :description="room.gazette.stopFailure"
+        />
 
         <template v-if="choosing(room) && room.gazette.view">
           <UCheckbox
@@ -240,35 +259,28 @@ useSeo({
                 </template>
               </p>
               <PrintRecipients
-                v-model:recipient-id="room.gazette.recipientId"
+                v-model:recipient-ids="room.gazette.recipientIds"
                 sub
                 :family-id="room.id"
                 :recipients="room.gazette.view.recipients"
+                :posted-to="room.gazette.view.postedTo"
+                :places="room.gazette.places"
               />
               <PrintWords
-                v-if="room.gazette.recipient"
-                v-model="room.gazette.words"
+                v-for="copy in room.gazette.copies"
+                :key="copy.recipient.id"
+                :model-value="copy.words"
                 sub
                 :quick="room.gazette.style === 'quick'"
-                :recipient-name="room.gazette.recipient.name"
+                :recipient-name="copy.recipient.name"
+                :plan="copy.plan"
+                :plain="room.gazette.plan"
+                @update:model-value="room.gazette.setWords(copy.recipient.id, $event)"
               />
             </template>
           </template>
         </template>
-        <template v-else>
-          <!-- A copy that has gone is said by its own card, above. -->
-          <p v-if="room.gazette.stopped !== 'posted'" class="text-muted">{{ standing(room) }}</p>
-          <p v-else-if="!room.gazette.full" class="text-muted">
-            Someone else in this room can still be sent this issue. Choose them here.
-          </p>
-          <PrintRecipients
-            v-if="room.gazette.stopped === 'posted' && !room.gazette.full && room.gazette.view"
-            v-model:recipient-id="room.gazette.recipientId"
-            sub
-            :family-id="room.id"
-            :recipients="room.gazette.view.recipients"
-          />
-        </template>
+        <p v-else class="text-muted">{{ standing(room) }}</p>
       </section>
 
       <PrintMyAddress
@@ -294,51 +306,26 @@ useSeo({
         </h2>
         <p class="text-muted">
           A proof is the gazette exactly as it will be printed. Making one sends nothing to the
-          printer. A room is posted only once its proof has been opened.
+          printer. A copy is posted only once its proof has been opened.
         </p>
         <ul class="flex flex-col divide-y divide-default" aria-live="polite">
-          <li v-for="room in rooms" :key="room.id" class="flex flex-col gap-2 py-3">
-            <p class="text-default">
-              <span class="text-highlighted">{{ room.name }}.</span> {{ standing(room) }}
-            </p>
-            <UAlert
-              v-if="room.gazette.failure"
-              color="error"
-              variant="subtle"
-              icon="i-lucide-circle-alert"
-              :title="`${room.name} was not ${room.gazette.proof ? 'posted' : 'proofed'}`"
-              :description="room.gazette.failure"
+          <template v-for="room in rooms" :key="room.id">
+            <li v-if="!copiesOf(room).length" class="py-3">
+              <p class="text-default">
+                <span class="text-highlighted">{{ room.name }}.</span> {{ standing(room) }}
+              </p>
+            </li>
+            <PrintCopy
+              v-for="one in copiesOf(room)"
+              :key="one.id"
+              :copy="one.copy"
+              :name="one.name"
+              :base="room.gazette.base"
+              :disabled="!!working"
+              @read="room.gazette.readProof(one.copy.recipient.id)"
+              @retry="one.copy.proof ? postAll([one]) : makeProofs([one])"
             />
-            <div
-              v-if="open(room) && (room.gazette.proof || room.gazette.failure)"
-              class="flex flex-wrap items-center gap-3"
-            >
-              <UButton
-                v-if="room.gazette.proof"
-                :to="`${room.gazette.base}/orders/${room.gazette.proof.orderId}/proof`"
-                target="_blank"
-                external
-                variant="outline"
-                color="neutral"
-                icon="i-lucide-file-text"
-                :aria-label="`Open the proof for ${room.name}`"
-                @click="room.gazette.proofRead = true"
-                @auxclick="room.gazette.proofRead = true"
-              >
-                Open the proof
-              </UButton>
-              <UButton
-                v-if="room.gazette.failure"
-                variant="outline"
-                color="neutral"
-                :disabled="!!working"
-                :aria-label="`${room.gazette.proof ? 'Post it again' : 'Make the proof again'}: ${room.name}`"
-                @click="room.gazette.proof ? postAll([room]) : makeProofs([room])"
-              >
-                {{ room.gazette.proof ? 'Post it again' : 'Make the proof again' }}
-              </UButton>
-            </div>
-          </li>
+          </template>
         </ul>
         <div class="flex flex-wrap items-center gap-3">
           <UButton
@@ -351,29 +338,29 @@ useSeo({
             Make the proofs
           </UButton>
           <UButton
-            v-if="proofed.length"
+            v-if="toPost.length || unread.length"
             :disabled="!toPost.length || working === 'proofs'"
             :loading="working === 'post'"
             @click="confirming = true"
           >
-            Print and post {{ count(toPost.length, 'gazette', 'gazettes') }}
+            Print and post {{ count(toPost.length, 'copy', 'copies') }}
           </UButton>
         </div>
       </section>
 
-      <PrintConfirmAll
+      <PrintConfirm
         v-if="any?.myAddress"
         v-model:open="confirming"
         :label="label"
         :going="
-          toPost.map((room) => ({
-            id: room.id,
-            name: room.name,
-            pages: pages(room),
-            recipient: room.gazette.recipient!,
+          toPost.map(({ id, name, copy }) => ({
+            id,
+            name,
+            pages: count(copy.proof?.pageCount ?? 0, 'page', 'pages'),
+            addressState: copy.recipient.addressState,
           }))
         "
-        :unread="unread.map((room) => room.name)"
+        :unread="unread.map((one) => one.name)"
         :return-name="any.myAddress.name"
         :test="any.mode === 'test'"
         @post="postAll()"
