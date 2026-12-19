@@ -23,14 +23,20 @@ export interface GazettePagePlan {
   heading?: boolean
   /** "And n more in the album", under the last photos. */
   more?: number
+  /** The words the person posting wrote for this household, before the places. */
+  afterword?: boolean
   places?: boolean
   closing?: boolean
 }
 
 export interface GazettePlan {
   pages: GazettePagePlan[]
+  /**
+   * The photo on the front page. Null with photos chosen when the greeting and
+   * the lead's caption leave it too little room: it then prints inside.
+   */
   leadId: string | null
-  /** Tallest the lead photo may be drawn, in inches, given its caption. */
+  /** Tallest the lead photo may be drawn, in inches, given its caption and the greeting. */
   leadMaxHeight: number
   placed: string[]
   /** Chosen photos that did not fit in the pages allowed. */
@@ -49,6 +55,12 @@ export const GAZETTE = {
   leadChars: 56,
   /** A lead caption longer than this is set in the text face, not the display face. */
   leadLongAt: 180,
+  /**
+   * Characters to a line of the greeting and the afterword, across the page.
+   * The display face at 14pt sets about 100; 80 still runs long for capitals
+   * and wide letters, without costing the lead photo the front page.
+   */
+  wordsChars: 80,
 } as const
 
 const LINE = 0.232
@@ -59,6 +71,11 @@ const CLOSING = 2.15
 const SECTION_GAP = 0.7
 // What page one has left under the panel and the masthead.
 const LEAD_SPACE = 4.3
+// Shortest the lead photo is drawn before it gives the front page up.
+const LEAD_MIN = 1.4
+// A line of the greeting or the afterword, in the display face.
+const WORDS_LINE = 0.26
+const GREETING_GAP = 0.24
 
 const wide = (char: string) => (char.codePointAt(0) ?? 0) > 0x2e7f
 const units = (word: string) =>
@@ -104,6 +121,14 @@ const placesHeight = (people: string[]) =>
         (sum, stops) => sum + 0.24 + LINE + wrappedLines(stops, GAZETTE.wideChars) * 0.21,
         0,
       )
+
+/** The greeting under the masthead, with the space above it. */
+const greetingHeight = (text: string) =>
+  text ? GREETING_GAP + wrappedLines(text, GAZETTE.wordsChars) * WORDS_LINE : 0
+
+/** The afterword's heading and its lines. */
+const afterwordHeight = (text: string) =>
+  text ? HEADING + wrappedLines(text, GAZETTE.wordsChars) * WORDS_LINE : 0
 
 interface Packed {
   columns: [string[], string[]]
@@ -158,31 +183,45 @@ export function layoutGazette(input: {
   maxPages: number
   /** Photos of the month that were not chosen, to say so under the last ones. */
   unchosen?: number
+  /** Words for this household at the top of the front page. */
+  greeting?: string
+  /** Words for this household on the back page. */
+  afterword?: string
 }): GazettePlan {
-  const lead = input.photos.find((photo) => photo.id === input.leadId) ?? input.photos[0] ?? null
+  const greeting = input.greeting?.trim() ?? ''
+  const afterword = input.afterword?.trim() ?? ''
+  const wanted = input.photos.find((photo) => photo.id === input.leadId) ?? input.photos[0] ?? null
+  const leadCaption = (photo: LayoutPhoto | null) =>
+    !photo?.caption
+      ? 0
+      : photo.caption.length > GAZETTE.leadLongAt
+        ? wrappedLines(photo.caption, GAZETTE.wideChars) * LINE
+        : wrappedLines(photo.caption, GAZETTE.leadChars) * 0.285
+  const room = LEAD_SPACE - greetingHeight(greeting) - leadCaption(wanted) - 0.4
+  // A long greeting with a long caption under the lead leaves no room for the
+  // photo: it prints inside with the others, and the greeting keeps the page.
+  const lead = room >= LEAD_MIN || !greeting ? wanted : null
+  const leadMaxHeight = Math.max(LEAD_MIN, room)
   const rest = input.photos.filter((photo) => photo.id !== lead?.id)
-  const leadLong = (lead?.caption?.length ?? 0) > GAZETTE.leadLongAt
-  const leadCaption = !lead?.caption
-    ? 0
-    : leadLong
-      ? wrappedLines(lead.caption, GAZETTE.wideChars) * LINE
-      : wrappedLines(lead.caption, GAZETTE.leadChars) * 0.285
-  const leadMaxHeight = Math.max(1.4, LEAD_SPACE - leadCaption - 0.4)
 
   // A page is always kept back for the places and the closing words.
   const photoPages = Math.max(0, input.maxPages - 2)
   let packed = pack(rest, photoPages)
 
+  // The afterword, then where people were, then the closing words.
+  const words = afterwordHeight(afterword)
+  const wordsBlock = words ? words + SECTION_GAP : 0
   // People whose places would run off a page of their own are not listed.
   let people = input.people.length
   while (
     people > 0 &&
-    placesHeight(input.people.slice(0, people)) + SECTION_GAP + CLOSING > GAZETTE.pageHeight
+    wordsBlock + placesHeight(input.people.slice(0, people)) + SECTION_GAP + CLOSING >
+      GAZETTE.pageHeight
   ) {
     people -= 1
   }
   const places = placesHeight(input.people.slice(0, people))
-  const tail = SECTION_GAP + places + (places ? SECTION_GAP : 0) + CLOSING
+  const tail = SECTION_GAP + wordsBlock + places + (places ? SECTION_GAP : 0) + CLOSING
 
   const spare = (page: Packed, index: number) =>
     GAZETTE.pageHeight - MORE - (index === 0 ? HEADING : 0) - Math.max(...page.used)
@@ -213,14 +252,21 @@ export function layoutGazette(input: {
       columns: page.columns,
       ...(index === 0 ? { heading: true } : {}),
       ...(final && more ? { more } : {}),
-      ...(final && merged ? { places: people > 0, closing: true } : {}),
+      ...(final && merged
+        ? { ...(afterword ? { afterword: true } : {}), places: people > 0, closing: true }
+        : {}),
     })
   })
-  // Last resort, and rare: the last words take two pages, or with no places to
-  // list, the back of the last sheet stays blank.
+  const said = afterword ? { afterword: true } : {}
+  // Last resort, and rare: the last words take two pages, or with nothing to
+  // put before them, the back of the last sheet stays blank.
   if (!merged && split)
-    pages.push(...(people > 0 ? [{ places: true }, { closing: true }] : [{ closing: true }, {}]))
-  else if (!merged) pages.push({ places: people > 0, closing: true })
+    pages.push(
+      ...(people > 0 || afterword
+        ? [{ ...said, places: people > 0 }, { closing: true }]
+        : [{ closing: true }, {}]),
+    )
+  else if (!merged) pages.push({ ...said, places: people > 0, closing: true })
   // No photo page to carry the line: say it with the closing words.
   if (more && packed.pages.length === 0) pages.at(-1)!.more = more
 

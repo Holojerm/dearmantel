@@ -3,9 +3,51 @@
 // posts for every room both run on this, so neither can do what the other
 // may not. Every step is the room's own route, with the server's checks.
 
-import { gazetteStops } from '../../shared/utils/gazette-copy'
+import { gazetteCaption, gazetteStops } from '../../shared/utils/gazette-copy'
 import { layoutGazette } from '../../shared/utils/gazette-layout'
-import type { GazettePageChoice, GazettePostView, ProofView } from '../../shared/utils/print-types'
+import type {
+  GazettePageChoice,
+  GazettePhotoEdits,
+  GazettePostView,
+  GazetteWords,
+  ProofView,
+} from '../../shared/utils/print-types'
+
+const NO_WORDS: GazetteWords = { greeting: '', afterword: '' }
+
+/**
+ * Two ways to put a copy together. Quickly is every photo of the month as the
+ * album has it, with a line under the masthead if they want one: a few
+ * minutes. The fuller one adds choosing the photos, changing what is written
+ * under each, and more words on the back. Choosing quickly again keeps the
+ * fuller work here, unprinted, so choosing it back brings it all back.
+ */
+export const gazetteStyleChoices = [
+  {
+    value: 'quick',
+    label: 'Quickly',
+    description:
+      'Every photo of the month, oldest first, with its caption and the day it was taken. Add a line at the top if you like.',
+  },
+  {
+    value: 'full',
+    label: 'As a fuller newsletter',
+    description:
+      'Choose the photos and their order, change what is written under each, and add a few words on the back.',
+  },
+] as const
+export type GazetteStyle = (typeof gazetteStyleChoices)[number]['value']
+
+/**
+ * What the person has written for this month's copies, kept in this tab so a
+ * reload or a second household does not lose it. Nothing of it is sent until
+ * a proof is made, and it is gone when the tab is closed.
+ */
+interface CopyDraft {
+  style: GazetteStyle
+  edits: GazettePhotoEdits
+  words: Record<string, GazetteWords>
+}
 
 /** Why a room's gazette cannot go now. */
 export type PrintRoomStop =
@@ -41,6 +83,41 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
   const chosen = ref(photos.value.map((photo) => photo.id))
   const leadId = ref<string | null>(null)
   const maxPages = ref<GazettePageChoice>(4)
+  /** Captions, days and names changed for this month's copies, by photo. */
+  const edits = ref<GazettePhotoEdits>({})
+  /** The words for each household, by the member it goes to. */
+  const wordsByRecipient = ref<Record<string, GazetteWords>>({})
+  const style = ref<GazetteStyle>('quick')
+
+  const draftKey = `dearmantel:gazette-copy:${familyId}:${issueId}`
+  onMounted(() => {
+    try {
+      const saved = sessionStorage.getItem(draftKey)
+      if (!saved) return
+      const draft = JSON.parse(saved) as Partial<CopyDraft>
+      if (draft.style === 'full') style.value = 'full'
+      if (draft.edits && typeof draft.edits === 'object') edits.value = draft.edits
+      if (draft.words && typeof draft.words === 'object') wordsByRecipient.value = draft.words
+    } catch {
+      // A draft that cannot be read is started again.
+    }
+  })
+  watch(
+    [style, edits, wordsByRecipient],
+    () => {
+      try {
+        const draft: CopyDraft = {
+          style: style.value,
+          edits: edits.value,
+          words: wordsByRecipient.value,
+        }
+        sessionStorage.setItem(draftKey, JSON.stringify(draft))
+      } catch {
+        // Storage full or turned off: the page still works, it just forgets.
+      }
+    },
+    { deep: true },
+  )
 
   const gone = (id: string) =>
     (view.value?.orders ?? []).some(
@@ -62,13 +139,46 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
     if (!recipient.value?.addressState) recipientId.value = firstToPost()
   })
 
+  /** The words on the copy for whoever it goes to now. Each household has its own. */
+  const words = computed<GazetteWords>({
+    get: () => wordsByRecipient.value[recipientId.value ?? ''] ?? NO_WORDS,
+    set: (value) => {
+      if (!recipientId.value) return
+      wordsByRecipient.value = { ...wordsByRecipient.value, [recipientId.value]: value }
+    },
+  })
+
+  /** What is printed: the fuller choices only when that way was chosen. */
+  const printing = computed(() => {
+    const full = style.value === 'full'
+    const photoIds = full ? chosen.value : photos.value.map((photo) => photo.id)
+    return {
+      photoIds,
+      leadId: full ? leadId.value : null,
+      // Only what is printed: a change to a photo left out stays here.
+      edits: full
+        ? Object.fromEntries(
+            photoIds.flatMap((id) => (edits.value[id] ? [[id, edits.value[id]]] : [])),
+          )
+        : {},
+      greeting: words.value.greeting,
+      afterword: full ? words.value.afterword : '',
+    }
+  })
+
   const plan = computed(() => {
     const byId = new Map(photos.value.map((photo) => [photo.id, photo]))
+    const { photoIds, edits: changed } = printing.value
     return layoutGazette({
-      photos: chosen.value.map((id) => byId.get(id)).filter((photo) => !!photo),
-      leadId: leadId.value,
+      photos: photoIds
+        .map((id) => byId.get(id))
+        .filter((photo) => !!photo)
+        .map((photo) => ({ ...photo, caption: gazetteCaption(photo, changed[photo.id]) })),
+      leadId: printing.value.leadId,
       people: (view.value?.issue.places ?? []).map((person) => gazetteStops(person.stops)),
       maxPages: maxPages.value,
+      greeting: printing.value.greeting,
+      afterword: printing.value.afterword,
     })
   })
   const size = computed(
@@ -83,9 +193,13 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
   const failure = ref<string | null>(null)
   // A proof is of one choice of photos for one person. Change either and it is
   // no longer what would be printed.
-  watch([chosen, leadId, maxPages, recipientId], () => {
-    proof.value = null
-  })
+  watch(
+    [printing, maxPages, recipientId],
+    () => {
+      proof.value = null
+    },
+    { deep: true },
+  )
   watch(proof, () => {
     proofRead.value = false
   })
@@ -123,8 +237,7 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
         proof.value = await $fetch<ProofView>(`${base}/gazette/${issueId}/proof`, {
           method: 'POST',
           body: {
-            photoIds: chosen.value,
-            leadId: leadId.value,
+            ...printing.value,
             recipientId: recipientId.value,
             maxPages: maxPages.value,
           },
@@ -183,6 +296,10 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
     chosen,
     leadId,
     maxPages,
+    style,
+    printing,
+    edits,
+    words,
     recipientId,
     recipient,
     plan,

@@ -39,6 +39,7 @@ const view = (row: RoomPhotoRow, uploaderName: string | null): RoomPhoto => ({
   uploaderName,
   width: row.width,
   height: row.height,
+  takenOn: row.takenOn,
   createdAt: row.createdAt.toISOString(),
 })
 
@@ -144,6 +145,8 @@ export interface NewRoomPhoto {
   height: number
   albumId?: string
   caption?: string
+  /** 'YYYY-MM-DD', the day the camera recorded, already checked. */
+  takenOn?: string
   /**
    * The browser's own name for this upload. Sent again (a retry, or a reply
    * that never arrived) it adds nothing: the photo already in is the answer.
@@ -224,6 +227,7 @@ export async function addRoomPhoto(
         width: input.width,
         height: input.height,
         caption: input.caption?.trim() || null,
+        takenOn: input.takenOn ?? null,
         createdAt: now,
       })
       .returning()
