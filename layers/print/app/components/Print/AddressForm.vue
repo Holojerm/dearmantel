@@ -83,6 +83,7 @@ const fill = (field: string) => `section-${props.section} ${field}`
           v-model="state.state"
           :items="states"
           placeholder="Choose"
+          :ui="{ placeholder: 'text-muted' }"
           :autocomplete="fill('address-level1')"
           size="lg"
           class="w-full"
