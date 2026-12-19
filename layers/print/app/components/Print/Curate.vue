@@ -182,7 +182,7 @@ const today = new Date().toISOString().slice(0, 10)
             variant="link"
             color="neutral"
             class="p-0"
-            :aria-label="`Change what is written under it: ${label(photo)}`"
+            :aria-label="`Change the caption: ${label(photo)}`"
             @click="editing = photo.id"
           >
             Change the caption

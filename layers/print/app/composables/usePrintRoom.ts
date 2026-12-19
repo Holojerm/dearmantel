@@ -193,13 +193,12 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
   const failure = ref<string | null>(null)
   // A proof is of one choice of photos for one person. Change either and it is
   // no longer what would be printed.
-  watch(
-    [printing, maxPages, recipientId],
-    () => {
-      proof.value = null
-    },
-    { deep: true },
-  )
+  // Compared as text, so a reload of the room's photos that prints the same
+  // thing keeps the proof: the computed is a new object on every reload.
+  const printingKey = computed(() => JSON.stringify(printing.value))
+  watch([printingKey, maxPages, recipientId], () => {
+    proof.value = null
+  })
   watch(proof, () => {
     proofRead.value = false
   })
