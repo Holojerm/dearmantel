@@ -36,7 +36,7 @@ export interface GazetteRecipient {
   addressState: string | null
 }
 
-/** A person's own address, as only that person is shown it. */
+/** A person's address whole, for them, or for a payer who typed it (`typed`). */
 export interface GazetteAddress {
   id: string
   name: string
@@ -45,13 +45,26 @@ export interface GazetteAddress {
   city: string
   state: string
   zip: string
+  /** True while someone else typed it and the person has not saved one themself. */
+  typedForThem: boolean
+}
+
+/**
+ * An address the payer may still set, because its member has not saved one
+ * themself. `address` is what this payer typed, or null when someone who paid
+ * before them did.
+ */
+export interface TypedGazetteAddress {
+  address: GazetteAddress | null
 }
 
 /** One household, as the person who pays for it sees it. */
 export interface GazetteHousehold {
   id: string
-  /** Who it is posted to. The payer sees their name and state, not the address. */
+  /** Who it is posted to, by name and state. */
   for: GazetteRecipient
+  /** Set until the member saves their own address. Null from then on. */
+  typed: TypedGazetteAddress | null
   state: GazetteHouseholdState
   /** The day the paid period ends. Null until the subscription reaches us. */
   until: string | null
@@ -128,7 +141,7 @@ export interface GazettePost {
    * started for: `gets` is true when one is already paid for them.
    */
   recipients: (GazetteRecipient & { id: string; gets: boolean; you: boolean })[]
-  /** This person's own address, which only they see. */
+  /** This person's own address. */
   myAddress: GazetteAddress | null
 }
 

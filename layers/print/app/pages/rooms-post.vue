@@ -160,7 +160,7 @@ useSeo({
     <WhoReads>
       Everyone in a family sees its room, and we could read it. A gazette you post is also read by
       the printer, Lob, which gets the address each goes to and yours. You see who each goes to and
-      their state; only they see their address.
+      their state here, not their address.
     </WhoReads>
 
     <p v-if="!rooms.length" class="font-serif text-lg text-toned">

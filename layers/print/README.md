@@ -8,12 +8,14 @@ Who pays for a household is the room's ([`layers/room/README.md`](../room/README
   one provider (`layers/print/server/utils/lob.ts`).
 - Each person's one postal address (`print-addresses.ts`), shared across their families: where
   a gazette paid for them goes, and the return address on one they post. The person types it,
-  or a family member paying for them does while they have none (`saveAddressFor`; a partial
-  unique index decides a race). Either way it is theirs: only they see it whole or change it,
-  everyone else is told the state (`gazetteAddressNote`), and Lob gets it to post. It is
+  or a family member about to pay for them does while they have none (`saveAddressFor`; a
+  partial unique index decides a race). "The payer should be able to set the address until the
+  member saves their own" (owner, 2026-12-19): `typed_by` names who typed it until then, and
+  whoever pays for that member may replace it, seeing it whole only if they typed it
+  (`typedAddresses`). Once the member saves one, only they see it whole or change it. Everyone else is told the state (`gazetteAddressNote`), and Lob gets it to post. It is
   deleted ninety days after it was last saved or posted with, unless a gazette is paid for
-  them (`gazetteRecipientsKept`): the one retention rule for addresses. The room reads states
-  and a person's own address through `registerGazetteAddressBook`, which this layer fills.
+  them (`gazetteRecipientsKept`): the one retention rule for addresses. The room reads states,
+  a person's own address and a payer's typed ones through `registerGazetteAddressBook`, which this layer fills.
 - The paginator the page and the server share (`layers/print/shared/utils/gazette-layout.ts`:
   US Letter, even page counts).
 - The proof, a PDF laid out by Cloudflare Browser Rendering's REST endpoint

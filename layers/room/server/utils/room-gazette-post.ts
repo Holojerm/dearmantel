@@ -146,14 +146,26 @@ const notEnded = or(
 /**
  * The members of a family who get the gazette by post now: a household for
  * them is paid for and has not ended. A second one for the same member is not
- * sold (the checkout route asks here).
+ * sold (the checkout route asks here). With `paidBy`, only those that person
+ * pays for.
  */
-export async function gazetteRecipients(db: RoomDb, familyId: string): Promise<string[]> {
+export async function gazetteRecipients(
+  db: RoomDb,
+  familyId: string,
+  paidBy?: string,
+): Promise<string[]> {
   const rows = await db
     .selectDistinct({ forUser: households.forUser })
     .from(households)
     .leftJoin(entitlements, eq(entitlements.billingRef, households.billingRef))
-    .where(and(eq(households.familyId, familyId), isNotNull(households.forUser), notEnded))
+    .where(
+      and(
+        eq(households.familyId, familyId),
+        isNotNull(households.forUser),
+        paidBy ? eq(households.paidBy, paidBy) : undefined,
+        notEnded,
+      ),
+    )
   return rows.map((row) => row.forUser!)
 }
 

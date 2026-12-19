@@ -1,15 +1,25 @@
 <script setup lang="ts">
-// The address a gazette goes to, typed by someone about to pay for another
-// member who has none on file (owner, 2026-12-05). Once saved it is that
-// member's own: they see it and can change it, and whoever typed it cannot
-// see it again, only its state.
+// The address a gazette goes to, for someone who pays, or is about to, for
+// another member who has not saved one themself. With none on file they type
+// it. Once they pay they can correct it, and see the one they typed, until the
+// member saves their own (owner, 2026-12-19); from then on this is not shown
+// and the member alone sees the address.
+import { addressLines } from '#layers/print/app/utils/address-lines'
 import type { PostalAddress } from '#layers/print/shared/utils/print-types'
 
-const props = defineProps<{ familyId: string; member: { id: string; name: string } }>()
+import type { TypedGazetteAddress } from '../../../shared/utils/room-gazette-post'
+
+const props = defineProps<{
+  familyId: string
+  member: { id: string; name: string }
+  /** The address on file, when there is one this person may still correct. */
+  typed?: TypedGazetteAddress | null
+}>()
 const emit = defineEmits<{ saved: [] }>()
 
 const busy = ref(false)
 const failure = ref<string | null>(null)
+const correcting = ref(false)
 
 async function save(address: PostalAddress) {
   busy.value = true
@@ -19,6 +29,7 @@ async function save(address: PostalAddress) {
       method: 'POST',
       body: address,
     })
+    correcting.value = false
     emit('saved')
   } catch (caught) {
     failure.value = apiErrorMessage(caught, 'That did not work. Try again.')
@@ -30,22 +41,44 @@ async function save(address: PostalAddress) {
 
 <template>
   <div class="flex flex-col gap-4">
-    <p class="text-toned">
+    <template v-if="typed">
+      <p v-if="typed.address" class="text-default">
+        <span class="text-highlighted">{{ typed.address.name }}</span>
+        <br />
+        {{ addressLines(typed.address) }}
+      </p>
+      <p v-else class="text-toned">
+        Someone else typed this address for {{ member.name }}, so you see only the state it is in.
+      </p>
+      <UButton
+        v-if="!correcting"
+        variant="link"
+        color="neutral"
+        class="self-start p-0"
+        @click="correcting = true"
+      >
+        {{ typed.address ? 'Correct the address' : 'Type another address' }}
+      </UButton>
+    </template>
+    <p v-else class="text-toned">
       {{ member.name }} has no address on file. Add the one the gazette goes to, in the United
       States. The printer checks it with the post office first.
     </p>
-    <WhoReads>
-      Once it is saved it is {{ member.name }}'s own address: they see it and can change it, and you
-      cannot. You, and everyone else in the family, see only the state it is in. Lob, the printer,
-      gets it to post the gazette.
-    </WhoReads>
     <UAlert v-if="failure" color="error" variant="subtle" :description="failure" />
     <PrintAddressForm
+      v-if="!typed || correcting"
       name-label="Their name, as it goes on the envelope"
       :submit-label="`Save ${member.name}'s address`"
       :section="`member-${member.id}`"
+      :address="typed?.address"
       :busy="busy"
       @submit="save"
     />
+    <WhoReads>
+      {{ member.name }} sees this address and can change it. While you pay for their gazette, you
+      see the one you typed and can correct it, until {{ member.name }} saves one themself: then
+      only they see it. Everyone else in the family sees the state it is in. Lob, the printer, gets
+      it to post the gazette.
+    </WhoReads>
   </div>
 </template>

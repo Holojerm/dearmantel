@@ -1,11 +1,16 @@
 // Where the room learns about people's postal addresses without holding them.
 // Each person has one saved address, kept by layers/print, which registers
-// here from its plugin. The room asks two things: the state each person's
-// address is in, which anyone in the family may be told, and a person's own
-// address, which only that person is shown. Nothing here hands one person
-// another's address.
+// here from its plugin. The room asks three things: the state each person's
+// address is in, which anyone in the family may be told; a person's own
+// address, for that person; and the addresses a payer may still set, for that
+// payer, until the member saves one themself (owner, 2026-12-19). Nothing else
+// hands one person another's address.
 
-import type { GazetteAddress, GazetteRecipient } from '../../shared/utils/room-gazette-post'
+import type {
+  GazetteAddress,
+  GazetteRecipient,
+  TypedGazetteAddress,
+} from '../../shared/utils/room-gazette-post'
 import type { RoomDb } from './room-families'
 
 export interface GazetteAddressBook {
@@ -13,6 +18,11 @@ export interface GazetteAddressBook {
   states(db: RoomDb, userIds: string[]): Promise<Map<string, string>>
   /** A person's own address, for that person's eyes only. */
   own(db: RoomDb, userId: string): Promise<GazetteAddress | null>
+  /** The addresses a payer may still set in a family, by member. For that payer's eyes only. */
+  typed(
+    db: RoomDb,
+    payer: { familyId: string; userId: string },
+  ): Promise<Map<string, TypedGazetteAddress>>
 }
 
 let book: GazetteAddressBook | null = null
@@ -27,6 +37,12 @@ export const gazetteAddressStates = (db: RoomDb, userIds: string[]) =>
 
 export const ownGazetteAddress = (db: RoomDb, userId: string) =>
   book ? book.own(db, userId) : Promise.resolve(null)
+
+export const typedGazetteAddresses = (
+  db: RoomDb,
+  payer: { familyId: string; userId: string },
+): Promise<Map<string, TypedGazetteAddress>> =>
+  book ? book.typed(db, payer) : Promise.resolve(new Map())
 
 /** Who a household is for when that person has left the family or Dear Mantel. */
 export const GAZETTE_LEFT = 'Someone no longer in the family'

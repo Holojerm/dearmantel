@@ -37,8 +37,8 @@ import { GAZETTE_HOUSEHOLD_KEPT_DAYS } from '../../../shared/utils/room-gazette-
       <strong class="text-highlighted">The gazette by post.</strong> One person in a family can pay
       to have the gazette printed and posted to someone in the family, themself or another member.
       It goes to that person's own address, which they keep with us; if they have none, whoever pays
-      can add one, and it becomes theirs to see, change or remove. Only they are shown their
-      address. Everyone else in the family, whoever pays included, sees their name, the state the
+      can add one, and sees it and can correct it until that person saves an address themself. From
+      then on only they are shown it. Everyone else in the family sees their name, the state the
       address is in and who pays, so that one of them can take over paying. Stripe takes the payment
       and asks the person paying for their card and billing address, from which it works out the
       tax; it is never given the address the gazette goes to, and we never see the card. We keep who

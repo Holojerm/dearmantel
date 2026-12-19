@@ -2,10 +2,10 @@
 // Paying for a household's gazette: who in the family it is posted to, a
 // month or a year, and whether it renews. A household is a member, and it goes
 // to their own saved address: one without one on file gets one here first,
-// which becomes theirs. Renewal starts ticked (owner, 2026-12-05: a monthly
-// paper that stops after one issue is not what anyone bought), says what is
-// charged and when, and one click here turns it off before paying. The card is
-// asked for on Stripe's page, never here.
+// which the payer can correct until they save one themself. Renewal starts
+// ticked (owner, 2026-12-05: a monthly paper that stops after one issue is not
+// what anyone bought), says what is charged and when, and one click here turns
+// it off before paying. The card is asked for on Stripe's page, never here.
 import {
   gazetteAddressNote,
   gazettePrice,
@@ -125,11 +125,13 @@ async function pay() {
         "
       />
       <WhoReads>
-        It is posted to {{ chosen.you ? 'your' : `${chosen.name}'s` }} own address, which only
-        {{ chosen.you ? 'you see' : 'they see' }}; if
-        {{ chosen.you ? 'you change' : 'they change' }}
-        it, the next one goes to the new one. Stripe takes the payment and asks for your card and
-        billing address on its own page, and works out the tax from those.
+        It is posted to the address on file for {{ chosen.you ? 'you' : chosen.name }}.
+        <template v-if="!chosen.you">
+          If you typed it, you see it and can correct it once you have paid, until
+          {{ chosen.name }} saves one themself. One they saved, only they see.
+        </template>
+        If it changes, the next gazette goes to the new one. Stripe takes the payment and asks for
+        your card and billing address on its own page, and works out the tax from those.
       </WhoReads>
       <UAlert v-if="failure" color="error" variant="subtle" :description="failure" />
       <UButton type="submit" class="self-start" :loading="busy">Pay for the gazette</UButton>

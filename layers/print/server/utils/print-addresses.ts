@@ -1,14 +1,21 @@
 // Each person's one postal address (owner, 2026-12-05). It is where a gazette
 // paid for them is posted, and the return address on a gazette they post.
-// The person may type it, or someone in their family who pays for their
-// gazette may, but only while they have none: once saved it is theirs, and
-// only they see it whole or change it. Everyone else is told their state,
-// and the printer gets it to post. Each is checked with the printer before it
-// is saved, and stored the way the post office spells it.
+// The person may type it, or someone in their family may, to pay for their
+// gazette, while they have none.
+//
+// "The payer should be able to set the address until the member saves their
+// own" (owner, 2026-12-19). So `typed_by` names who typed it until the person
+// saves one themself. While it is set, whoever pays for that person's gazette
+// may replace the address, and sees it whole if they are the one who typed
+// it. Once it is null only the person sees the address or changes it. Everyone
+// else is told the state, and the printer gets it to post. Each is checked with
+// the printer before it is saved, and stored the way the post office spells it.
 
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
+import type { TypedGazetteAddress } from '#layers/room/shared/utils/room-gazette-post'
+import { gazetteRecipients } from '#layers/room/server/utils/room-gazette-post'
 import type { ExtensionDb } from '#server/utils/extensions'
 
 import type { PostalAddress, SavedAddress } from '../../shared/utils/print-types'
@@ -23,7 +30,11 @@ export const addressView = (row: PrintAddressRow): SavedAddress => ({
   city: row.city,
   state: row.state,
   zip: row.zip,
+  typedForThem: row.typedBy !== null,
 })
+
+/** Stands in `typed_by` for someone who has deleted their account. */
+export const TYPED_BY_GONE = 'gone'
 
 // The rows that are a person's address. Old `household` rows are not.
 const personal = eq(tables.printAddresses.kind, 'return')
@@ -37,7 +48,7 @@ export async function addressKey(familyId: string, address: PostalAddress): Prom
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-/** A person's own address. Only for them, and for the printer. */
+/** A person's address. For them and the printer; a payer's view is `typedAddresses`. */
 export async function findAddress(db: ExtensionDb, userId: string) {
   const { printAddresses } = tables
   const [row] = await db
@@ -65,7 +76,7 @@ export async function addressStates(
 export type AddressRefusal = { status: Exclude<AddressCheck['status'], 'deliverable'> | 'has-one' }
 export type SaveAddressResult = { status: 'saved'; address: SavedAddress } | AddressRefusal
 
-/** A person saves their own address; saving another replaces it. */
+/** A person saves their own address, replacing any there is. It is theirs alone from then on. */
 export async function saveOwnAddress(
   db: ExtensionDb,
   provider: PrintProvider,
@@ -79,7 +90,7 @@ export async function saveOwnAddress(
   const [row] = current
     ? await db
         .update(printAddresses)
-        .set(check.address)
+        .set({ ...check.address, typedBy: null })
         .where(eq(printAddresses.id, current.id))
         .returning()
     : await db
@@ -89,29 +100,74 @@ export async function saveOwnAddress(
   return { status: 'saved', address: addressView(row!) }
 }
 
+/** Someone in a family, as the payer of a member's gazette or about to be. */
+export interface AddressPayer {
+  familyId: string
+  userId: string
+}
+
 /**
- * Someone in the family saves an address for a member who has none, to pay
- * for their gazette. It becomes the member's own. The one who typed it is
- * answered with the state alone, so a later change by the member never
- * reaches them, and `has-one` when the member has an address already: that
- * one stands, and is not shown.
+ * Someone in the family saves the address of a member who has none, to pay
+ * for their gazette, or replaces one the member has not saved themself while
+ * paying for it. They are answered with the state, and `has-one` when the
+ * address there is not theirs to set: it stands, and is not shown.
  */
 export async function saveAddressFor(
   db: ExtensionDb,
   provider: PrintProvider,
+  payer: AddressPayer,
   memberId: string,
   input: PostalAddress,
 ): Promise<{ status: 'saved'; state: string } | AddressRefusal> {
-  if (await findAddress(db, memberId)) return { status: 'has-one' }
+  const { printAddresses } = tables
+  const current = await findAddress(db, memberId)
+  if (current) {
+    const paidFor = await gazetteRecipients(db, payer.familyId, payer.userId)
+    if (!current.typedBy || !paidFor.includes(memberId)) return { status: 'has-one' }
+  }
   const check = await provider.verifyAddress(input)
   if (check.status !== 'deliverable') return { status: check.status }
-  // The unique index decides a race with the member, or another payer.
-  const inserted = await db
-    .insert(tables.printAddresses)
-    .values({ userId: memberId, kind: 'return', ...check.address })
-    .onConflictDoNothing()
-    .returning({ state: tables.printAddresses.state })
-  return inserted[0] ? { status: 'saved', state: inserted[0].state } : { status: 'has-one' }
+  const values = { ...check.address, typedBy: payer.userId }
+  // The member may have saved their own while the printer was asked: the
+  // `typed_by` condition, or the unique index, leaves theirs alone.
+  const [row] = current
+    ? await db
+        .update(printAddresses)
+        .set(values)
+        .where(and(eq(printAddresses.id, current.id), isNotNull(printAddresses.typedBy)))
+        .returning({ state: printAddresses.state })
+    : await db
+        .insert(printAddresses)
+        .values({ userId: memberId, kind: 'return', ...values })
+        .onConflictDoNothing()
+        .returning({ state: printAddresses.state })
+  return row ? { status: 'saved', state: row.state } : { status: 'has-one' }
+}
+
+/**
+ * The addresses a payer may still set, by member: those of the members they
+ * pay for in this family who have not saved one themself. Each comes whole if
+ * this payer typed it, and as null if someone who paid before them did.
+ */
+export async function typedAddresses(
+  db: ExtensionDb,
+  payer: AddressPayer,
+): Promise<Map<string, TypedGazetteAddress>> {
+  const paidFor = await gazetteRecipients(db, payer.familyId, payer.userId)
+  if (!paidFor.length) return new Map()
+  const { printAddresses } = tables
+  const rows = await db
+    .select()
+    .from(printAddresses)
+    .where(
+      and(inArray(printAddresses.userId, paidFor), personal, isNotNull(printAddresses.typedBy)),
+    )
+  return new Map(
+    rows.map((row) => [
+      row.userId,
+      { address: row.typedBy === payer.userId ? addressView(row) : null },
+    ]),
+  )
 }
 
 /** Removes the person's own address. What was posted to it stays posted. */

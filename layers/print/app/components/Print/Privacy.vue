@@ -19,12 +19,13 @@
     <p>
       <strong class="text-highlighted">Addresses.</strong> Each person keeps one address with us: it
       is where a gazette paid for them goes, and the return address on one they post. You may type
-      yours, or someone in your family who pays for your gazette may, when you have none; either way
-      it is yours, and only you can see it or change it. The rest of the family, whoever pays
-      included, sees only the state it is in. We check each one with the post office through Lob,
-      and Lob gets it when a gazette is posted to you or from you. Your address is deleted when you
-      remove it, when you delete your account, and ninety days after it was last saved or posted
-      with, unless a gazette by post is paid for you and has not ended.
+      yours, or someone in your family who pays for your gazette may, when you have none. You can
+      change or remove one typed for you at any time. Until you save an address yourself, whoever
+      pays can see the one they typed and correct it; from then on only you can see it or change it.
+      The rest of the family sees only the state it is in. We check each one with the post office
+      through Lob, and Lob gets it when a gazette is posted to you or from you. Your address is
+      deleted when you remove it, when you delete your account, and ninety days after it was last
+      saved or posted with, unless a gazette by post is paid for you and has not ended.
     </p>
     <p>
       <strong class="text-highlighted">The proof and the record.</strong> The proof is a file with

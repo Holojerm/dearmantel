@@ -1,9 +1,9 @@
-// POST /api/print/<family>/members/<member>/address — someone about to pay
-// for a member's gazette saves the address it goes to, because the member has
-// none (owner, 2026-12-05). It becomes the member's own: they see it and can
-// change it, and whoever pays for them later uses it. Refused once they have
-// one, so it cannot be used to change or learn an address. The answer is the
-// state alone, which is all anyone but the member is told.
+// POST /api/print/<family>/members/<member>/address — the address a member's
+// gazette goes to, typed by someone else in the family: by anyone about to pay
+// for a member who has none (owner, 2026-12-05), and again by whoever pays for
+// them, to correct it, until the member saves one themself (owner, 2026-12-19).
+// Refused otherwise, so it cannot be used to change or learn an address that is
+// the member's own. The answer is the state alone.
 
 import { db } from '@nuxthub/db'
 
@@ -31,7 +31,9 @@ export default defineEventHandler(async (event) => {
     identifier: user.id,
   })
   const input = await readValidatedBody(event, postalAddressSchema.parse)
-  const { state } = await refuseAddress(() => saveAddressFor(db, provider, member, input))
+  const { state } = await refuseAddress(() =>
+    saveAddressFor(db, provider, { familyId: family.id, userId: user.id }, member, input),
+  )
   setResponseStatus(event, 201)
   return { state }
 })

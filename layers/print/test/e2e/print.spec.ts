@@ -1,6 +1,6 @@
 // Posting a gazette, in Chromium, as far as a browser can go without a
-// printer: a member adds an address for another who has none, which becomes
-// theirs to change and is never shown back to anyone else; a member who may
+// printer: a member adds an address for another who has none, sees and corrects
+// it once they pay, and neither once the other has saved their own; a member who may
 // post finds the page from last month's gazette, sees every photo chosen,
 // sees who it goes to ticked, by name and state, adds their own address, and is
 // told plainly when the proof cannot be made. Then, with the renderer and the
@@ -17,6 +17,7 @@ import {
   CHICAGO,
   OAKLAND,
   openProof,
+  payFor,
   read,
   standInPrinter,
   typeAddress,
@@ -71,29 +72,43 @@ test('a gazette on paper: found, quick by default, addressed, and honest without
   expect(refused.status()).toBe(403)
 
   // Bob has no address on file, so Ann, about to pay for his gazette, adds
-  // one. It is his from then on: she is told the state, and cannot type over it.
+  // one. Until she pays she is told the state, and cannot type over it.
   const forBob = `/api/print/${familyId}/members/${bobs.user.id}/address`
-  const added = await ann.request.post(forBob, {
-    data: { name: 'Bob Tester', ...CHICAGO },
-    headers: fetchy,
-  })
+  const typeForBob = (where: typeof CHICAGO) =>
+    ann.request.post(forBob, { data: { name: 'Bob Tester', ...where }, headers: fetchy })
+  const added = await typeForBob({ ...CHICAGO, line1: '2481 N Burling St' })
   expect(added.status()).toBe(201)
   expect(await added.json()).toEqual({ state: 'IL' })
-  const again = await ann.request.post(forBob, {
-    data: { name: 'Bob Tester', ...OAKLAND },
-    headers: fetchy,
-  })
-  expect(again.status()).toBe(409)
+  expect((await typeForBob(OAKLAND)).status()).toBe(409)
 
-  // Bob sees it as his own on the gazette page, and moves.
+  // Paying, she sees the one she typed and corrects it.
+  payFor(familyId, session.user.email, bobs.user.id)
+  await open(ann, `/room/${familyId}/gazette/post`)
+  const paid = ann.getByRole('region', { name: 'The household you pay for' })
+  await expect(paid.getByText('2481 N Burling St')).toBeVisible()
+  await paid.getByRole('button', { name: 'Correct the address' }).click()
+  await expect(paid.getByLabel('ZIP code')).toHaveValue(CHICAGO.zip)
+  expect(await scanPage(ann)).toEqual([])
+  await paid.getByLabel('Street address').fill(CHICAGO.line1)
+  await paid.getByRole('button', { name: "Save Bob Tester's address" }).click()
+  await expect(paid.getByText(CHICAGO.line1)).toBeVisible()
+
+  // Bob sees it, told that it was typed for him, and moves. It is his alone now.
   await open(bob, `/room/${familyId}/gazette/post`)
   const his = bob.getByRole('region', { name: 'Your address' })
   await expect(his.getByText(CHICAGO.line1)).toBeVisible()
+  await expect(his.getByRole('button', { name: 'Save it as your address' })).toBeVisible()
+  expect(await scanPage(bob)).toEqual([])
   await his.getByRole('button', { name: 'Change your address' }).click()
   await typeAddress(bob, his, ['Your name', 'Bob Tester'], OAKLAND, 'California')
   await his.getByRole('button', { name: 'Save your address' }).click()
   await expect(his.getByText(OAKLAND.line1)).toBeVisible()
+  await expect(his.getByText('Only you see your address.')).toBeVisible()
   expect(await scanPage(bob)).toEqual([])
+  expect((await typeForBob(CHICAGO)).status()).toBe(409)
+  await reload(ann)
+  await expect(paid.getByText('address on file, California')).toBeVisible()
+  await expect(paid.getByRole('button', { name: 'Correct the address' })).toHaveCount(0)
 
   write("UPDATE users SET role = 'admin' WHERE email = ?", [session.user.email])
 
@@ -102,7 +117,7 @@ test('a gazette on paper: found, quick by default, addressed, and honest without
   await ann.waitForURL(`**/room/${familyId}/post/${issueId}`)
   await expect(ann.getByRole('heading', { name: /^Post the gazette, / })).toBeVisible()
   await expect(ann.getByText('The printer is in test mode.')).toBeVisible()
-  await expect(ann.getByText('only they see their address.')).toBeVisible()
+  await expect(ann.getByText('their state here, not their address.')).toBeVisible()
 
   // Doing nothing is a choice: the one photo is in, and leads.
   await expect(ann.getByRole('radio', { name: /^Quickly/ })).toBeChecked()

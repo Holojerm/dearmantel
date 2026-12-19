@@ -40,13 +40,17 @@ export const printAddresses = sqliteTable(
     city: text('city').notNull(),
     state: text('state').notNull(),
     zip: text('zip').notNull(),
+    // Who typed it, when that was someone paying for this person's gazette and
+    // this person has not saved one themself since. Null: the person's own.
+    // See print-addresses.ts for who may read and replace it.
+    typedBy: text('typed_by'),
     // Last time a gazette was posted with it. Null until the first.
     usedAt: integer('used_at', { mode: 'timestamp' }),
     ...timestamps,
   },
   (table) => [
     index('print_addresses_user_idx').on(table.userId, table.kind),
-    // One address a person: a payer can add one only where there is none.
+    // One address a person, whoever typed it.
     uniqueIndex('print_addresses_person_idx')
       .on(table.userId)
       .where(sql`${table.kind} = 'return'`),
