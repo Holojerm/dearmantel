@@ -258,6 +258,11 @@ NUXT_PUBLIC_STRIPE_PRICE_YEARLY = ""
 # Empty = a further household pays the two prices above.
 NUXT_PUBLIC_STRIPE_PRICE_MONTHLY_FURTHER = ""
 NUXT_PUBLIC_STRIPE_PRICE_YEARLY_FURTHER = ""
+# The day a photo was taken, read from the camera's record at upload, in the
+# room's photo viewer and its gazette (layers/room). "false" = only the day it
+# was added shows. The day is kept either way, so turning it on dates photos
+# already added.
+NUXT_PUBLIC_ROOM_PHOTO_DATES = "false"
 
 # Printing and posting the gazette (layers/print). The account whose Browser Rendering lays out
 # the PDF: this one. It goes with the secret NUXT_PRINT_RENDER_TOKEN; the

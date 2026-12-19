@@ -144,6 +144,7 @@ async function issueOf(
         uploaderName,
         width: photo.width,
         height: photo.height,
+        takenOn: photo.takenOn,
         createdAt: photo.createdAt.toISOString(),
       })
     }
