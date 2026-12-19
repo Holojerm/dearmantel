@@ -82,6 +82,30 @@ export async function householdsPosted(
   )
 }
 
+/**
+ * The members this issue has gone to, whoever posted it, so nobody is offered
+ * a second copy for them. Who posted it is not said.
+ */
+export async function recipientsPosted(
+  db: ExtensionDb,
+  familyId: string,
+  issueId: string,
+): Promise<string[]> {
+  const { printOrders } = tables
+  const rows = await db
+    .selectDistinct({ recipientId: printOrders.recipientId })
+    .from(printOrders)
+    .where(
+      and(
+        eq(printOrders.familyId, familyId),
+        eq(printOrders.issueId, issueId),
+        isNotNull(printOrders.addressKey),
+        isNotNull(printOrders.recipientId),
+      ),
+    )
+  return rows.map((row) => row.recipientId!)
+}
+
 export async function findOrder(db: ExtensionDb, userId: string, familyId: string, id: string) {
   const { printOrders } = tables
   const [row] = await db

@@ -103,3 +103,75 @@ export async function addPhoto(
   }
   return Promise.all(posted.map(async (response) => (await response).status()))
 }
+
+export type PrinterAnswer = 'posted' | 'refused' | 'answer-lost'
+export const UNREACHABLE = 'The printer could not be reached. Nothing was posted. Try again.'
+
+/** Stands in for the renderer and the printer. Returns what was asked of them. */
+export async function standInPrinter(
+  page: Page,
+  userId: string,
+  answers: Record<string, PrinterAnswer[]> = {},
+) {
+  const asked = { proofs: [] as string[], posts: [] as string[] }
+  const now = () => Math.floor(Date.now() / 1000)
+
+  await page.route('**/api/print/*/gazette/*/proof', (route) =>
+    standInAnswer(route, () => {
+      const [, familyId, issueId] = /print\/([^/]+)\/gazette\/([^/]+)\/proof/.exec(
+        route.request().url(),
+      )!
+      const { recipientId } = route.request().postDataJSON() as { recipientId: string }
+      const orderId = crypto.randomUUID()
+      asked.proofs.push(familyId!)
+      // One proof at a time for each household: making another replaces its last.
+      write(
+        "DELETE FROM print_orders WHERE user_id = ? AND family_id = ? AND issue_id = ? AND recipient_id = ? AND status = 'proof'",
+        [userId, familyId!, issueId!, recipientId],
+      )
+      write(
+        `INSERT INTO print_orders (id, family_id, issue_id, user_id, recipient_id, proof_key,
+           page_count, status, provider, live, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 2, 'proof', 'lob', 0, ?, ?)`,
+        [
+          orderId,
+          familyId!,
+          issueId!,
+          userId,
+          recipientId,
+          `print/e2e/${orderId}.pdf`,
+          now(),
+          now(),
+        ],
+      )
+      return { json: { orderId, pageCount: 2, leftOut: [] } }
+    }),
+  )
+
+  await page.route('**/api/print/*/orders/*/post', (route) =>
+    standInAnswer(route, () => {
+      const [, familyId, orderId] = /print\/([^/]+)\/orders\/([^/]+)\/post/.exec(
+        route.request().url(),
+      )!
+      asked.posts.push(familyId!)
+      const answer = answers[familyId!]?.shift() ?? 'posted'
+      if (answer !== 'refused') {
+        // The claim a hand-off makes: a proof becomes a copy with the printer, once.
+        write(
+          `UPDATE print_orders SET status = 'printing', address_key = ?, proof_key = NULL,
+             sent_at = ?, updated_at = ? WHERE id = ? AND status = 'proof'`,
+          [`e2e-${orderId}`, now(), now(), orderId!],
+        )
+      }
+      if (answer === 'posted') return { json: { posted: true } }
+      return { status: 502, json: { statusCode: 502, message: UNREACHABLE } }
+    }),
+  )
+  return asked
+}
+
+export async function openProof(page: Page, copy: string) {
+  const popup = page.waitForEvent('popup')
+  await page.getByRole('link', { name: `Open the proof: ${copy}` }).click()
+  await (await popup).close()
+}

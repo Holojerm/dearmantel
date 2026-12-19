@@ -3,6 +3,7 @@
 // front page, and more on the back. Each household has its own, so the copy
 // for Grandma can say something the copy for an aunt does not. Both can stay
 // empty. Put together quickly, it is only the line at the top.
+import type { GazettePlan } from '../../../shared/utils/gazette-layout'
 import {
   GAZETTE_AFTERWORD_MAX,
   GAZETTE_GREETING_MAX,
@@ -16,6 +17,9 @@ const props = defineProps<{
   sub?: boolean
   /** Put together quickly: only the line at the top. */
   quick?: boolean
+  /** This copy as it would be laid out, and the same without its words. */
+  plan: GazettePlan
+  plain: GazettePlan
 }>()
 const words = defineModel<GazetteWords>({ required: true })
 
@@ -24,6 +28,9 @@ const set = (part: keyof GazetteWords, value: unknown) => {
   words.value = { ...words.value, [part]: String(value ?? '') }
 }
 const left = (text: string, max: number) => max - text.length
+/** Photos these words push out of this copy. */
+const pushed = computed(() => props.plan.leftOut.length - props.plain.leftOut.length)
+const leadMoved = computed(() => props.plan.placed.length > 0 && !props.plan.leadId)
 </script>
 
 <template>
@@ -77,5 +84,15 @@ const left = (text: string, max: number) => max - text.length
         @update:model-value="set('afterword', $event)"
       />
     </UFormField>
+    <p class="text-default empty:hidden" aria-live="polite">
+      <template v-if="pushed > 0">
+        With these words, {{ printCount(pushed, 'photo fewer fits', 'photos fewer fit') }} in this
+        copy.
+      </template>
+      <template v-if="leadMoved">
+        With the words on the front page, its photo has no room there and prints inside with the
+        others. Shorten the words or that photo's caption to bring it back.
+      </template>
+    </p>
   </component>
 </template>

@@ -1,15 +1,18 @@
-// One room's gazette on its way to paper: what is chosen, who it goes to, the
-// proof, and the hand-off. The room's own posting page and the page that
-// posts for every room both run on this, so neither can do what the other
-// may not. Every step is the room's own route, with the server's checks.
+// One room's gazette on its way to paper: what is chosen, the households
+// ticked to get it, a proof of each one's copy, and the hand-off. No address
+// is typed or shown here: a copy goes to the address on file. The room's own
+// posting page and the page that posts for every room both run on this, so
+// neither can do what the other may not. Every step is the room's own route,
+// with the server's checks.
 
 import { gazetteCaption, gazetteStops } from '../../shared/utils/gazette-copy'
-import { layoutGazette } from '../../shared/utils/gazette-layout'
+import { layoutGazette, type GazettePlan } from '../../shared/utils/gazette-layout'
 import type {
   GazettePageChoice,
   GazettePhotoEdits,
   GazettePostView,
   GazetteWords,
+  PostRecipient,
   ProofView,
 } from '../../shared/utils/print-types'
 
@@ -40,13 +43,27 @@ export type GazetteStyle = (typeof gazetteStyleChoices)[number]['value']
 
 /**
  * What the person has written for this month's copies, kept in this tab so a
- * reload or a second household does not lose it. Nothing of it is sent until
+ * reload does not lose it. Nothing of it is sent until
  * a proof is made, and it is gone when the tab is closed.
  */
 interface CopyDraft {
   style: GazetteStyle
   edits: GazettePhotoEdits
   words: Record<string, GazetteWords>
+  /** The members unticked: everyone it can go to is ticked until they are not. */
+  without: string[]
+}
+
+/** One household's copy: what it prints, and how far it has got. */
+export interface GazetteCopy {
+  recipient: PostRecipient
+  words: GazetteWords
+  plan: GazettePlan
+  proof: ProofView | null
+  /** True once the person has opened the proof. A copy is posted only then. */
+  proofRead: boolean
+  step: 'proof' | 'post' | null
+  failure: string | null
 }
 
 /** Why a room's gazette cannot go now. */
@@ -88,6 +105,7 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
   /** The words for each household, by the member it goes to. */
   const wordsByRecipient = ref<Record<string, GazetteWords>>({})
   const style = ref<GazetteStyle>('quick')
+  const without = ref<string[]>([])
 
   const draftKey = `dearmantel:gazette-copy:${familyId}:${issueId}`
   onMounted(() => {
@@ -98,18 +116,20 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
       if (draft.style === 'full') style.value = 'full'
       if (draft.edits && typeof draft.edits === 'object') edits.value = draft.edits
       if (draft.words && typeof draft.words === 'object') wordsByRecipient.value = draft.words
+      if (Array.isArray(draft.without)) without.value = draft.without
     } catch {
       // A draft that cannot be read is started again.
     }
   })
   watch(
-    [style, edits, wordsByRecipient],
+    [style, edits, wordsByRecipient, without],
     () => {
       try {
         const draft: CopyDraft = {
           style: style.value,
           edits: edits.value,
           words: wordsByRecipient.value,
+          without: without.value,
         }
         sessionStorage.setItem(draftKey, JSON.stringify(draft))
       } catch {
@@ -119,36 +139,30 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
     { deep: true },
   )
 
-  const gone = (id: string) =>
-    (view.value?.orders ?? []).some(
-      (order) => order.recipientId === id && order.status !== 'stopped',
-    )
-  // Who it goes to: a member, posted to at their own address, which this page
-  // never holds. It starts on the first with an address this issue has not
-  // gone to, so a second visit starts on what is left to do.
-  function firstToPost() {
-    const recipients = (view.value?.recipients ?? []).filter((person) => person.addressState)
-    return (recipients.find((person) => !gone(person.id)) ?? recipients[0])?.id ?? null
-  }
-  const recipientId = ref<string | null>(firstToPost())
-  const recipient = computed(
-    () => view.value?.recipients.find((person) => person.id === recipientId.value) ?? null,
+  // Who it can still go to: a member with an address on file whom this issue
+  // has not gone to, whoever in the family posted it.
+  const left = computed(() =>
+    (view.value?.recipients ?? []).filter(
+      (person) => person.addressState && !view.value?.postedTo.includes(person.id),
+    ),
   )
-  // An address added since (the person's own, say) makes someone choosable.
-  watch(view, () => {
-    if (!recipient.value?.addressState) recipientId.value = firstToPost()
-  })
-
-  /** The words on the copy for whoever it goes to now. Each household has its own. */
-  const words = computed<GazetteWords>({
-    get: () => wordsByRecipient.value[recipientId.value ?? ''] ?? NO_WORDS,
-    set: (value) => {
-      if (!recipientId.value) return
-      wordsByRecipient.value = { ...wordsByRecipient.value, [recipientId.value]: value }
+  /** How many more households the family may post this issue to. */
+  const places = computed(() =>
+    view.value ? Math.max(0, view.value.limit - view.value.posted) : 0,
+  )
+  /** The members ticked: all of them to begin with, as far as the places go. */
+  const recipientIds = computed<string[]>({
+    get: () =>
+      left.value
+        .map((person) => person.id)
+        .filter((id) => !without.value.includes(id))
+        .slice(0, places.value),
+    set: (ids) => {
+      without.value = left.value.map((person) => person.id).filter((id) => !ids.includes(id))
     },
   })
 
-  /** What is printed: the fuller choices only when that way was chosen. */
+  /** What every copy prints: the fuller choices only when that way was chosen. */
   const printing = computed(() => {
     const full = style.value === 'full'
     const photoIds = full ? chosen.value : photos.value.map((photo) => photo.id)
@@ -161,12 +175,19 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
             photoIds.flatMap((id) => (edits.value[id] ? [[id, edits.value[id]]] : [])),
           )
         : {},
-      greeting: words.value.greeting,
-      afterword: full ? words.value.afterword : '',
     }
   })
+  // Each household's copy carries its own words.
+  const wordsFor = (id: string) => wordsByRecipient.value[id] ?? NO_WORDS
+  const printedWords = (id: string): GazetteWords => ({
+    greeting: wordsFor(id).greeting,
+    afterword: style.value === 'full' ? wordsFor(id).afterword : '',
+  })
+  function setWords(id: string, words: GazetteWords) {
+    wordsByRecipient.value = { ...wordsByRecipient.value, [id]: words }
+  }
 
-  const plan = computed(() => {
+  function layout(words: GazetteWords) {
     const byId = new Map(photos.value.map((photo) => [photo.id, photo]))
     const { photoIds, edits: changed } = printing.value
     return layoutGazette({
@@ -177,112 +198,154 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
       leadId: printing.value.leadId,
       people: (view.value?.issue.places ?? []).map((person) => gazetteStops(person.stops)),
       maxPages: maxPages.value,
-      greeting: printing.value.greeting,
-      afterword: printing.value.afterword,
+      ...words,
     })
-  })
+  }
+  /** The gazette before anyone's words are on it. */
+  const plan = computed(() => layout(NO_WORDS))
   const size = computed(
     () =>
       `${printCount(plan.value.pages.length, 'page', 'pages')} on ${printCount(plan.value.pages.length / 2, 'sheet', 'sheets')} of paper`,
   )
 
-  const proof = ref<ProofView | null>(null)
-  /** Set by the page when the person opens the proof. */
-  const proofRead = ref(false)
-  const busy = ref<'proof' | 'post' | 'stop' | null>(null)
-  const failure = ref<string | null>(null)
-  // A proof is of one choice of photos for one person. Change either and it is
-  // no longer what would be printed.
-  // Compared as text, so a reload of the room's photos that prints the same
-  // thing keeps the proof: the computed is a new object on every reload.
-  const printingKey = computed(() => JSON.stringify(printing.value))
-  watch([printingKey, maxPages, recipientId], () => {
-    proof.value = null
+  // A proof is of one copy as it was asked for. It stands for as long as what
+  // would be asked for now is the same, so changing one household's words
+  // leaves the others' proofs alone.
+  const proofs = ref<Record<string, { proof: ProofView; of: string; read: boolean }>>({})
+  const request = (id: string) => ({
+    ...printing.value,
+    ...printedWords(id),
+    recipientId: id,
+    maxPages: maxPages.value,
   })
-  watch(proof, () => {
-    proofRead.value = false
-  })
+  const proofOf = (id: string) => {
+    const made = proofs.value[id]
+    return made?.of === JSON.stringify(request(id)) ? made : null
+  }
+  function readProof(id: string) {
+    const made = proofs.value[id]
+    if (made) made.read = true
+  }
 
-  const alreadyPosted = computed(() => !!recipientId.value && gone(recipientId.value))
-  // The family's allowance for one issue, counted across everyone who posts.
-  const full = computed(() => !!view.value && view.value.posted >= view.value.limit)
+  const working = ref<{ step: 'proof' | 'post' | 'stop'; id: string } | null>(null)
+  const busy = computed(() => working.value?.step ?? null)
+  /** Why a household's copy was not proofed or posted, by member. */
+  const failures = ref<Record<string, string>>({})
+  /** Why a posted copy was not stopped. */
+  const stopFailure = ref<string | null>(null)
+
+  const copies = computed<GazetteCopy[]>(() =>
+    left.value
+      .filter((person) => recipientIds.value.includes(person.id))
+      .map((recipient) => {
+        const { id } = recipient
+        const made = proofOf(id)
+        const step = working.value?.id === id ? working.value.step : null
+        return {
+          recipient,
+          words: wordsFor(id),
+          plan: layout(printedWords(id)),
+          proof: made?.proof ?? null,
+          proofRead: made?.read ?? false,
+          step: step === 'stop' ? null : step,
+          failure: failures.value[id] ?? null,
+        }
+      }),
+  )
+
   const stopped = computed<PrintRoomStop | null>(() => {
     if (!view.value) return 'nothing'
     if (!view.value.allowed) return 'not-open'
     if (tooOld.value) return 'too-old'
-    if (alreadyPosted.value) return 'posted'
-    if (full.value) return 'full'
+    if (!left.value.length && view.value.postedTo.length) return 'posted'
+    // The family's allowance for one issue, counted across everyone who posts.
+    if (!places.value) return 'full'
     if (view.value.mode === 'off') return 'printer-off'
     if (!view.value.recipients.length) return 'no-recipient'
-    if (!recipient.value?.addressState) return 'no-address'
+    if (!left.value.length) return 'no-address'
     if (!view.value.myAddress) return 'no-return-address'
     return null
   })
 
-  async function act(step: 'proof' | 'post' | 'stop', request: () => Promise<string | null>) {
-    busy.value = step
-    failure.value = null
+  // One copy at a time: each proof is a browser printing a page, and a copy
+  // that fails says so under its own name while the next one goes ahead.
+  async function each(
+    step: 'proof' | 'post',
+    ids: string[],
+    act: (id: string) => Promise<string | null>,
+  ) {
     try {
-      failure.value = await request()
+      for (const id of ids) {
+        working.value = { step, id }
+        const { [id]: _last, ...others } = failures.value
+        failures.value = others
+        const failure = await act(id)
+        if (failure) failures.value = { ...failures.value, [id]: failure }
+      }
     } finally {
-      busy.value = null
+      working.value = null
     }
-    return failure.value === null
   }
 
-  const makeProof = () =>
-    act('proof', async () => {
-      try {
-        proof.value = await $fetch<ProofView>(`${base}/gazette/${issueId}/proof`, {
-          method: 'POST',
-          body: {
-            ...printing.value,
-            recipientId: recipientId.value,
-            maxPages: maxPages.value,
-          },
-        })
-        return null
-      } catch (caught) {
-        return apiErrorMessage(
-          caught,
-          'The proof could not be made. Wait a minute, then try again.',
-        )
-      }
-    })
+  async function makeProof(id: string): Promise<string | null> {
+    const body = request(id)
+    const of = JSON.stringify(body)
+    try {
+      const proof = await $fetch<ProofView>(`${base}/gazette/${issueId}/proof`, {
+        method: 'POST',
+        body,
+      })
+      proofs.value = { ...proofs.value, [id]: { proof, of, read: false } }
+      return null
+    } catch (caught) {
+      return apiErrorMessage(caught, 'The proof could not be made. Wait a minute, then try again.')
+    }
+  }
 
-  const post = () =>
-    act('post', async () => {
-      let refused: unknown = null
-      try {
-        await $fetch(`${base}/orders/${proof.value?.orderId}/post`, { method: 'POST' })
-      } catch (caught) {
-        refused = caught
-      }
-      // The server's record decides, not the answer: a hand-off whose answer
-      // was lost on the way back has still happened, and is never tried twice.
+  async function postCopy(id: string): Promise<string | null> {
+    const orderId = proofOf(id)?.proof.orderId
+    if (!orderId) return null
+    let refused: unknown = null
+    try {
+      await $fetch(`${base}/orders/${orderId}/post`, { method: 'POST' })
+    } catch (caught) {
+      refused = caught
+    }
+    // The server's record decides, not the answer: a hand-off whose answer
+    // was lost on the way back has still happened, and is never tried twice.
+    await refresh()
+    const went = view.value?.orders.some((order) => order.id === orderId)
+    // A proof that was posted, or that the server no longer holds, is done with.
+    if (!refused || went || (refused as { statusCode?: number }).statusCode === 404) {
+      const { [id]: _done, ...others } = proofs.value
+      proofs.value = others
+    }
+    if (!refused || went) return null
+    return apiErrorMessage(
+      refused,
+      'The printer could not be reached. Nothing was posted. Try again.',
+    )
+  }
+
+  const toProof = computed(() => copies.value.filter((copy) => !copy.proof))
+  const toPost = computed(() => copies.value.filter((copy) => copy.proof && copy.proofRead))
+  const unread = computed(() => copies.value.filter((copy) => copy.proof && !copy.proofRead))
+  const idsOf = (some: GazetteCopy[]) => some.map((copy) => copy.recipient.id)
+  const makeProofs = (ids = idsOf(toProof.value)) => each('proof', ids, makeProof)
+  const post = (ids = idsOf(toPost.value)) => each('post', ids, postCopy)
+
+  async function stop(orderId: string) {
+    working.value = { step: 'stop', id: orderId }
+    stopFailure.value = null
+    try {
+      await $fetch(`${base}/orders/${orderId}/stop`, { method: 'POST' })
       await refresh()
-      if (!refused || alreadyPosted.value) {
-        proof.value = null
-        return null
-      }
-      // A proof the server no longer holds has to be made again.
-      if ((refused as { statusCode?: number }).statusCode === 404) proof.value = null
-      return apiErrorMessage(
-        refused,
-        'The printer could not be reached. Nothing was posted. Try again.',
-      )
-    })
-
-  const stop = (id: string) =>
-    act('stop', async () => {
-      try {
-        await $fetch(`${base}/orders/${id}/stop`, { method: 'POST' })
-        await refresh()
-        return null
-      } catch (caught) {
-        return apiErrorMessage(caught, 'That did not work. Try again.')
-      }
-    })
+    } catch (caught) {
+      stopFailure.value = apiErrorMessage(caught, 'That did not work. Try again.')
+    } finally {
+      working.value = null
+    }
+  }
 
   return {
     familyId,
@@ -298,19 +361,20 @@ export function usePrintRoom(familyId: string, issueId: string, initial: Gazette
     style,
     printing,
     edits,
-    words,
-    recipientId,
-    recipient,
+    recipientIds,
+    places,
+    setWords,
     plan,
     size,
-    proof,
-    proofRead,
+    copies,
+    toProof,
+    toPost,
+    unread,
+    readProof,
     busy,
-    failure,
-    alreadyPosted,
-    full,
+    stopFailure,
     stopped,
-    makeProof,
+    makeProofs,
     post,
     stop,
   }
