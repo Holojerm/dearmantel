@@ -13,7 +13,7 @@ import { makePair, open } from '../../../letters/test/e2e/helpers'
 
 import { addPhoto, CHICAGO, OAKLAND, typeAddress, write } from './helpers'
 
-test('a gazette on paper: found, curated by default, addressed, and honest without a printer', async ({
+test('a gazette on paper: found, quick by default, addressed, and honest without a printer', async ({
   browser,
   baseURL,
 }) => {
@@ -94,10 +94,14 @@ test('a gazette on paper: found, curated by default, addressed, and honest witho
   await expect(ann.getByText('The printer is in test mode.')).toBeVisible()
   await expect(ann.getByText('only they see their address.')).toBeVisible()
 
-  // Doing nothing is a choice: the one photo is in, and leads.
+  // Doing nothing is a choice: the quick way prints every photo, with nothing
+  // to choose. The fuller way starts from the same: the one photo is in, and leads.
+  await expect(ann.getByRole('radio', { name: /^Quickly/ })).toBeChecked()
+  await expect(ann.getByRole('checkbox', { name: 'Print it' })).toHaveCount(0)
+  await expect(ann.getByRole('button', { name: 'Make the proof' })).toBeDisabled()
+  await ann.getByRole('radio', { name: /^As a fuller newsletter/ }).check()
   await expect(ann.getByRole('checkbox', { name: 'Print it' })).toBeChecked()
   await expect(ann.getByText('Leads the front page')).toBeVisible()
-  await expect(ann.getByRole('button', { name: 'Make the proof' })).toBeDisabled()
 
   // Bob is chosen, by name and state. Ann has no address yet, so nothing goes to her.
   const goes = ann.getByRole('region', { name: 'Who it goes to' })
@@ -166,7 +170,7 @@ test('a gazette on paper: found, curated by default, addressed, and honest witho
   await expect(
     ann.getByText('photos added later this month will not be in this copy'),
   ).toBeVisible()
-  await expect(ann.getByRole('checkbox', { name: 'Print it' })).toBeChecked()
+  await expect(ann.getByRole('radio', { name: /^Quickly/ })).toBeChecked()
   await expect(ann.getByRole('button', { name: 'Make the proof' })).toBeEnabled()
   expect(await scanPage(ann)).toEqual([])
 

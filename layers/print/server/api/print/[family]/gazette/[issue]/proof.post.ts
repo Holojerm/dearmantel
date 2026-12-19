@@ -52,6 +52,7 @@ export default defineEventHandler(async (event) => {
         photoKey: async (id) => (await findRoomPhoto(db, family.id, id))?.storageKey ?? null,
         fonts: await gazetteFonts(),
         site: new URL(useRuntimeConfig().public.appUrl).host,
+        from: user.name || null,
       },
       user.id,
       issue,
