@@ -55,8 +55,12 @@ export const GAZETTE = {
   leadChars: 56,
   /** A lead caption longer than this is set in the text face, not the display face. */
   leadLongAt: 180,
-  /** Characters to a line of the greeting and the afterword, across the page. */
-  wordsChars: 64,
+  /**
+   * Characters to a line of the greeting and the afterword, across the page.
+   * The display face at 14pt sets about 100; 80 still runs long for capitals
+   * and wide letters, without costing the lead photo the front page.
+   */
+  wordsChars: 80,
 } as const
 
 const LINE = 0.232

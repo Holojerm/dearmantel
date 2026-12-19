@@ -148,6 +148,52 @@ describe('words for the household a copy goes to', () => {
     expect(short.leadId).toBe('p0')
     expect(short.leadMaxHeight).toBeLessThan(layoutGazette(asked).leadMaxHeight)
   })
+
+  // A greeting of three printed lines and a caption of five, as in a proof
+  // that left the lower half of the front page blank.
+  const greeting =
+    'Dear Okafors, here is November from all of us in Leeds. We missed you at the bonfire and saved you a sparkler. Chidi has a new club, the bread is getting better, and Grandpa found the old garden photos. Come and see us soon, please!'
+  const caption =
+    'The first proper frost of the year, and the whole family out on the back step before school with mugs of cocoa going cold in our hands. Chidi insisted on wearing his new boots, two sizes too big, and fell into the leaf pile twice. Grandpa said this was the coldest November morning he could remember since the year the pond froze over, which nobody believes, but we let him have it. Amara took this one on the old camera.'
+
+  it('keeps the lead on the front page beside a long greeting when it fits', () => {
+    const lead = photo('p0', caption)
+    const made = layoutGazette({
+      photos: [lead, ...photos(8).slice(1)],
+      leadId: null,
+      people: [],
+      maxPages: 4,
+      greeting,
+    })
+    expect(made.leadId).toBe('p0')
+    expect(made.leadMaxHeight).toBeGreaterThanOrEqual(1.4)
+    expect(made.leftOut).toEqual([])
+  })
+
+  it('moves the lead inside only when the words leave it no room at all', () => {
+    const made = layoutGazette({
+      photos: [photo('p0', caption), ...photos(4).slice(1)],
+      leadId: null,
+      people: [],
+      maxPages: 4,
+      greeting: `${greeting}\n${greeting}`,
+    })
+    expect(made.leadId).toBeNull()
+    expect(made.placed).toEqual(['p0', 'p1', 'p2', 'p3'])
+  })
+
+  it('sizes the lead as it always has when nothing was written', () => {
+    expect(layoutGazette({ photos: photos(9), leadId: null, people: [], maxPages: 4 })).toEqual(
+      expect.objectContaining({ leadId: 'p0', leadMaxHeight: expect.closeTo(3.615, 3) }),
+    )
+    const long = layoutGazette({
+      photos: [photo('p0', caption), ...photos(8).slice(1)],
+      leadId: null,
+      people: [],
+      maxPages: 4,
+    })
+    expect(long.leadMaxHeight).toBeCloseTo(2.508, 3)
+  })
 })
 
 describe('the printed document', () => {
