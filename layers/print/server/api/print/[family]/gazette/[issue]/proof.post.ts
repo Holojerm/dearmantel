@@ -30,10 +30,11 @@ const REFUSALS = {
 
 export default defineEventHandler(async (event) => {
   const { user, family, limit, open } = await requirePoster(event)
-  // Each proof is a real browser printing a page: a handful is plenty.
+  // Each proof is a real browser printing a page, and each household has its
+  // own: enough for every household once (PRINT_HOUSEHOLDS_OPEN) and again.
   await rateLimit(event, {
     name: 'print-proof',
-    limit: 12,
+    limit: 24,
     windowSeconds: 600,
     identifier: user.id,
   })

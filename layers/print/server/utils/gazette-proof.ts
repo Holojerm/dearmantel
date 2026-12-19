@@ -165,11 +165,13 @@ export async function makeProof(
     throw new Error(`gazette_page_mismatch planned=${plan.pages.length} rendered=${pageCount}`)
   }
 
-  // One proof at a time per issue: making another replaces the last.
+  // One proof at a time for each household: making another replaces its last,
+  // and leaves the proofs of the same issue for the others where they are.
   const mine = and(
     eq(printOrders.userId, userId),
     eq(printOrders.familyId, familyId),
     eq(printOrders.issueId, issue.id),
+    eq(printOrders.recipientId, request.recipientId),
     eq(printOrders.status, 'proof'),
   )
   const stale = await db

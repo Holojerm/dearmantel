@@ -18,6 +18,6 @@ const to = computed(() => ({
   <p v-if="(data?.rooms.length ?? 0) > 1" class="text-toned">
     <ULink :to="to" class="text-highlighted underline underline-offset-4">
       Post the gazette of every room on one page</ULink
-    >: a proof for each room, then one step for all of them.
+    >: a proof of each copy, then one step for all of them.
   </p>
 </template>

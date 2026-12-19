@@ -29,7 +29,13 @@ import {
   parseAllowList,
   PRINT_HOUSEHOLDS_OPEN,
 } from '../server/utils/print-entitlement'
-import { listOrders, postProof, refreshOrders, stopOrder } from '../server/utils/print-orders'
+import {
+  listOrders,
+  postProof,
+  recipientsPosted,
+  refreshOrders,
+  stopOrder,
+} from '../server/utils/print-orders'
 import { postRecipients } from '../server/utils/print-recipients'
 import {
   PrintProviderError,
@@ -39,7 +45,7 @@ import {
   type PrintProvider,
 } from '../server/utils/print-provider'
 import { gazetteMayBePosted, postableGazetteIds } from '../shared/utils/gazette-postable'
-import type { PostalAddress } from '../shared/utils/print-types'
+import { postalAddressSchema, type PostalAddress } from '../shared/utils/print-types'
 
 const db = drizzle(env.DB, { schema })
 const { users, printAddresses, printOrders, entitlements, roomGazetteHouseholds } = schema
@@ -314,6 +320,22 @@ describe('addresses', () => {
     expect(await addressStates(db, ['rose', 'ann'])).toEqual(new Map([['rose', 'OH']]))
   })
 
+  it('takes addresses in the United States only', () => {
+    const { name, line1, line2, city, state, zip } = anns
+    expect(postalAddressSchema.safeParse({ name, line1, line2, city, state, zip }).success).toBe(
+      true,
+    )
+    for (const abroad of [
+      { city: 'Toronto', state: 'ON', zip: 'M5V 2T6' },
+      { city: 'London', state: '', zip: 'SW1A 1AA' },
+      // A state and a foreign code, and the other way about.
+      { city: 'Toronto', state: 'NY', zip: 'M5V 2T6' },
+      { city: 'Berlin', state: 'BE', zip: '10115' },
+    ]) {
+      expect(postalAddressSchema.safeParse({ name, line1, line2, ...abroad }).success).toBe(false)
+    }
+  })
+
   it('takes one of two payers adding an address at once, and refuses the other', async () => {
     const { provider } = printer()
     const results = await Promise.all([
@@ -369,7 +391,7 @@ describe('making the proof', () => {
     expect(await listOrders(db, 'ann', LEES, '2026-11')).toEqual([])
   })
 
-  it('replaces the last proof of the issue, file and row', async () => {
+  it('replaces the last proof of one household’s copy, file and row', async () => {
     const { files, deps, gazette, proof } = await ready()
     const again = await makeProof(db, deps, 'ann', gazette, request(gazette), OPEN, NOW)
     if (again.status !== 'made') throw new Error(again.status)
@@ -567,6 +589,47 @@ describe('posting it', () => {
       (await listOrders(db, 'ann', LEES, '2026-11')).map((order) => order.recipientId),
     ).toEqual(['rose'])
     expect(await listOrders(db, 'ann', STONES, '2026-11')).toHaveLength(1)
+  })
+
+  it('posts to the households chosen and no other, each its own copy', async () => {
+    const { provider, jobs, files, deps, gazette, proof } = await ready()
+    const bobs = { ...rose, name: 'Bob Lee', line1: '9 Elm St' }
+    await saveOwnAddress(db, provider, 'bob', bobs)
+    const words = { ...request(gazette, 'bob'), greeting: 'Dear Bob, here is November.' }
+    const second = await makeProof(db, deps, 'ann', gazette, words, OPEN, NOW)
+    if (second.status !== 'made') throw new Error(second.status)
+    // Ann's own copy is proofed too, and then not posted.
+    const third = await makeProof(db, deps, 'ann', gazette, request(gazette, 'ann'), OPEN, NOW)
+    if (third.status !== 'made') throw new Error(third.status)
+    // A proof for one household leaves the others' where they are.
+    for (const made of [proof, second.proof, third.proof]) {
+      expect(files.has(`print/${LEES}/${made.orderId}.pdf`)).toBe(true)
+    }
+    expect(await recipientsPosted(db, LEES, '2026-11')).toEqual([])
+
+    const sink = sinkOf(provider, deps)
+    for (const { orderId } of [proof, second.proof]) {
+      expect(await postProof(db, sink, 'ann', LEES, orderId, NOW)).toEqual({ status: 'posted' })
+    }
+    expect(jobs.map((job) => job.to)).toMatchObject([rose, bobs])
+    // Whoever in the family asks is told who has had it, and not by whom.
+    expect((await recipientsPosted(db, LEES, '2026-11')).toSorted()).toEqual(['bob', 'rose'])
+    expect(await recipientsPosted(db, STONES, '2026-11')).toEqual([])
+
+    // A stopped copy may go again.
+    await stopOrder(db, provider, 'ann', LEES, second.proof.orderId, NOW)
+    expect(await recipientsPosted(db, LEES, '2026-11')).toEqual(['rose'])
+  })
+
+  it('posts to the rest when one household has no address', async () => {
+    const { provider, jobs, deps, gazette, proof } = await ready()
+    expect(await makeProof(db, deps, 'ann', gazette, request(gazette, 'bob'), OPEN, NOW)).toEqual({
+      status: 'no-address',
+    })
+    expect(await postProof(db, sinkOf(provider, deps), 'ann', LEES, proof.orderId, NOW)).toEqual({
+      status: 'posted',
+    })
+    expect(jobs).toHaveLength(1)
   })
 
   it('posts to nobody whose address was removed, or who is no longer paid for', async () => {

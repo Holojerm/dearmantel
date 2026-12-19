@@ -22,7 +22,8 @@ export default defineEventHandler(async (event) => {
   const { user, family, provider, limit, open } = await requirePoster(event)
   await rateLimit(event, {
     name: 'print-post',
-    limit: 20,
+    // Every household of two large rooms in one go; the family's own allowance still binds.
+    limit: 30,
     windowSeconds: 3600,
     identifier: user.id,
   })
