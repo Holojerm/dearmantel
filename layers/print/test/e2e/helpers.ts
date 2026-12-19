@@ -76,6 +76,24 @@ export async function typeAddress(
   await form.getByLabel('ZIP code').fill(where.zip)
 }
 
+/** A member's gazette, paid for and running, as Stripe's webhook would leave it. */
+export function payFor(familyId: string, payerEmail: string, memberId: string) {
+  const [payer] = read<{ id: string }>('SELECT id FROM users WHERE email = ?', [payerEmail])
+  const ref = `sub_e2e_${crypto.randomUUID()}`
+  const now = Math.floor(Date.now() / 1000)
+  write(
+    `INSERT INTO entitlements (id, user_id, billing_ref, status, current_period_end, created_at, updated_at)
+     VALUES (?, ?, ?, 'active', ?, ?, ?)`,
+    [crypto.randomUUID(), payer!.id, ref, now + 30 * 86_400, now, now],
+  )
+  write(
+    `INSERT INTO room_gazette_households (id, family_id, paid_by, for_user, billing_ref,
+       recipient, line1, city, postal_code, country, created_at)
+     VALUES (?, ?, ?, ?, ?, '', '', '', '', '', ?)`,
+    [crypto.randomUUID(), familyId, payer!.id, memberId, ref, now],
+  )
+}
+
 /**
  * Adds one photo to a family's room, dated now, and returns each room's answer.
  * Someone in several rooms is asked which rooms get it: `alsoIn` are the

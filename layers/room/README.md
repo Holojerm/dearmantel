@@ -25,7 +25,7 @@ Also the one thing this app sells, the gazette by post (`/room/<family>/gazette/
 through ordinary Stripe Checkout with Stripe Tax (the vendored `layers/billing`,
 `billing.managedPayments: false`). A household is a member with an account (owner, 2026-12-05),
 posted to at their own saved address in `layers/print`. Checkout asks for no shipping address,
-so the payer never sees the member's there, and Stripe Tax works from the payer's billing
+so the payer is never shown the member's there, and Stripe Tax works from the payer's billing
 address. One person pays for a household and a member never pays; one household per member per
 family. `room_gazette_households` holds who pays, for which family and for whom (`for_user`),
 keyed on the Stripe subscription, and no address (its old address columns are blank until
@@ -55,7 +55,8 @@ moment the household's row names the old payer, so it is counted and posted once
 `billing_ref` and keeps the row, the member it is for and its id. Either of the two can call it off in
 one step before the day, and the other is emailed. Of a household someone else pays for, a
 member sees who it is posted to, the state their address is in and who pays, never the
-address.
+address. A payer sees and corrects one they typed until the member saves their own
+([`layers/print/README.md`](../print/README.md)).
 
 The payer of a yearly household is emailed once, 18 days before it renews (`gazette-renewal`,
 the daily task `layers/room/server/tasks/gazette-renewal.ts`): the day, the amount, and that

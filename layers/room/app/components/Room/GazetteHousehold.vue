@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // One household the gazette is posted to, as the person who pays sees it:
-// who it goes to, by name and the state of their address (never the address,
-// unless it is the payer's own), the day it is paid until, and one button. Cancelling is that
-// button and nothing else: no questions, no offers. It ends on the day already
-// paid for and can be turned back on until then.
+// who it goes to, by name and the state of their address, the address itself
+// only while the payer may still correct it (GazetteAddressFor), the day it is
+// paid until, and one button. Cancelling is that button and nothing else: no
+// questions, no offers. It ends on the day already paid for and can be turned
+// back on until then.
 //
 // The payer can also ask someone else in the family to pay instead
 // (GazetteAsk). Once someone has taken over, the card says who and from which
@@ -21,9 +22,11 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [] }>()
 
 const mineToo = computed(() => props.household.for.id === props.you)
-// Someone else's, with no address on file: the payer may add one, which becomes theirs.
-const missing = computed(() =>
-  props.household.for.id && !mineToo.value && !props.household.for.addressState
+// Someone else, who has not saved an address themself: the payer may set it.
+const settable = computed(() =>
+  props.household.for.id &&
+  !mineToo.value &&
+  (props.household.typed || !props.household.for.addressState)
     ? { id: props.household.for.id, name: props.household.for.name }
     : null,
 )
@@ -89,9 +92,10 @@ async function setRenewal(renew: boolean) {
       Nothing can be posted until you add your address below.
     </p>
     <RoomGazetteAddressFor
-      v-else-if="missing && household.state !== 'ended'"
+      v-else-if="settable && household.state !== 'ended'"
       :family-id="familyId"
-      :member="missing"
+      :member="settable"
+      :typed="household.typed"
       @saved="emit('changed')"
     />
 

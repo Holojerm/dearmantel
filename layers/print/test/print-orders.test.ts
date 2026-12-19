@@ -23,6 +23,7 @@ import {
   removeAddress,
   saveAddressFor,
   saveOwnAddress,
+  typedAddresses,
 } from '../server/utils/print-addresses'
 import {
   gazetteHouseholdsAllowed,
@@ -274,6 +275,10 @@ describe('who it may go to', () => {
 })
 
 describe('addresses', () => {
+  const ANN = { familyId: LEES, userId: 'ann' }
+  const BOB = { familyId: LEES, userId: 'bob' }
+  const elsewhere = { ...rose, line1: '1 Other St', state: 'OH' }
+
   it('keeps one address a person, which only they change or remove', async () => {
     const { provider } = printer()
     const saved = await saveOwnAddress(db, provider, 'ann', anns)
@@ -293,31 +298,102 @@ describe('addresses', () => {
     for (const verdict of ['undeliverable', 'missing-unit', 'unknown-unit'] as const) {
       const { provider } = printer(verdict)
       expect(await saveOwnAddress(db, provider, 'ann', anns)).toEqual({ status: verdict })
-      expect(await saveAddressFor(db, provider, 'rose', rose)).toEqual({ status: verdict })
+      expect(await saveAddressFor(db, provider, ANN, 'rose', rose)).toEqual({ status: verdict })
     }
     expect(await db.select().from(printAddresses)).toEqual([])
   })
 
-  it('lets a payer add one for a member who has none, which becomes the member’s and not the payer’s to change', async () => {
+  it('lets someone type one for a member who has none, and correct it while they pay for that member', async () => {
     const { provider } = printer()
-    // Ann pays for Gran, who has no address yet: Ann types it, and is told the state.
-    expect(await saveAddressFor(db, provider, 'rose', rose)).toEqual({
+    expect(await saveAddressFor(db, provider, ANN, 'rose', rose)).toEqual({
       status: 'saved',
       state: 'IL',
     })
-    expect(await findAddress(db, 'rose')).toMatchObject(rose)
+    expect(await findAddress(db, 'rose')).toMatchObject({ ...rose, typedBy: 'ann' })
     expect(await findAddress(db, 'ann')).toBeNull()
-    // Once it is there, nobody else can type over it.
-    expect(await saveAddressFor(db, provider, 'rose', { ...rose, line1: '1 Other St' })).toEqual({
+
+    // Not paying yet, she is not shown it and cannot type over it.
+    expect(await typedAddresses(db, ANN)).toEqual(new Map())
+    const early = await saveAddressFor(db, provider, ANN, 'rose', elsewhere)
+    expect(early).toEqual({ status: 'has-one' })
+
+    // Paying, she sees it whole and corrects it.
+    await pays('sub_1', LEES, 'active')
+    expect((await typedAddresses(db, ANN)).get('rose')?.address).toMatchObject(rose)
+    expect(await saveAddressFor(db, provider, ANN, 'rose', elsewhere)).toEqual({
+      status: 'saved',
+      state: 'OH',
+    })
+    expect((await typedAddresses(db, ANN)).get('rose')?.address).toMatchObject(elsewhere)
+    expect(await db.select().from(printAddresses)).toHaveLength(1)
+    // She cannot take it away: that is Gran's.
+    expect(await removeAddress(db, 'ann', (await findAddress(db, 'rose'))!.id)).toBe(false)
+  })
+
+  it('is the member’s alone once they save one themself, even the same one', async () => {
+    const { provider } = printer()
+    await saveAddressFor(db, provider, ANN, 'rose', rose)
+    await pays('sub_1', LEES, 'active')
+    expect(await saveOwnAddress(db, provider, 'rose', rose)).toMatchObject({
+      address: { ...rose, typedForThem: false },
+    })
+    expect(await typedAddresses(db, ANN)).toEqual(new Map())
+    expect(await saveAddressFor(db, provider, ANN, 'rose', elsewhere)).toEqual({
       status: 'has-one',
     })
-    expect((await findAddress(db, 'rose'))!.line1).toBe(rose.line1)
-    // Nor take it away.
-    const row = (await findAddress(db, 'rose'))!
-    expect(await removeAddress(db, 'ann', row.id)).toBe(false)
-    // Gran can change it, and others are told only where it is.
-    await saveOwnAddress(db, provider, 'rose', { ...rose, line1: '7 Lake Rd', state: 'OH' })
-    expect(await addressStates(db, ['rose', 'ann'])).toEqual(new Map([['rose', 'OH']]))
+    expect(await findAddress(db, 'rose')).toMatchObject(rose)
+    expect(await addressStates(db, ['rose', 'ann'])).toEqual(new Map([['rose', 'IL']]))
+  })
+
+  it('leaves the member’s own alone when they save it while the payer’s is being checked', async () => {
+    const { provider } = printer()
+    await saveAddressFor(db, provider, ANN, 'rose', rose)
+    await pays('sub_1', LEES, 'active')
+    const slow: PrintProvider = {
+      ...provider,
+      async verifyAddress(address) {
+        await saveOwnAddress(db, provider, 'rose', rose)
+        return { status: 'deliverable', address }
+      },
+    }
+    expect(await saveAddressFor(db, slow, ANN, 'rose', elsewhere)).toEqual({ status: 'has-one' })
+    expect(await findAddress(db, 'rose')).toMatchObject({ ...rose, typedBy: null })
+  })
+
+  it('refuses a payer who is not paying for that member', async () => {
+    const { provider } = printer()
+    await saveAddressFor(db, provider, ANN, 'rose', rose)
+    const refused = async (payer: typeof ANN) => {
+      expect(await typedAddresses(db, payer)).toEqual(new Map())
+      expect(await saveAddressFor(db, provider, payer, 'rose', elsewhere)).toEqual({
+        status: 'has-one',
+      })
+    }
+    // Ann pays for Bob, for Gran in another family, and once paid for Gran here.
+    await pays('sub_1', LEES, 'active', 'bob')
+    await pays('sub_2', STONES, 'active')
+    await pays('sub_3', LEES, 'canceled')
+    await refused(ANN)
+    // Bob pays for nobody, though Ann pays for Gran now.
+    await pays('sub_4', LEES, 'active')
+    await refused(BOB)
+    expect(await findAddress(db, 'rose')).toMatchObject(rose)
+  })
+
+  it('lets whoever pays next type another, without showing them the one before', async () => {
+    const { provider } = printer()
+    await saveAddressFor(db, provider, ANN, 'rose', rose)
+    await db.insert(entitlements).values({ userId: 'bob', billingRef: 'sub_b', status: 'active' })
+    await recordGazetteHousehold(db, {
+      familyId: LEES,
+      paidBy: 'bob',
+      forUser: 'rose',
+      billingRef: 'sub_b',
+    })
+    expect(await typedAddresses(db, BOB)).toEqual(new Map([['rose', { address: null }]]))
+    await saveAddressFor(db, provider, BOB, 'rose', elsewhere)
+    expect((await typedAddresses(db, BOB)).get('rose')?.address).toMatchObject(elsewhere)
+    expect(await typedAddresses(db, ANN)).toEqual(new Map())
   })
 
   it('takes addresses in the United States only', () => {
@@ -339,8 +415,8 @@ describe('addresses', () => {
   it('takes one of two payers adding an address at once, and refuses the other', async () => {
     const { provider } = printer()
     const results = await Promise.all([
-      saveAddressFor(db, provider, 'rose', rose),
-      saveAddressFor(db, provider, 'rose', { ...rose, line1: '1 Other St' }),
+      saveAddressFor(db, provider, ANN, 'rose', rose),
+      saveAddressFor(db, provider, BOB, 'rose', elsewhere),
     ])
     expect(results.map((result) => result.status).toSorted()).toEqual(['has-one', 'saved'])
     expect(await db.$count(printAddresses, eq(printAddresses.userId, 'rose'))).toBe(1)

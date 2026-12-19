@@ -6,7 +6,7 @@
 // address on it, so the same issue is not posted twice and the printer's
 // bill can be checked.
 
-import { and, count, eq, inArray, isNull, lt, notInArray, or } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
 import { gazetteRecipientsKept } from '#layers/room/server/utils/room-gazette-post'
@@ -15,6 +15,7 @@ import { registerAccountContributor, registerPurgeContributor } from '#server/ut
 
 import type { PostalAddress } from '../../shared/utils/print-types'
 import type { PrintStore } from './gazette-proof'
+import { TYPED_BY_GONE } from './print-addresses'
 
 export const PRINT_ADDRESS_DAYS = 90
 export const PRINT_PROOF_HOURS = 24
@@ -74,6 +75,12 @@ export function registerPrintExtensions(store: Pick<PrintStore, 'remove'>): void
         .where(eq(printOrders.userId, userId)),
       db.update(printOrders).set({ recipientId: null }).where(eq(printOrders.recipientId, userId)),
       db.delete(printAddresses).where(eq(printAddresses.userId, userId)),
+      // One they typed for someone else stays, without their id, and without
+      // counting as saved again.
+      db
+        .update(printAddresses)
+        .set({ typedBy: TYPED_BY_GONE, updatedAt: sql`${printAddresses.updatedAt}` })
+        .where(eq(printAddresses.typedBy, userId)),
     ],
     async exportSection(db, userId) {
       const addresses = await db

@@ -15,11 +15,22 @@ const props = defineProps<{
   submitLabel: string
   /** Set apart from another form on the page, for field ids and autofill. */
   section: string
+  /** What the form starts with, to correct it. Blank without one. */
+  address?: PostalAddress | null
   busy?: boolean
 }>()
 const emit = defineEmits<{ submit: [address: PostalAddress] }>()
 
-const state = reactive({ name: '', line1: '', line2: '', city: '', state: undefined, zip: '' })
+const start = props.address
+const state = reactive({
+  name: start?.name ?? '',
+  line1: start?.line1 ?? '',
+  line2: start?.line2 ?? '',
+  city: start?.city ?? '',
+  // The schema that saved it takes only these codes.
+  state: start?.state as (typeof US_STATES)[number][0] | undefined,
+  zip: start?.zip ?? '',
+})
 const states = US_STATES.map(([value, label]) => ({ value, label }))
 const fill = (field: string) => `section-${props.section} ${field}`
 </script>

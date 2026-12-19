@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A person's own postal address: one each, whichever family. A gazette paid
 // for them is posted to it, and one they post names it as where it came from.
-// Only they see it whole; anyone else is told the state.
+// Until they save one themself, whoever pays for their gazette can have typed
+// it, and sees and corrects that one; anyone else is told the state.
 import type { PostalAddress, SavedAddress } from '../../../shared/utils/print-types'
 import { addressLines } from '../../utils/address-lines'
 
@@ -47,6 +48,20 @@ const remove = (id: string) =>
         <br />
         {{ addressLines(address) }}
       </p>
+      <p v-if="address.typedForThem" class="text-toned">
+        Someone in your family typed this for you. Whoever pays for your gazette can correct it
+        until you save it yourself.
+      </p>
+      <UButton
+        v-if="address.typedForThem"
+        class="self-start"
+        color="neutral"
+        variant="outline"
+        :loading="busy"
+        @click="save(address)"
+      >
+        Save it as your address
+      </UButton>
       <div class="flex flex-wrap gap-x-6 gap-y-2">
         <UButton variant="link" color="neutral" class="p-0" @click="changing = true">
           Change your address
@@ -74,12 +89,18 @@ const remove = (id: string) =>
       name-label="Your name"
       submit-label="Save your address"
       section="own"
+      :address="address"
       :busy="busy"
       @submit="save"
     />
     <WhoReads>
-      Only you see your address. Everyone else in the family sees the state it is in. Lob, the
-      printer, gets it to post a gazette to you, or with one you post.
+      <template v-if="address?.typedForThem">
+        You see this address, and so does whoever typed it while they pay for your gazette. Once you
+        save it, only you do.
+      </template>
+      <template v-else>Only you see your address.</template>
+      Everyone else in the family sees the state it is in. Lob, the printer, gets it to post a
+      gazette to you, or with one you post.
     </WhoReads>
   </section>
 </template>

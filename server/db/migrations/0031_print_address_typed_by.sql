@@ -1,0 +1,1 @@
+ALTER TABLE `print_addresses` ADD `typed_by` text;

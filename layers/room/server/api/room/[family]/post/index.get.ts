@@ -3,7 +3,8 @@
 // in the family pay for, which they can offer to pay for instead, and everyone
 // a household could be started for. A household is a member of the family.
 // Of every member but themself, a person is shown the name and the state
-// their address is in, never the address; their own address they see whole.
+// their address is in. They see whole their own address, and one they typed for
+// a member they pay for, until that member saves one themself.
 
 import { db } from '@nuxthub/db'
 
@@ -13,6 +14,7 @@ import {
   gazetteAddressStates,
   gazetteRecipientOf,
   ownGazetteAddress,
+  typedGazetteAddresses,
 } from '../../../../utils/room-gazette-addresses'
 import { gazetteOffer, gazettePriceDetails } from '../../../../utils/room-gazette-plans'
 import {
@@ -37,6 +39,7 @@ export default defineEventHandler(async (event): Promise<GazettePost> => {
   const mine = await gazetteHouseholdsPaidBy(db, family.id, user.id)
   const names = await gazetteMemberNames(db, family.id)
   const states = await gazetteAddressStates(db, [...names.keys()])
+  const typed = await typedGazetteAddresses(db, { familyId: family.id, userId: user.id })
   const getting = new Set(await gazetteRecipients(db, family.id))
   const { others, waiting } = await gazetteTakeoverView(db, family.id, user.id, {
     now: Date.now(),
@@ -63,6 +66,11 @@ export default defineEventHandler(async (event): Promise<GazettePost> => {
     mine: mine.map(({ billingRef: _ref, forUser, ...household }) => ({
       ...household,
       for: gazetteRecipientOf(forUser, names, states),
+      // Nothing is said of the address of someone who has left the family.
+      typed:
+        forUser && names.has(forUser) && household.state !== 'ended'
+          ? (typed.get(forUser) ?? null)
+          : null,
       takeover: waiting.get(household.id) ?? null,
     })),
     others,
