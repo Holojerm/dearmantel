@@ -221,9 +221,12 @@ bun run ci            # Every gate but the browser suites: format, lint, the *:c
 bun run ci:fast       # While iterating: cheap gates + typecheck + tests touched since origin/main
 ```
 
-Iterate with `bun run ci:fast`; run `bun run ci` once before pushing. It runs every gate even
-after one fails and prints only the failures, so fix them all in one pass, never around them.
-Locally it formats in write mode (commit what it rewrote); in CI it runs `format:check`.
+`bun run ci` is the merge gate, and CI runs it on the pushed branch. Do not run it locally:
+several agent sessions often share one machine, and a full gate from each overloads it. Push the
+draft PR and read the gate's check. It runs every gate even after one fails and prints only the
+failures, so fix them all in one push, never around them. While iterating, run only the check
+you are fixing (one `vitest` file, `typecheck`, a single `*:check`), or `bun run ci:fast`.
+`ci:fast` formats in write mode (commit what it rewrote); in CI the gate runs `format:check`.
 
 ---
 
