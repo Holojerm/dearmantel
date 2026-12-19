@@ -12,7 +12,12 @@ import { readRoomGazetteSoFar } from '#layers/room/server/utils/room-issues'
 import { postableGazetteIds } from '../../../../../../shared/utils/gazette-postable'
 import type { GazettePostView } from '../../../../../../shared/utils/print-types'
 import { addressView, findAddress } from '../../../../../utils/print-addresses'
-import { householdsPosted, listOrders, refreshOrders } from '../../../../../utils/print-orders'
+import {
+  householdsPosted,
+  listOrders,
+  recipientsPosted,
+  refreshOrders,
+} from '../../../../../utils/print-orders'
 import { postRecipients } from '../../../../../utils/print-recipients'
 import { printProvider, requirePrintRoom } from '../../../../../utils/print-runtime'
 
@@ -34,6 +39,7 @@ export default defineEventHandler(async (event): Promise<GazettePostView> => {
       postable,
       limit,
       posted: 0,
+      postedTo: [],
       mode,
       recipients: [],
       myAddress: null,
@@ -49,6 +55,7 @@ export default defineEventHandler(async (event): Promise<GazettePostView> => {
     postable,
     limit,
     posted: await householdsPosted(db, family.id, issue.id),
+    postedTo: await recipientsPosted(db, family.id, issue.id),
     mode,
     recipients: await postRecipients(db, family.id, open),
     myAddress: mine ? addressView(mine) : null,

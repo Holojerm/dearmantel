@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// Posting one month's gazette on paper to someone in the family: choose the
-// photos, say who it goes to, read the proof, then one step that hands it to
-// the printer. Nothing leaves before that step. It goes to that person's own
-// saved address, which the poster is never shown: only their name and state.
-// The poster's own address goes on the envelope.
+// Posting one month's gazette on paper to people in the family: choose the
+// photos, tick who gets it, read each one's proof, then one step that hands
+// them to the printer. Nothing leaves before that step. A copy goes to that
+// person's own saved address, which the poster is never shown: only their name
+// and state. The poster's own address goes on the envelope.
 import { roomIssueLabel } from '#layers/room/shared/utils/room-issue'
 
 import { GAZETTE_PAGE_CHOICES, type GazettePostView } from '../../../../../shared/utils/print-types'
@@ -28,19 +28,21 @@ const {
   maxPages,
   style,
   edits,
-  words,
-  recipientId,
-  recipient,
+  recipientIds,
+  places,
+  setWords,
   plan,
   size,
-  proof,
+  copies,
+  toProof,
+  toPost,
+  unread,
+  readProof,
   busy,
-  failure,
-  alreadyPosted,
-  full,
+  stopFailure,
   stopped,
-  makeProof,
-  post: postProof,
+  makeProofs,
+  post: postProofs,
   stop,
 } = usePrintRoom(familyId, issueId, data.value ?? null)
 
@@ -51,10 +53,10 @@ const pageChoices = GAZETTE_PAGE_CHOICES.map((pages) => ({
   label: `Up to ${pages} pages`,
 }))
 const confirming = ref(false)
-const ready = computed(() => stopped.value === null)
+const ready = computed(() => stopped.value === null && copies.value.length > 0)
 function post() {
   confirming.value = false
-  return postProof()
+  return postProofs()
 }
 
 useSeo({
@@ -83,7 +85,8 @@ useSeo({
         <p class="text-sm text-muted">The room of {{ view.issue.family.name }}</p>
         <h1 class="text-3xl text-highlighted">Post the gazette, {{ label }}</h1>
         <p class="font-serif text-lg text-toned">
-          The month's gazette, printed in colour and posted in an envelope to someone in the family.
+          The month's gazette, printed in colour and posted in an envelope to the people in the
+          family you tick.
         </p>
       </header>
       <WhoReads>
@@ -104,6 +107,13 @@ useSeo({
         >
           <h2 id="posted-heading" class="text-2xl text-highlighted">Already posted</h2>
           <PrintOrders :orders="view.orders" :busy="busy === 'stop'" @stop="stop" />
+          <UAlert
+            v-if="stopFailure"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-circle-alert"
+            :description="stopFailure"
+          />
         </section>
 
         <p v-if="tooOld" class="font-serif text-lg text-toned">
@@ -169,24 +179,26 @@ useSeo({
                 {{ plan.leftOut.length === 1 ? 'stays' : 'stay' }} in the album. Let it run longer,
                 or leave others out.
               </template>
-              <template v-if="plan.placed.length && !plan.leadId">
-                With the words on the front page, its photo has no room there and prints inside with
-                the others. Shorten the words or that photo's caption to bring it back.
-              </template>
             </p>
           </section>
 
           <PrintRecipients
-            v-model:recipient-id="recipientId"
+            v-model:recipient-ids="recipientIds"
             :family-id="familyId"
             :recipients="view.recipients"
+            :posted-to="view.postedTo"
+            :places="places"
           />
 
           <PrintWords
-            v-if="recipient"
-            v-model="words"
+            v-for="copy in copies"
+            :key="copy.recipient.id"
+            :model-value="copy.words"
             :quick="style === 'quick'"
-            :recipient-name="recipient.name"
+            :recipient-name="copy.recipient.name"
+            :plan="copy.plan"
+            :plain="plan"
+            @update:model-value="setWords(copy.recipient.id, $event)"
           />
 
           <PrintMyAddress
@@ -205,72 +217,74 @@ useSeo({
 
           <section aria-labelledby="proof-heading" class="flex flex-col gap-4">
             <h2 id="proof-heading" class="text-2xl text-highlighted">
-              Read the proof, then post it
+              Read the proofs, then post them
             </h2>
-            <UAlert
-              v-if="failure"
-              color="error"
-              variant="subtle"
-              icon="i-lucide-circle-alert"
-              :description="failure"
-            />
-            <p v-if="alreadyPosted" class="text-muted">
-              This gazette has already gone to {{ recipient?.name }}. Each person gets one copy of
-              an issue.
+            <p v-if="stopped === 'posted'" class="text-muted">
+              This gazette has gone to everyone it can go to. Each person gets one copy of an issue.
             </p>
-            <p v-else-if="full" class="text-muted">
+            <p v-else-if="stopped === 'full'" class="text-muted">
               This gazette has gone to {{ count(view.posted, 'household', 'households') }}, which is
               every household the family may post it to.
             </p>
-            <template v-else-if="!proof">
-              <p class="text-muted">
-                The proof is the gazette exactly as it will be printed. Making it sends nothing to
-                the printer.
-              </p>
-              <UButton
-                class="self-start"
-                :disabled="!ready"
-                :loading="busy === 'proof'"
-                @click="makeProof"
-              >
-                Make the proof
-              </UButton>
-              <p v-if="!ready && view.mode !== 'off'" class="text-sm text-muted">
-                Choose who it goes to and add your own address first.
-              </p>
-            </template>
             <template v-else>
-              <p class="text-default">
-                The proof is ready: {{ count(proof.pageCount, 'page', 'pages') }} for
-                {{ recipient?.name }}. Open it and read it through before you post it.
+              <p class="text-muted">
+                A proof is the gazette exactly as it will be printed. Making one sends nothing to
+                the printer. A copy is posted only once its proof has been opened.
               </p>
-              <div class="flex flex-wrap items-center gap-4">
+              <ul v-if="ready" class="flex flex-col divide-y divide-default" aria-live="polite">
+                <PrintCopy
+                  v-for="copy in copies"
+                  :key="copy.recipient.id"
+                  :copy="copy"
+                  :name="copy.recipient.name"
+                  :base="base"
+                  :disabled="!!busy"
+                  @read="readProof(copy.recipient.id)"
+                  @retry="
+                    copy.proof ? postProofs([copy.recipient.id]) : makeProofs([copy.recipient.id])
+                  "
+                />
+              </ul>
+              <div class="flex flex-wrap items-center gap-3">
                 <UButton
-                  :to="`${base}/orders/${proof.orderId}/proof`"
-                  target="_blank"
-                  external
-                  variant="outline"
-                  color="neutral"
-                  icon="i-lucide-file-text"
+                  :variant="toPost.length ? 'outline' : 'solid'"
+                  :color="toPost.length ? 'neutral' : 'primary'"
+                  :disabled="!ready || !toProof.length || busy === 'post'"
+                  :loading="busy === 'proof'"
+                  @click="makeProofs()"
                 >
-                  Open the proof
+                  {{ copies.length > 1 ? 'Make the proofs' : 'Make the proof' }}
                 </UButton>
-                <UButton :loading="busy === 'post'" @click="confirming = true">
-                  Print and post it
+                <UButton
+                  v-if="ready && (toPost.length || unread.length)"
+                  :disabled="!toPost.length || busy === 'proof'"
+                  :loading="busy === 'post'"
+                  @click="confirming = true"
+                >
+                  Print and post {{ count(toPost.length, 'copy', 'copies') }}
                 </UButton>
               </div>
+              <p v-if="!ready && view.mode !== 'off'" class="text-sm text-muted">
+                Tick who it goes to and add your own address first.
+              </p>
             </template>
           </section>
 
           <PrintConfirm
-            v-if="proof && recipient && view.myAddress"
+            v-if="view.myAddress"
             v-model:open="confirming"
             :label="label"
-            :pages="count(proof.pageCount, 'page', 'pages')"
-            :recipient="recipient"
+            :going="
+              toPost.map((copy) => ({
+                id: copy.recipient.id,
+                name: copy.recipient.name,
+                pages: count(copy.proof?.pageCount ?? 0, 'page', 'pages'),
+                addressState: copy.recipient.addressState,
+              }))
+            "
+            :unread="unread.map((copy) => copy.recipient.name)"
             :return-name="view.myAddress.name"
             :test="view.mode === 'test'"
-            :busy="busy === 'post'"
             @post="post"
           />
         </template>

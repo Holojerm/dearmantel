@@ -139,6 +139,8 @@ export interface GazettePostView {
   /** How many households the family may post this issue to, and how many it has. */
   limit: number
   posted: number
+  /** The members it has gone to, whoever in the family posted it. */
+  postedTo: string[]
   mode: PrintMode
   /** Who it may be posted to, by name and state: never their address. */
   recipients: PostRecipient[]

@@ -2,16 +2,26 @@
 // printer: a member adds an address for another who has none, which becomes
 // theirs to change and is never shown back to anyone else; a member who may
 // post finds the page from last month's gazette, sees every photo chosen,
-// chooses who it goes to by name and state, adds their own address, and is
-// told plainly when the proof cannot be made. The proof and the hand-off are
-// covered against stand-ins in print-orders.test.ts.
+// sees who it goes to ticked, by name and state, adds their own address, and is
+// told plainly when the proof cannot be made. Then, with the renderer and the
+// printer stood in for, two households are posted to in one step. `makeProof`
+// and `postProof` themselves are covered in print-orders.test.ts.
 
 import { expect, test } from '../../../../test/e2e/fixtures'
 import { scanPage } from '../../../../test/lib/axe'
 
-import { makePair, open } from '../../../letters/test/e2e/helpers'
+import { makePair, open, reload } from '../../../letters/test/e2e/helpers'
 
-import { addPhoto, CHICAGO, OAKLAND, typeAddress, write } from './helpers'
+import {
+  addPhoto,
+  CHICAGO,
+  OAKLAND,
+  openProof,
+  read,
+  standInPrinter,
+  typeAddress,
+  write,
+} from './helpers'
 
 test('a gazette on paper: found, quick by default, addressed, and honest without a printer', async ({
   browser,
@@ -94,26 +104,41 @@ test('a gazette on paper: found, quick by default, addressed, and honest without
   await expect(ann.getByText('The printer is in test mode.')).toBeVisible()
   await expect(ann.getByText('only they see their address.')).toBeVisible()
 
-  // Doing nothing is a choice: the quick way prints every photo, with nothing
-  // to choose. The fuller way starts from the same: the one photo is in, and leads.
+  // Doing nothing is a choice: the one photo is in, and leads.
   await expect(ann.getByRole('radio', { name: /^Quickly/ })).toBeChecked()
   await expect(ann.getByRole('checkbox', { name: 'Print it' })).toHaveCount(0)
-  await expect(ann.getByRole('button', { name: 'Make the proof' })).toBeDisabled()
   await ann.getByRole('radio', { name: /^As a fuller newsletter/ }).check()
   await expect(ann.getByRole('checkbox', { name: 'Print it' })).toBeChecked()
   await expect(ann.getByText('Leads the front page')).toBeVisible()
+  await expect(ann.getByRole('button', { name: 'Make the proof' })).toBeDisabled()
 
-  // Bob is chosen, by name and state. Ann has no address yet, so nothing goes to her.
+  // Bob is ticked, by name and state. Ann has no address yet, so nothing goes to her.
   const goes = ann.getByRole('region', { name: 'Who it goes to' })
-  await expect(goes.getByRole('radio', { name: /Bob/ })).toBeChecked()
+  await expect(goes.getByRole('checkbox', { name: /Bob/ })).toBeChecked()
   await expect(goes.getByText('address on file, California')).toBeVisible()
-  await expect(goes.getByRole('radio', { name: /Ann/ })).toBeDisabled()
+  await expect(goes.getByRole('checkbox', { name: /Ann/ })).toBeDisabled()
 
   const sender = ann.getByRole('region', { name: 'Your address, on the envelope' })
   await expect(sender.getByText("we will not put a company's address")).toBeVisible()
   await typeAddress(ann, sender, ['Your name', 'Ann Tester'], CHICAGO, 'Illinois')
   await sender.getByRole('button', { name: 'Save your address' }).click()
   await expect(sender.getByRole('button', { name: 'Change your address' })).toBeVisible()
+
+  // With an address she is ticked too, and each of them can have words of their
+  // own. Unticked, she gets no copy, and a reload does not tick her again.
+  const anns = goes.getByRole('checkbox', { name: /Ann/ })
+  await expect(anns).toBeChecked()
+  await expect(ann.getByRole('button', { name: 'Make the proofs' })).toBeEnabled()
+  const wordsFor = (name: RegExp) => ann.getByRole('region', { name })
+  await expect(wordsFor(/^A few words for Ann/)).toBeVisible()
+  await anns.uncheck()
+  await expect(wordsFor(/^A few words for Ann/)).toHaveCount(0)
+  await wordsFor(/^A few words for Bob/)
+    .getByLabel('On the front page, under the masthead')
+    .fill('Dear Bob, here is our month.')
+  await reload(ann)
+  await expect(anns).not.toBeChecked()
+  await expect(goes.getByRole('checkbox', { name: /Bob/ })).toBeChecked()
 
   // Nothing Ann can ask for holds Bob's address, the one she typed or his new one.
   for (const route of [`/api/print/${familyId}/gazette/${issueId}`, `/api/room/${familyId}/post`]) {
@@ -134,7 +159,7 @@ test('a gazette on paper: found, quick by default, addressed, and honest without
   // No renderer here: it says so, and nothing can be posted without a proof.
   await ann.getByRole('button', { name: 'Make the proof' }).click()
   await expect(ann.getByText('The proof could not be made.')).toBeVisible()
-  await expect(ann.getByRole('button', { name: 'Print and post it' })).toHaveCount(0)
+  await expect(ann.getByRole('button', { name: /^Print and post/ })).toHaveCount(0)
 
   // This month's and last month's go by post. The same photo two months back
   // still reads as a gazette, and says why it cannot be sent.
@@ -170,8 +195,45 @@ test('a gazette on paper: found, quick by default, addressed, and honest without
   await expect(
     ann.getByText('photos added later this month will not be in this copy'),
   ).toBeVisible()
-  await expect(ann.getByRole('radio', { name: /^Quickly/ })).toBeChecked()
-  await expect(ann.getByRole('button', { name: 'Make the proof' })).toBeEnabled()
+  await expect(ann.getByRole('button', { name: 'Make the proofs' })).toBeEnabled()
+  expect(await scanPage(ann)).toEqual([])
+
+  // Two households in one go, against a stand-in for the renderer and printer.
+  const [{ id: annId }] = read<{ id: string }>('SELECT id FROM users WHERE email = ?', [
+    session.user.email,
+  ]) as [{ id: string }]
+  const printer = await standInPrinter(ann, annId)
+  const steps = ann.getByRole('region', { name: 'Read the proofs, then post them' })
+  const copyFor = (name: string) => steps.getByRole('listitem').filter({ hasText: `${name}.` })
+  await steps.getByRole('button', { name: 'Make the proofs' }).click()
+  for (const name of ['Ann Tester', 'Bob Tester']) {
+    await expect(copyFor(name)).toContainText('The proof is ready: 2 pages.')
+  }
+  // Words for Bob are on his copy alone: his needs another proof, hers stands.
+  await wordsFor(/^A few words for Bob/)
+    .getByLabel('On the front page, under the masthead')
+    .fill('Dear Bob, here is this month so far.')
+  await expect(copyFor('Bob Tester')).toContainText('Ready for its proof.')
+  await expect(copyFor('Ann Tester')).toContainText('The proof is ready: 2 pages.')
+  await steps.getByRole('button', { name: 'Make the proofs' }).click()
+  await expect(copyFor('Bob Tester')).toContainText('The proof is ready: 2 pages.')
+  expect(printer.proofs).toHaveLength(3)
+
+  await openProof(ann, 'Ann Tester')
+  await openProof(ann, 'Bob Tester')
+  await steps.getByRole('button', { name: 'Print and post 2 copies' }).click()
+  const dialog = ann.getByRole('dialog', { name: 'Print and post these gazettes' })
+  await expect(dialog.getByRole('listitem')).toHaveCount(2)
+  await dialog.getByRole('button', { name: 'Print and post them' }).click()
+  await expect(steps.getByText('This gazette has gone to everyone it can go to.')).toBeVisible()
+  expect(printer.posts).toHaveLength(2)
+  await expect(goes.getByText('this issue has gone to them')).toHaveCount(2)
+  await expect(goes.getByRole('checkbox', { name: /Bob/ })).toBeDisabled()
+  const went = read<{ recipient_id: string }>(
+    "SELECT recipient_id FROM print_orders WHERE family_id = ? AND status = 'printing'",
+    [familyId],
+  )
+  expect(went.map((row) => row.recipient_id).toSorted()).toEqual([annId, bobs.user.id].toSorted())
   expect(await scanPage(ann)).toEqual([])
 
   await close()
