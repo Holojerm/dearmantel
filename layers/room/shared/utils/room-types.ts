@@ -18,6 +18,8 @@ export interface RoomPhoto {
   uploaderName: string | null
   width: number
   height: number
+  /** The day it was taken, 'YYYY-MM-DD', when the camera recorded one. */
+  takenOn: string | null
   createdAt: string
 }
 

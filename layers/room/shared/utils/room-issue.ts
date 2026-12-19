@@ -65,6 +65,31 @@ export function roomIssueLabel(id: string): string {
 /** 'YYYY-MM' of an instant, in UTC. */
 export const roomMonthOf = (at: Date) => at.toISOString().slice(0, 7)
 
+const dayFormat = (withYear: boolean) =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    ...(withYear ? { year: 'numeric' } : {}),
+    timeZone: 'UTC',
+  })
+
+/**
+ * The day written under a photo in an issue: the day it was taken when the
+ * camera recorded one (or the person posting it gave one), else the day it
+ * was added. "14 July", with the year when it is not the year it was added:
+ * an old photo put in the room this month reads "14 July 2019".
+ */
+export function roomPhotoDay(
+  photo: Pick<RoomPhoto, 'takenOn' | 'createdAt'>,
+  takenOn: string | null = photo.takenOn,
+): string {
+  const added = new Date(photo.createdAt)
+  if (!takenOn) return dayFormat(false).format(added)
+  const taken = new Date(`${takenOn}T00:00:00Z`)
+  if (Number.isNaN(taken.getTime())) return dayFormat(false).format(added)
+  return dayFormat(taken.getUTCFullYear() !== added.getUTCFullYear()).format(taken)
+}
+
 /** One listed issue: enough to name it and say what is in it. */
 export interface RoomIssueSummary {
   id: string

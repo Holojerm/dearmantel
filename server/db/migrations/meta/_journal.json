@@ -211,6 +211,13 @@
       "when": 1796511155457,
       "tag": "0029_feedback_drop_replay_url",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1797393744708,
+      "tag": "0030_room_photo_taken_on",
+      "breakpoints": true
     }
   ]
 }
