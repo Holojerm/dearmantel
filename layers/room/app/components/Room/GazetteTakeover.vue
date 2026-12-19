@@ -114,7 +114,7 @@ async function keep() {
         Your card is first charged {{ gazettePrice(chosen) }} on {{ day }}, then each
         {{ LENGTH[chosen.id] }} until you cancel. Cancelling is one button on this page.
         {{ household.paidBy }} is told by email, and either of you can undo it before {{ day }}. The
-        address stays as it is, and you see it from the day you pay.
+        address stays as it is.
       </p>
       <UAlert v-if="failure" color="error" variant="subtle" :description="failure" />
       <UButton type="submit" class="self-start" :loading="busy">Pay for this myself</UButton>

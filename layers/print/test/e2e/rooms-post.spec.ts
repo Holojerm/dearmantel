@@ -70,7 +70,7 @@ test('a month for every room: a proof each, one step for all, and a failure that
   await expect(
     ann.getByText('photos added later this month will not be in this copy'),
   ).toBeVisible()
-  await expect(ann.getByText('only they see their address.')).toBeVisible()
+  await expect(ann.getByText('their state here, not their address.')).toBeVisible()
 
   const room = (name: string) => ann.getByRole('region', { name: `The room of ${name}` })
   const steps = ann.getByRole('region', { name: 'Read the proofs, then post them' })

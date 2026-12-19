@@ -45,6 +45,8 @@ export const postalAddressSchema = z
 export type PostalAddress = z.infer<typeof postalAddressSchema>
 export interface SavedAddress extends PostalAddress {
   id: string
+  /** True while someone else typed it and the person has not saved one themself. */
+  typedForThem: boolean
 }
 
 /** How many pages a gazette may run to. Two sheets unless the person asks for more. */
@@ -144,7 +146,7 @@ export interface GazettePostView {
   mode: PrintMode
   /** Who it may be posted to, by name and state: never their address. */
   recipients: PostRecipient[]
-  /** This person's own address, the return address. Only they see it. */
+  /** This person's own address, the return address. */
   myAddress: SavedAddress | null
   orders: PrintOrderView[]
 }

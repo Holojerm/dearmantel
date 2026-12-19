@@ -14,6 +14,7 @@ import {
 } from '#server/utils/extensions'
 import * as schema from '~~/server/db/schema'
 
+import { TYPED_BY_GONE } from '../server/utils/print-addresses'
 import {
   PRINT_ADDRESS_DAYS,
   PRINT_PROOF_HOURS,
@@ -73,7 +74,13 @@ beforeEach(async () => {
 
 describe('deleting an account', () => {
   it('takes the address and unposted proofs, and leaves a posted gazette without a name', async () => {
-    await db.insert(printAddresses).values([address('mine', 'ann'), address('roses', 'rose')])
+    const long = new Date(NOW - 30 * DAY)
+    await db
+      .insert(printAddresses)
+      .values([
+        address('mine', 'ann'),
+        address('roses', 'rose', { typedBy: 'ann', updatedAt: long }),
+      ])
     await db
       .insert(printOrders)
       .values([
@@ -105,7 +112,10 @@ describe('deleting an account', () => {
     const statements = contributor.deletionStatements!(db, 'ann') as BatchItem<'sqlite'>[]
     await db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
 
-    expect((await db.select().from(printAddresses)).map((row) => row.id)).toEqual(['roses'])
+    // The one she typed for Rose stays, without her id, and no younger for it.
+    expect(await db.select().from(printAddresses)).toMatchObject([
+      { id: 'roses', typedBy: TYPED_BY_GONE, updatedAt: long },
+    ])
     const left = await db.select().from(printOrders).orderBy(printOrders.id)
     expect(left).toMatchObject([
       { id: 'his', userId: 'bob', status: 'proof' },

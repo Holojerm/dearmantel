@@ -2,10 +2,10 @@
 // The gazette by post: a printed gazette posted to someone in the family each
 // month, at their own saved address. One person pays for a household; nobody
 // else in the family has to. Of every household, whoever pays, the page shows
-// who it is posted to by name and the state of their address, never the
-// address; of the running households others pay for, also who pays, so that
-// they can take over paying (RoomGazetteTakeover). A person's own address is
-// the one thing shown whole, to them.
+// who it is posted to by name and the state of their address; of the running households others pay for, also who pays, so that
+// they can take over paying (RoomGazetteTakeover). An address is
+// shown whole to the person it belongs to, and to a payer who typed it until
+// that person saves one themself.
 import type { GazettePost } from '../../../../../shared/utils/room-gazette-post'
 
 definePageMeta({ middleware: 'auth' })
@@ -117,7 +117,8 @@ useSeo({
         />
         <WhoReads>
           Everyone in this family sees who a gazette is posted to, the state of their address, and
-          who pays for it. Only the person it is posted to sees their address.
+          who pays for it. The address is seen by the person it is posted to, and by whoever pays if
+          they typed it, until that person saves it themself.
         </WhoReads>
       </section>
 
@@ -138,8 +139,8 @@ useSeo({
 
       <PrintMyAddress :family-id="familyId" :address="data.myAddress" @changed="refresh()">
         <p class="text-muted">
-          Where a gazette paid for you is posted, in the United States. If someone in the family
-          added it for you, it is yours now: change it or remove it here.
+          Where a gazette paid for you is posted, in the United States. You can change it or remove
+          it here at any time.
         </p>
       </PrintMyAddress>
     </template>
