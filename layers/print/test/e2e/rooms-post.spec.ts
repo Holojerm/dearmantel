@@ -140,9 +140,11 @@ test('a month for every room: a proof each, one step for all, and a failure that
   const makeProofs = steps.getByRole('button', { name: 'Make the proofs' })
   const postAll = steps.getByRole('button', { name: /^Print and post \d gazettes?$/ })
 
-  // Every photo is in to start, and nothing can be proofed without an address.
+  // Each room starts the quick way, every photo in, and nothing can be
+  // proofed without an address.
   for (const name of [NORTH, SOUTH]) {
-    await expect(room(name).getByRole('checkbox', { name: /^Print it/ })).toBeChecked()
+    await expect(room(name).getByRole('radio', { name: /^Quickly/ })).toBeChecked()
+    await expect(room(name).getByRole('checkbox', { name: /^Print it/ })).toHaveCount(0)
     await expect(row(name)).toContainText('Nobody it can go to has an address on file yet.')
   }
   await expect(makeProofs).toBeDisabled()

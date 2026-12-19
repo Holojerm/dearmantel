@@ -1,8 +1,11 @@
 // Makes a photo ready for the family room, in the browser: one copy at most
 // 2560 px on its long edge and a small one for the grid. A phone's original
 // is ten times what any screen shows, and redrawing it drops everything the
-// camera wrote into the file, the place it was taken included.
+// camera wrote into the file, the place it was taken included. The one thing
+// kept from that record is the day it was taken (photo-taken-on.ts), read
+// from the original before it is redrawn.
 
+import { photoTakenOn } from '../../shared/utils/photo-taken-on'
 import { ROOM_PHOTO_EDGE, ROOM_THUMB_EDGE } from '../../shared/utils/room-types'
 
 export interface PreparedRoomPhoto {
@@ -10,6 +13,8 @@ export interface PreparedRoomPhoto {
   thumb: Blob
   width: number
   height: number
+  /** 'YYYY-MM-DD' from the camera's record, or null when the file has none. */
+  takenOn: string | null
 }
 
 async function draw(bitmap: ImageBitmap, edge: number, quality: number) {
@@ -33,13 +38,28 @@ async function draw(bitmap: ImageBitmap, edge: number, quality: number) {
   return { blob, width, height }
 }
 
+async function takenOn(file: Blob): Promise<string | null> {
+  try {
+    return photoTakenOn(new Uint8Array(await file.arrayBuffer()))
+  } catch {
+    // A date is a nicety: a file that cannot be read for one is still a photo.
+    return null
+  }
+}
+
 export async function prepareRoomPhoto(file: Blob): Promise<PreparedRoomPhoto> {
   // `from-image` applies the camera's rotation before it is discarded.
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   try {
     const full = await draw(bitmap, ROOM_PHOTO_EDGE, 0.85)
     const thumb = await draw(bitmap, ROOM_THUMB_EDGE, 0.8)
-    return { full: full.blob, thumb: thumb.blob, width: full.width, height: full.height }
+    return {
+      full: full.blob,
+      thumb: thumb.blob,
+      width: full.width,
+      height: full.height,
+      takenOn: await takenOn(file),
+    }
   } finally {
     bitmap.close()
   }

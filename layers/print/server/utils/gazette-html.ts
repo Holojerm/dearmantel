@@ -35,6 +35,11 @@ export interface GazetteContent {
   site: string
   /** Base64 woff2 by file name, from server/assets/fonts. */
   fonts: Record<string, string>
+  /** What the person posting wrote for this household: empty prints nothing. */
+  greeting?: string
+  afterword?: string
+  /** Their name, over the afterword. */
+  from?: string | null
 }
 
 const ESCAPES: Record<string, string> = {
@@ -88,6 +93,7 @@ export function gazetteHtml(content: GazetteContent, plan: GazettePlan): string 
 ${GAZETTE_ART.stamp(stamp)}</div>
 <header class="masthead"><p class="mono">${family}</p><h1 class="display">Gazette</h1>
 <p class="when">${label}${content.total ? ` · ${content.total} ${content.total === 1 ? 'photo' : 'photos'}` : ''}</p></header>
+${content.greeting?.trim() ? `<p class="greeting display">${escapeHtml(content.greeting.trim())}</p>` : ''}
 ${lead ? figure(lead, 7.1, plan.leadMaxHeight, true) : ''}`
   }
 
@@ -99,6 +105,9 @@ ${lead ? figure(lead, 7.1, plan.leadMaxHeight, true) : ''}`
           `<li><p class="who">${escapeHtml(person.name)}</p><p class="stops">${escapeHtml(person.stops)}</p></li>`,
       )
       .join('')}</ul>`
+
+  const afterword = () =>
+    `<h2 class="gap">${content.from ? `From ${escapeHtml(content.from)}` : 'A few words'}</h2><p class="afterword display">${escapeHtml(content.afterword?.trim() ?? '')}</p>`
 
   const colophon = gazetteColophon(content.site)
   const closing = () =>
@@ -125,6 +134,7 @@ ${lead ? figure(lead, 7.1, plan.leadMaxHeight, true) : ''}`
             .join('')}</div>`
         : '',
       page.more ? `<p class="more">And ${page.more} more in the album.</p>` : '',
+      page.afterword && content.afterword?.trim() ? afterword() : '',
       page.places ? places() : '',
       page.closing ? closing() : '',
     ].join('\n')

@@ -127,6 +127,7 @@ function issue(count: number, files: Map<string, Uint8Array>): RoomIssue {
       uploaderName: 'Ann',
       width: 1600,
       height: 1200,
+      takenOn: null,
       createdAt: '2026-11-02T10:00:00.000Z',
     }
   })
@@ -144,6 +145,9 @@ const request = (gazette: RoomIssue, recipientId = 'rose', maxPages: 4 | 6 | 8 =
   leadId: null,
   recipientId,
   maxPages,
+  edits: {},
+  greeting: '',
+  afterword: '',
 })
 
 /** Everyone in the Lees may be posted to, up to a dozen copies an issue. */

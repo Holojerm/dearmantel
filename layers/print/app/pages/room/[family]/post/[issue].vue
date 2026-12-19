@@ -26,6 +26,9 @@ const {
   chosen,
   leadId,
   maxPages,
+  style,
+  edits,
+  words,
   recipientId,
   recipient,
   plan,
@@ -42,6 +45,7 @@ const {
 } = usePrintRoom(familyId, issueId, data.value ?? null)
 
 const count = printCount
+const styles = [...gazetteStyleChoices]
 const pageChoices = GAZETTE_PAGE_CHOICES.map((pages) => ({
   value: pages,
   label: `Up to ${pages} pages`,
@@ -125,10 +129,16 @@ useSeo({
 
           <section aria-labelledby="photos-heading" class="flex flex-col gap-4">
             <h2 id="photos-heading" class="text-2xl text-highlighted">What goes in</h2>
-            <p class="text-muted">
-              Every photo of the month, oldest first. Leave it as it is, or choose which are
-              printed, their order, and the one on the front page. Captions are printed as they are
-              in the album.
+            <URadioGroup
+              v-if="photos.length"
+              v-model="style"
+              :items="styles"
+              legend="How you put it together"
+            />
+            <p v-if="style === 'full'" class="text-muted">
+              Choose which photos are printed, their order, the one on the front page, and what is
+              written under each. A caption or day you change here is for these copies only: the
+              album keeps its own.
             </p>
             <p v-if="unfinished" class="text-default">
               {{ label }} is not over. This copy prints the photos chosen now: photos added later
@@ -138,9 +148,10 @@ useSeo({
               Nobody added a photo in {{ label }}. The gazette says where people were.
             </p>
             <PrintCurate
-              v-else
+              v-else-if="style === 'full'"
               v-model:chosen="chosen"
               v-model:lead-id="leadId"
+              v-model:edits="edits"
               :family-id="familyId"
               :photos="photos"
               :left-out="plan.leftOut"
@@ -158,6 +169,10 @@ useSeo({
                 {{ plan.leftOut.length === 1 ? 'stays' : 'stay' }} in the album. Let it run longer,
                 or leave others out.
               </template>
+              <template v-if="plan.placed.length && !plan.leadId">
+                With the words on the front page, its photo has no room there and prints inside with
+                the others. Shorten the words or that photo's caption to bring it back.
+              </template>
             </p>
           </section>
 
@@ -165,6 +180,13 @@ useSeo({
             v-model:recipient-id="recipientId"
             :family-id="familyId"
             :recipients="view.recipients"
+          />
+
+          <PrintWords
+            v-if="recipient"
+            v-model="words"
+            :quick="style === 'quick'"
+            :recipient-name="recipient.name"
           />
 
           <PrintMyAddress
