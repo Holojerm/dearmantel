@@ -108,7 +108,7 @@ async function onFiles(event: Event) {
 }
 // The files stay named until the next choice: the sheet still says how many
 // while it closes.
-function addChosen(choice: { rooms: { id: string; name: string }[]; caption: string }) {
+function addChosen(choice: { rooms: { id: string; name: string }[] }) {
   void upload(chosenFiles.value, { ...choice, albumId: uploadTarget.value })
 }
 
