@@ -2,7 +2,12 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { isPhotoDay, photoTakenOn } from '../shared/utils/photo-taken-on'
+import {
+  JPEG_HEAD_BYTES,
+  isPhotoDay,
+  photoFileTakenOn,
+  photoTakenOn,
+} from '../shared/utils/photo-taken-on'
 import { roomPhotoDay } from '../shared/utils/room-issue'
 
 const NOW = new Date(Date.UTC(2026, 11, 16))
@@ -92,6 +97,29 @@ describe('the day a photo was taken', () => {
     expect(photoTakenOn(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), NOW)).toBeNull()
     expect(photoTakenOn(new TextEncoder().encode('Exif\0\0MM\0*'), NOW)).toBeNull()
     expect(photoTakenOn(new Uint8Array(0), NOW)).toBeNull()
+  })
+
+  it('finds the day in the head of a large JPEG, and reads no further', async () => {
+    const head = jpeg({ original: '2025:07:14 18:02:11' })
+    const original = new Uint8Array(5 * 1024 * 1024)
+    original.set(head)
+    expect(await photoFileTakenOn(new Blob([original]), NOW)).toBe('2025-07-14')
+
+    // A record past the head is not one a camera writes: it is not looked for.
+    const late = new Uint8Array(JPEG_HEAD_BYTES + head.length)
+    late.set([0xff, 0xd8, 0xff, 0xd9])
+    late.set(head, JPEG_HEAD_BYTES)
+    expect(await photoFileTakenOn(new Blob([late]), NOW)).toBeNull()
+  })
+
+  it('reads the whole of a file that is not a JPEG, wherever its record is', async () => {
+    // From the Exif marker on, past the JPEG's own opening.
+    const record = jpeg({ original: '2025:07:14 18:02:11' }).subarray(6)
+    const heic = new Uint8Array(JPEG_HEAD_BYTES * 2)
+    heic.set(new TextEncoder().encode('\0\0\0\x18ftypheic'))
+    heic.set(record, JPEG_HEAD_BYTES + 16)
+    expect(await photoFileTakenOn(new Blob([heic]), NOW)).toBe('2025-07-14')
+    expect(await photoFileTakenOn(new Blob([jpeg({})]), NOW)).toBeNull()
   })
 
   it('takes only real days from 1900 to next year', () => {

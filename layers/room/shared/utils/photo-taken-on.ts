@@ -122,3 +122,22 @@ export function photoTakenOn(bytes: Uint8Array, now = new Date()): string | null
   }
   return null
 }
+
+/**
+ * How much of a JPEG holds its Exif block. The block is an APP1 segment, which
+ * cannot pass 64 KiB, and cameras write it straight after the file's start
+ * (after a JFIF segment at most), so the rest of a 5 MB original is picture.
+ */
+export const JPEG_HEAD_BYTES = 256 * 1024
+
+/**
+ * The day the photo in this file was taken, reading as little of it as it
+ * can: the head of a JPEG, and the whole of anything else (a HEIC keeps its
+ * Exif wherever its index points, which can be after the picture).
+ */
+export async function photoFileTakenOn(file: Blob, now = new Date()): Promise<string | null> {
+  const head = new Uint8Array(await file.slice(0, JPEG_HEAD_BYTES).arrayBuffer())
+  const jpeg = head[0] === 0xff && head[1] === 0xd8
+  if (jpeg || file.size <= head.length) return photoTakenOn(head, now)
+  return photoTakenOn(new Uint8Array(await file.arrayBuffer()), now)
+}

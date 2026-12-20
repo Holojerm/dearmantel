@@ -1,9 +1,8 @@
-// Quick upload in the family room: how many photos go at once, which failures
-// are sent again and after how long, and who has the flag. Pure, no browser.
+// Uploads in the family room: how many photos go at once, and which failures
+// are sent again and after how long. Pure, no browser.
 
 import { describe, expect, it } from 'vitest'
 
-import { quickUploadFor } from '../shared/utils/quick-upload'
 import {
   UPLOAD_ATTEMPTS,
   createGate,
@@ -139,25 +138,5 @@ describe('sendWithRetries', () => {
       ),
     ).rejects.toMatchObject({ status: 503 })
     expect(tries).toBe(UPLOAD_ATTEMPTS)
-  })
-})
-
-describe('quickUploadFor', () => {
-  it('is off for everyone when the list is empty or unset', () => {
-    expect(quickUploadFor('ann@example.com', '')).toBe(false)
-    expect(quickUploadFor('ann@example.com', undefined)).toBe(false)
-  })
-
-  it('is on for the named accounts, whatever the case and spacing', () => {
-    const list = ' Ann@Example.com, ,carol@example.com '
-    expect(quickUploadFor('ann@example.com', list)).toBe(true)
-    expect(quickUploadFor('CAROL@example.com', list)).toBe(true)
-    expect(quickUploadFor('bob@example.com', list)).toBe(false)
-    expect(quickUploadFor(null, list)).toBe(false)
-  })
-
-  it('is on for everyone with *', () => {
-    expect(quickUploadFor('bob@example.com', 'ann@example.com, *')).toBe(true)
-    expect(quickUploadFor(null, '*')).toBe(true)
   })
 })

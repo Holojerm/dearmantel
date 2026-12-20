@@ -5,7 +5,7 @@
 // kept from that record is the day it was taken (photo-taken-on.ts), read
 // from the original before it is redrawn.
 
-import { photoTakenOn } from '../../shared/utils/photo-taken-on'
+import { photoFileTakenOn } from '../../shared/utils/photo-taken-on'
 import { ROOM_PHOTO_EDGE, ROOM_THUMB_EDGE } from '../../shared/utils/room-types'
 
 export interface PreparedRoomPhoto {
@@ -40,7 +40,7 @@ async function draw(bitmap: ImageBitmap, edge: number, quality: number) {
 
 async function takenOn(file: Blob): Promise<string | null> {
   try {
-    return photoTakenOn(new Uint8Array(await file.arrayBuffer()))
+    return await photoFileTakenOn(file)
   } catch {
     // A date is a nicety: a file that cannot be read for one is still a photo.
     return null
@@ -48,6 +48,8 @@ async function takenOn(file: Blob): Promise<string | null> {
 }
 
 export async function prepareRoomPhoto(file: Blob): Promise<PreparedRoomPhoto> {
+  // The day is read while the picture is decoded and redrawn.
+  const day = takenOn(file)
   // `from-image` applies the camera's rotation before it is discarded.
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   try {
@@ -58,7 +60,7 @@ export async function prepareRoomPhoto(file: Blob): Promise<PreparedRoomPhoto> {
       thumb: thumb.blob,
       width: full.width,
       height: full.height,
-      takenOn: await takenOn(file),
+      takenOn: await day,
     }
   } finally {
     bitmap.close()
