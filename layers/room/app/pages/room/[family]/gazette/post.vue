@@ -117,8 +117,8 @@ useSeo({
         />
         <WhoReads>
           Everyone in this family sees who a gazette is posted to, the state of their address, and
-          who pays for it. The address is seen by the person it is posted to, and by whoever pays if
-          they typed it, until that person saves it themself.
+          who pays for it. The address is seen by the person it is posted to, and by whoever typed
+          it while they pay or can post without paying, until that person saves it themself.
         </WhoReads>
       </section>
 

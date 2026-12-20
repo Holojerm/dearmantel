@@ -127,6 +127,12 @@ export interface PostRecipient {
   name: string
   /** The US state of their address (`OH`), or null when they have none on file. */
   addressState: string | null
+  /**
+   * Set only for someone who posts without paying, and never for themself:
+   * they may type this member's address. `address` is the one they typed,
+   * shown until the member saves their own, or null while there is none.
+   */
+  typing?: { address: SavedAddress | null }
 }
 
 /** `off`: no printer is set up. `test`: proofs only. `live`: paper and postage. */

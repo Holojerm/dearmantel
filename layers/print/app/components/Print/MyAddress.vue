@@ -95,8 +95,8 @@ const remove = (id: string) =>
     />
     <WhoReads>
       <template v-if="address?.typedForThem">
-        You see this address, and so does whoever typed it while they pay for your gazette. Once you
-        save it, only you do.
+        You see this address, and so does whoever typed it, while they pay for your gazette or can
+        post one without paying. Once you save it, only you do.
       </template>
       <template v-else>Only you see your address.</template>
       Everyone else in the family sees the state it is in. Lob, the printer, gets it to post a

@@ -2,8 +2,9 @@
 // Posting one month's gazette on paper to people in the family: choose the
 // photos, tick who gets it, read each one's proof, then one step that hands
 // them to the printer. Nothing leaves before that step. A copy goes to that
-// person's own saved address, which the poster is never shown: only their name
-// and state. The poster's own address goes on the envelope.
+// person's own saved address, which the poster is shown only if they posted
+// without paying and typed it, until that person saves their own; otherwise
+// only their name and state. The poster's own address goes on the envelope.
 import { roomIssueLabel } from '#layers/room/shared/utils/room-issue'
 
 import { GAZETTE_PAGE_CHOICES, type GazettePostView } from '../../../../../shared/utils/print-types'
@@ -52,6 +53,8 @@ const pageChoices = GAZETTE_PAGE_CHOICES.map((pages) => ({
   value: pages,
   label: `Up to ${pages} pages`,
 }))
+/** This person may add addresses here: they post without paying. */
+const adds = computed(() => !!view.value?.recipients.some((person) => person.typing))
 const confirming = ref(false)
 const ready = computed(() => stopped.value === null && copies.value.length > 0)
 function post() {
@@ -92,7 +95,9 @@ useSeo({
       <WhoReads>
         Everyone in the family sees the room, and we could read it. A gazette you post is also read
         by the printer, Lob, which gets the address it goes to and yours. You see who it goes to and
-        their state here, not their address.
+        their state here, not their address<template v-if="adds"
+          >, unless you added it for them and they have not saved their own</template
+        >.
       </WhoReads>
 
       <p v-if="!view.allowed" class="font-serif text-lg text-toned">
@@ -188,6 +193,7 @@ useSeo({
             :recipients="view.recipients"
             :posted-to="view.postedTo"
             :places="places"
+            @saved="refresh()"
           />
 
           <PrintWords
