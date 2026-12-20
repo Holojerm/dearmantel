@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Who one room's gazette goes to: the members of the family it can be posted
 // to, ticked. Each is a name and the state their address is in. A copy goes
-// to the address on file, so none is typed here; someone with none, or whom
-// this issue has gone to already, cannot be ticked.
+// to the address on file; someone with none, or whom this issue has gone to
+// already, cannot be ticked. Someone who posts without paying may add the
+// address of a member who has none, here, and then tick them.
 import { gazetteAddressNote } from '#layers/room/shared/utils/room-gazette-post'
 
 import type { PostRecipient } from '../../../shared/utils/print-types'
@@ -18,6 +19,11 @@ const props = defineProps<{
   sub?: boolean
 }>()
 const recipientIds = defineModel<string[]>('recipientIds', { required: true })
+/** An address was added or corrected here: the page fetches who it goes to again. */
+const emit = defineEmits<{ saved: [] }>()
+const mayAdd = computed(() =>
+  props.recipients.some((person) => person.typing && !person.addressState),
+)
 
 const headingId = useId()
 const choices = computed(() =>
@@ -70,9 +76,11 @@ const short = computed(
         address on file adds one on
         <ULink :to="`/room/${familyId}/gazette/post`" class="underline underline-offset-4"
           >the gazette by post page</ULink
-        >, and it can go to them once they have.
+        ><template v-if="mayAdd">, or you can add it for them below</template>, and it can go to
+        them once there is one.
       </p>
       <UCheckboxGroup v-model="recipientIds" :items="choices" legend="Post it to" />
+      <PrintTypeAddresses :family-id="familyId" :recipients="recipients" @saved="emit('saved')" />
       <p v-if="short" class="text-muted">
         The family can post this issue to {{ printCount(places, 'more person', 'more people') }}.
       </p>

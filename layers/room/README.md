@@ -55,7 +55,8 @@ moment the household's row names the old payer, so it is counted and posted once
 `billing_ref` and keeps the row, the member it is for and its id. Either of the two can call it off in
 one step before the day, and the other is emailed. Of a household someone else pays for, a
 member sees who it is posted to, the state their address is in and who pays, never the
-address. A payer sees and corrects one they typed until the member saves their own
+address. A payer, or someone who posts without paying, sees and corrects one they typed until
+the member saves their own
 ([`layers/print/README.md`](../print/README.md)).
 
 The payer of a yearly household is emailed once, 18 days before it renews (`gazette-renewal`,

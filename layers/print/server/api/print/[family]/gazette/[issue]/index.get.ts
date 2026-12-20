@@ -2,7 +2,9 @@
 // shows: the issue (this month's as it stands, or a finished one), who it may
 // be posted to, by name and state, this person's own address, and what they
 // have already posted of it. Someone who may not post gets the issue and
-// nothing else. No member's address is in it but the poster's own.
+// nothing else. No member's address is in it but the poster's own, and, for
+// someone who posts without paying, those they typed that the member has not
+// saved themself.
 
 import { db } from '@nuxthub/db'
 
@@ -57,7 +59,7 @@ export default defineEventHandler(async (event): Promise<GazettePostView> => {
     posted: await householdsPosted(db, family.id, issue.id),
     postedTo: await recipientsPosted(db, family.id, issue.id),
     mode,
-    recipients: await postRecipients(db, family.id, open),
+    recipients: await postRecipients(db, family.id, open, user.id),
     myAddress: mine ? addressView(mine) : null,
     orders: await listOrders(db, user.id, family.id, issue.id, names),
   }

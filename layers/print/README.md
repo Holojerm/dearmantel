@@ -12,7 +12,9 @@ Who pays for a household is the room's ([`layers/room/README.md`](../room/README
   partial unique index decides a race). "The payer should be able to set the address until the
   member saves their own" (owner, 2026-12-19): `typed_by` names who typed it until then, and
   whoever pays for that member may replace it, seeing it whole only if they typed it
-  (`typedAddresses`). Once the member saves one, only they see it whole or change it. Everyone else is told the state (`gazetteAddressNote`), and Lob gets it to post. It is
+  (`typedAddresses`). Someone who posts without paying may add one from the posting page's
+  "Who it goes to" (`PrintTypeAddresses`), and sees and corrects the ones they typed on the same
+  terms (`addressesTypedBy`). Once the member saves one, only they see it whole or change it. Everyone else is told the state (`gazetteAddressNote`), and Lob gets it to post. It is
   deleted ninety days after it was last saved or posted with, unless a gazette is paid for
   them (`gazetteRecipientsKept`): the one retention rule for addresses. The room reads states,
   a person's own address and a payer's typed ones through `registerGazetteAddressBook`, which this layer fills.
