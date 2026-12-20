@@ -7,7 +7,9 @@
 // own" (owner, 2026-12-19). So `typed_by` names who typed it until the person
 // saves one themself. While it is set, whoever pays for that person's gazette
 // may replace the address, and sees it whole if they are the one who typed
-// it. Once it is null only the person sees the address or changes it. Everyone
+// it. Someone who posts without paying (print-entitlement.ts) pays for nobody,
+// so the one they typed is theirs to see and correct on the same terms. Once
+// it is null only the person sees the address or changes it. Everyone
 // else is told the state, and the printer gets it to post. Each is checked with
 // the printer before it is saved, and stored the way the post office spells it.
 
@@ -104,12 +106,15 @@ export async function saveOwnAddress(
 export interface AddressPayer {
   familyId: string
   userId: string
+  /** They post without paying: they may correct an address they typed. */
+  open?: boolean
 }
 
 /**
  * Someone in the family saves the address of a member who has none, to pay
- * for their gazette, or replaces one the member has not saved themself while
- * paying for it. They are answered with the state, and `has-one` when the
+ * for their gazette or to post one without paying, or replaces one the member
+ * has not saved themself: while paying for it, or, posting without paying, if
+ * they typed it. They are answered with the state, and `has-one` when the
  * address there is not theirs to set: it stands, and is not shown.
  */
 export async function saveAddressFor(
@@ -121,7 +126,8 @@ export async function saveAddressFor(
 ): Promise<{ status: 'saved'; state: string } | AddressRefusal> {
   const { printAddresses } = tables
   const current = await findAddress(db, memberId)
-  if (current) {
+  const theirs = !!payer.open && !!current && current.typedBy === payer.userId
+  if (current && !theirs) {
     const paidFor = await gazetteRecipients(db, payer.familyId, payer.userId)
     if (!current.typedBy || !paidFor.includes(memberId)) return { status: 'has-one' }
   }
@@ -134,7 +140,12 @@ export async function saveAddressFor(
     ? await db
         .update(printAddresses)
         .set(values)
-        .where(and(eq(printAddresses.id, current.id), isNotNull(printAddresses.typedBy)))
+        .where(
+          and(
+            eq(printAddresses.id, current.id),
+            theirs ? eq(printAddresses.typedBy, payer.userId) : isNotNull(printAddresses.typedBy),
+          ),
+        )
         .returning({ state: printAddresses.state })
     : await db
         .insert(printAddresses)
@@ -168,6 +179,30 @@ export async function typedAddresses(
       { address: row.typedBy === payer.userId ? addressView(row) : null },
     ]),
   )
+}
+
+/**
+ * For someone who posts without paying: the addresses they typed, by member,
+ * of these members who have not saved one themself. The rest are not shown.
+ */
+export async function addressesTypedBy(
+  db: ExtensionDb,
+  typistId: string,
+  memberIds: string[],
+): Promise<Map<string, SavedAddress>> {
+  if (!memberIds.length) return new Map()
+  const { printAddresses } = tables
+  const rows = await db
+    .select()
+    .from(printAddresses)
+    .where(
+      and(
+        inArray(printAddresses.userId, memberIds),
+        personal,
+        eq(printAddresses.typedBy, typistId),
+      ),
+    )
+  return new Map(rows.map((row) => [row.userId, addressView(row)]))
 }
 
 /** Removes the person's own address. What was posted to it stays posted. */

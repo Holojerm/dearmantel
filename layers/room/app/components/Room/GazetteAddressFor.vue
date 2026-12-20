@@ -3,7 +3,8 @@
 // another member who has not saved one themself. With none on file they type
 // it. Once they pay they can correct it, and see the one they typed, until the
 // member saves their own (owner, 2026-12-19); from then on this is not shown
-// and the member alone sees the address.
+// and the member alone sees the address. Someone who posts without paying
+// types and corrects one on the same terms, from the posting page.
 import { addressLines } from '#layers/print/app/utils/address-lines'
 import type { PostalAddress } from '#layers/print/shared/utils/print-types'
 
@@ -14,6 +15,8 @@ const props = defineProps<{
   member: { id: string; name: string }
   /** The address on file, when there is one this person may still correct. */
   typed?: TypedGazetteAddress | null
+  /** This person posts without paying, so what they see does not hang on paying. */
+  withoutPaying?: boolean
 }>()
 const emit = defineEmits<{ saved: [] }>()
 
@@ -75,10 +78,10 @@ async function save(address: PostalAddress) {
       @submit="save"
     />
     <WhoReads>
-      {{ member.name }} sees this address and can change it. While you pay for their gazette, you
-      see the one you typed and can correct it, until {{ member.name }} saves one themself: then
-      only they see it. Everyone else in the family sees the state it is in. Lob, the printer, gets
-      it to post the gazette.
+      {{ member.name }} sees this address and can change it.
+      {{ withoutPaying ? 'You' : 'While you pay for their gazette, you' }} see the one you typed and
+      can correct it, until {{ member.name }} saves one themself: then only they see it. Everyone
+      else in the family sees the state it is in. Lob, the printer, gets it to post the gazette.
     </WhoReads>
   </div>
 </template>

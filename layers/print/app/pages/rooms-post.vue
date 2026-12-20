@@ -46,6 +46,10 @@ type Room = (typeof rooms)[number]
 // The printer's mode and the person's own address are the same in every room.
 const any = computed(() => rooms.find((room) => room.gazette.view)?.gazette.view ?? null)
 const refreshAll = () => Promise.all(rooms.map((room) => room.gazette.refresh()))
+/** This person may add addresses here: they post without paying. */
+const adds = computed(() =>
+  rooms.some((room) => room.gazette.view?.recipients.some((person) => person.typing)),
+)
 
 const count = printCount
 const styles = [...gazetteStyleChoices]
@@ -160,7 +164,9 @@ useSeo({
     <WhoReads>
       Everyone in a family sees its room, and we could read it. A gazette you post is also read by
       the printer, Lob, which gets the address each goes to and yours. You see who each goes to and
-      their state here, not their address.
+      their state here, not their address<template v-if="adds"
+        >, unless you added it for them and they have not saved their own</template
+      >.
     </WhoReads>
 
     <p v-if="!rooms.length" class="font-serif text-lg text-toned">
@@ -265,6 +271,7 @@ useSeo({
                 :recipients="room.gazette.view.recipients"
                 :posted-to="room.gazette.view.postedTo"
                 :places="room.gazette.places"
+                @saved="refreshAll()"
               />
               <PrintWords
                 v-for="copy in room.gazette.copies"
