@@ -1,20 +1,20 @@
-// Uploads to a family room, one file at a time: a family batch is tens of
-// photos, and a phone on a weak connection times out if they all go at once.
+// Uploads to a family room. A family batch is tens of photos, so they go a few
+// at a time (UPLOAD_AT_ONCE): enough to keep a phone's connection busy, not so
+// many that a weak one times out. Each is made smaller just before it goes,
+// one at a time, so a phone holds only a few full-size pictures in memory.
 //
 // A photo can go to several of the person's rooms. It is made smaller once and
-// sent to each room's own address, so each room decides for itself (who is in
-// it, what it can hold) and keeps its own copy. One room refusing does not
-// stop the others, and trying again sends only to the rooms that did not take
-// it: the upload's key goes with every request, and the server answers a
-// repeat with the photo already there.
+// sent to each room's own address at the same time, so each room decides for
+// itself (who is in it, what it can hold) and keeps its own copy. One room
+// refusing does not stop the others. A photo the connection or the server
+// dropped is sent again on its own before it is shown as failed, and trying
+// again by hand sends only to the rooms that did not take it: the upload's key
+// goes with every request, and the server answers a repeat with the photo
+// already there.
 //
-// Quick upload (the flag in layers/room/shared/utils/quick-upload.ts) changes
-// three things. Photos go a few at a time (UPLOAD_AT_ONCE), made smaller one
-// after another so a phone holds only a few full-size pictures in memory. A
-// photo the connection or the server dropped is sent again on its own before
-// it is shown as failed. And each photo has its own caption box, with its
-// small copy beside it, while it goes up: a caption typed before the photo is
-// sent goes with it, and one typed after is saved to every room that has it.
+// Each photo has its own caption box, with its small copy beside it, while it
+// goes up: a caption typed before the photo is sent goes with it, and one
+// typed after is saved to every room that has it.
 
 import type { RoomPhoto } from '../../shared/utils/room-types'
 import { UPLOAD_AT_ONCE, createGate, sendWithRetries } from '../../shared/utils/upload-pace'
@@ -39,11 +39,11 @@ export interface RoomUploadItem {
   rooms: RoomUploadRoom[]
   /** False when the file could not be read: there is nothing to send again. */
   canRetry: boolean
-  /** Quick upload: the small copy, shown beside the caption box. */
+  /** The small copy, shown beside the caption box. */
   preview?: string
-  /** The caption as typed. Only quick upload lets it change after choosing. */
+  /** The caption as typed, which can change while the photo goes up. */
   caption: string
-  /** Quick upload: what became of the last caption saved after the photo went up. */
+  /** What became of the last caption saved after the photo went up. */
   captionState?: 'saving' | 'saved' | 'failed'
 }
 
@@ -53,11 +53,6 @@ export interface RoomUploadPlan {
   /** An album of the page's own room. The other rooms get the photo in no album. */
   albumId?: string | null
   caption?: string
-}
-
-export interface RoomUploadOptions {
-  /** Whether quick upload is on for this person. Read each time photos are chosen. */
-  quick?: () => boolean
 }
 
 // The small copy as a data: address: the page's content policy lets an image
@@ -81,15 +76,12 @@ interface Job {
   file: File
   item: RoomUploadItem
   albumId: string | null
-  caption: string
   prepared?: Prepared
-  quick: boolean
 }
 
 export function useRoomUpload(
   family: { id: string; name: () => string },
   onUploaded: () => unknown,
-  options: RoomUploadOptions = {},
 ) {
   const items = ref<RoomUploadItem[]>([])
   const busy = computed(() =>
@@ -97,15 +89,13 @@ export function useRoomUpload(
   )
   // Files stay here, outside what the page watches, until every room has them.
   const jobs = new Map<string, Job>()
-  let queue: Promise<unknown> = Promise.resolve()
-  // Quick upload: the photos on their way at once, and the one being made smaller.
+  // The photos on their way at once, and the one being made smaller.
   const onTheWay = createGate(UPLOAD_AT_ONCE)
   const preparing = createGate(1)
 
   async function send(job: Job, room: RoomUploadRoom, prepared: Prepared) {
-    // Quick upload sends the caption as it is now, so one typed while the
-    // photo waited goes with it.
-    const caption = job.quick ? job.item.caption.trim() : job.caption
+    // The caption as it is now, so one typed while the photo waited goes with it.
+    const caption = job.item.caption.trim()
     const form = new FormData()
     form.append('file', prepared.full, 'photo.jpg')
     form.append('thumb', prepared.thumb, 'thumb.jpg')
@@ -115,10 +105,10 @@ export function useRoomUpload(
     if (caption) form.append('caption', caption)
     if (prepared.takenOn) form.append('takenOn', prepared.takenOn)
     if (job.albumId && room.id === family.id) form.append('albumId', job.albumId)
-    const post = () =>
-      $fetch<RoomPhoto>(`/api/room/${room.id}/photos`, { method: 'POST', body: form })
     try {
-      const photo = await (job.quick ? sendWithRetries(post) : post())
+      const photo = await sendWithRetries(() =>
+        $fetch<RoomPhoto>(`/api/room/${room.id}/photos`, { method: 'POST', body: form }),
+      )
       room.status = 'done'
       room.error = undefined
       room.photoId = photo.id
@@ -135,12 +125,8 @@ export function useRoomUpload(
     item.status = 'uploading'
     item.error = undefined
     try {
-      if (job.quick) {
-        job.prepared ??= await preparing.run(() => prepareRoomPhoto(job.file))
-        item.preview ??= await previewOf(job.prepared.thumb)
-      } else {
-        job.prepared ??= await prepareRoomPhoto(job.file)
-      }
+      job.prepared ??= await preparing.run(() => prepareRoomPhoto(job.file))
+      item.preview ??= await previewOf(job.prepared.thumb)
     } catch {
       item.status = 'failed'
       item.error = 'This browser cannot read that file as a picture.'
@@ -148,52 +134,42 @@ export function useRoomUpload(
       jobs.delete(item.key)
       return
     }
-    for (const room of item.rooms) {
-      if (room.status !== 'done') await send(job, room, job.prepared)
-    }
+    const { prepared } = job
+    await Promise.all(
+      item.rooms.filter((room) => room.status !== 'done').map((room) => send(job, room, prepared)),
+    )
     const done = item.rooms.every((room) => room.status === 'done')
     item.status = done ? 'done' : 'failed'
     // A caption typed while the photo was on its way is saved now.
-    if (job.quick) await saveCaption(item.key)
+    await saveCaption(item.key)
     if (done) jobs.delete(item.key)
   }
 
-  const enqueue = (work: Job[]) => {
-    queue = queue.then(async () => {
-      for (const job of work) await run(job)
-      await onUploaded()
-    })
-    return queue
-  }
-
-  // Quick upload: every photo of the batch starts at once and waits for a place.
-  async function sendQuickly(work: Job[]) {
+  // Every photo of the batch starts at once and waits for a place.
+  async function start(work: Job[]) {
     await Promise.all(work.map((job) => onTheWay.run(() => run(job))))
     await onUploaded()
   }
 
   function upload(files: File[], plan: RoomUploadPlan = {}) {
-    const quick = options.quick?.() ?? false
     const rooms = plan.rooms?.length ? plan.rooms : [{ id: family.id, name: family.name() }]
     const caption = plan.caption?.trim() ?? ''
-    const batch = files.map((file): Job => {
-      const item = reactive<RoomUploadItem>({
+    const batch = files.map((file): Job => ({
+      file,
+      albumId: plan.albumId ?? null,
+      item: reactive<RoomUploadItem>({
         key: crypto.randomUUID(),
         name: file.name,
         status: 'waiting',
         rooms: rooms.map((room) => ({ id: room.id, name: room.name, status: 'waiting' })),
         canRetry: true,
         caption,
-      })
-      return { file, item, albumId: plan.albumId ?? null, caption, quick }
-    })
+      }),
+    }))
     for (const job of batch) jobs.set(job.item.key, job)
-    // Quick upload keeps the photos already in, so their captions can still be written.
-    items.value = [
-      ...items.value.filter((item) => quick || item.status !== 'done'),
-      ...batch.map((job) => job.item),
-    ]
-    return quick ? sendQuickly(batch) : enqueue(batch)
+    // The photos already in stay, so their captions can still be written.
+    items.value = [...items.value, ...batch.map((job) => job.item)]
+    return start(batch)
   }
 
   /** Sends a failed photo again, to the rooms that do not have it yet. */
@@ -207,18 +183,18 @@ export function useRoomUpload(
         room.error = undefined
       }
     }
-    return job.quick ? sendQuickly([job]) : enqueue([job])
+    return start([job])
   }
 
-  /** Quick upload: the caption as it is typed. It is saved by saveCaption. */
+  /** The caption as it is typed. It is saved by saveCaption. */
   function setCaption(key: string, caption: string) {
     const item = items.value.find((entry) => entry.key === key)
     if (item) item.caption = caption
   }
 
   /**
-   * Quick upload: saves the caption to every room that already has the photo.
-   * A room still waiting takes it when the photo is sent.
+   * Saves the caption to every room that already has the photo. A room still
+   * waiting takes it when the photo is sent.
    */
   async function saveCaption(key: string): Promise<void> {
     const item = items.value.find((entry) => entry.key === key)

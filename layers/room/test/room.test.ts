@@ -185,6 +185,22 @@ describe('adding a photo', () => {
     expect((await addRoomPhoto(db, store, lees(), by, photo, NOW)).status).toBe('full')
     expect((await addRoomPhoto(db, store, stones, by, photo, NOW)).status).toBe('added')
   })
+
+  it('keeps neither file, and writes no row, when one of the two cannot be stored', async () => {
+    const thumbFails: RoomStore = {
+      ...store,
+      put: async (key, bytes) => {
+        if (key.endsWith('.thumb.jpg')) throw new Error('bucket unavailable')
+        await store.put(key, bytes)
+      },
+    }
+    const by = { id: 'ann', name: 'ann' }
+    await expect(addRoomPhoto(db, thumbFails, lees(), by, photo, NOW)).rejects.toThrow(
+      'bucket unavailable',
+    )
+    expect(await stored()).toEqual([])
+    expect(await roomUsage(db, LEES)).toEqual({ photos: 0, bytes: 0 })
+  })
 })
 
 // One upload ticked for several rooms is the same photo sent to each room's

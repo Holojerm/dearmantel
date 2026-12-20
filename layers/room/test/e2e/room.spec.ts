@@ -72,7 +72,7 @@ test('a family room: photos added, shared, and closed to those who leave', async
   await expect(ann.getByRole('heading', { name: 'Summer' })).toBeVisible()
   await ann.getByRole('link', { name: 'All', exact: true }).click()
   await ann.getByRole('button', { name: 'Open photo' }).click()
-  await ann.getByLabel('Caption').fill('The plum tree')
+  await ann.getByLabel('Caption', { exact: true }).fill('The plum tree')
   await ann.getByLabel('Album', { exact: true }).click()
   await ann.getByRole('option', { name: 'Summer' }).click()
   await ann.getByRole('button', { name: 'Save' }).click()
@@ -85,7 +85,7 @@ test('a family room: photos added, shared, and closed to those who leave', async
   await bob.waitForURL(`**/room/${familyId}`)
   await bob.getByRole('button', { name: 'Open photo: The plum tree' }).click()
   await expect(bob.getByRole('img', { name: 'The plum tree' })).toBeVisible()
-  await expect(bob.getByLabel('Caption')).toHaveCount(0)
+  await expect(bob.getByLabel('Caption', { exact: true })).toHaveCount(0)
   await expect(bob.getByRole('button', { name: 'Delete photo' })).toHaveCount(0)
 
   // ── He keeps a copy of the room: the photo, a page that shows it, the list ──
@@ -294,6 +294,55 @@ test('one upload goes to every room that is ticked, and the choice is remembered
   )
   await open(ann, `/room/${uptons}`)
   await expect(ann.getByText(/^3 photos, /)).toBeVisible()
+
+  await close()
+})
+
+test('a month of photos in one go, captioned while they go up and after they land', async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000)
+  const { ann, close } = await makePair(browser, baseURL!)
+  await open(ann, '/rooms')
+  await ann.getByLabel("The family's name").fill('The Albums')
+  await ann.getByRole('button', { name: 'Start the family' }).click()
+  await ann.waitForURL(/\/family\/[0-9a-f-]{36}$/)
+  const familyId = new URL(ann.url()).pathname.split('/').pop()!
+  await open(ann, `/room/${familyId}`)
+
+  // The room holds every photo at its door until she has typed one caption,
+  // so that caption is written while the photos are still on their way.
+  let letThrough!: () => void
+  const held = new Promise<void>((resolve) => (letThrough = resolve))
+  await ann.route(`**/api/room/${familyId}/photos`, async (route) => {
+    if (route.request().method() === 'POST') await held
+    await route.continue()
+  })
+  const names = ['one.png', 'two.png', 'three.png', 'four.png', 'five.png']
+  await ann
+    .getByLabel('Choose photos to add')
+    .setInputFiles(names.map((name) => ({ name, mimeType: 'image/png', buffer: PNG })))
+
+  const uploads = ann.getByRole('region', { name: 'Uploads' })
+  await expect(uploads.getByRole('listitem')).toHaveCount(5)
+  await expect(uploads.getByText('Added', { exact: true })).toHaveCount(0)
+  await uploads.getByLabel('Caption for five.png').fill('Still on its way')
+  await uploads.getByLabel('Caption for five.png').press('Tab')
+  letThrough()
+
+  await expect(uploads.getByText('Added', { exact: true })).toHaveCount(5)
+  const landed = uploads.getByRole('listitem').filter({ hasText: 'two.png' })
+  await landed.getByLabel('Caption for two.png').fill('Landed first')
+  await landed.getByLabel('Caption for two.png').press('Tab')
+  await expect(landed.getByText('Caption saved.')).toBeVisible()
+
+  await uploads.getByRole('button', { name: 'Done' }).click()
+  await expect(uploads).toHaveCount(0)
+  await expect(ann.getByRole('button', { name: /^Open photo/ })).toHaveCount(5)
+  await expect(ann.getByRole('button', { name: 'Open photo: Still on its way' })).toBeVisible()
+  await expect(ann.getByRole('button', { name: 'Open photo: Landed first' })).toBeVisible()
+  await expect(ann.getByText(/^5 photos, /)).toBeVisible()
 
   await close()
 })
