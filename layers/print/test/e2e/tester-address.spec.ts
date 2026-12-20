@@ -59,8 +59,10 @@ test('a tester adds a relative’s address from the posting page, until he saves
   await expect(goes.getByText(CHICAGO.line1)).toBeVisible()
   await goes.getByRole('button', { name: 'Correct the address' }).click()
   await goes.getByLabel('Street address').fill('2481 N Burling St')
-  await goes.getByRole('button', { name: "Save Bob Tester's address" }).click()
-  await expect(correct).toBeVisible()
+  const save = goes.getByRole('button', { name: "Save Bob Tester's address" })
+  await save.click()
+  // The form closes when the save lands; opening it sooner would close it instead.
+  await expect(save).toHaveCount(0)
   await correct.click()
   await expect(goes.getByText('2481 N Burling St')).toBeVisible()
 
