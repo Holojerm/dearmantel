@@ -200,19 +200,31 @@ export async function addRoomPhoto(
 
   if (family.closed) return { status: 'closed' }
   if (!isJpeg(input.full) || !isJpeg(input.thumb)) return { status: 'not-a-photo' }
-  if (input.albumId && !(await albumIn(db, family.id, input.albumId))) {
-    return { status: 'no-album' }
-  }
   const sizeBytes = input.full.length + input.thumb.length
-  if ((await roomUsage(db, family.id)).bytes + sizeBytes > ROOM_FAMILY_BYTES_MAX) {
-    return { status: 'full' }
-  }
+  // Two reads that do not depend on each other, asked together.
+  const [albumFound, usage] = await Promise.all([
+    input.albumId ? albumIn(db, family.id, input.albumId) : true,
+    roomUsage(db, family.id),
+  ])
+  if (!albumFound) return { status: 'no-album' }
+  if (usage.bytes + sizeBytes > ROOM_FAMILY_BYTES_MAX) return { status: 'full' }
 
   const id = named ?? crypto.randomUUID()
   const keys = roomPhotoKeys(family.id, id)
   // A row always has files behind it. If the row fails, the files go again.
-  await store.put(keys.full, input.full)
-  await store.put(keys.thumb, input.thumb)
+  // Both files are written at once; if either fails, neither stays, unless
+  // the same upload sent twice at once wrote the row behind them.
+  const written = await Promise.allSettled([
+    store.put(keys.full, input.full),
+    store.put(keys.thumb, input.thumb),
+  ])
+  const failed = written.find((result) => result.status === 'rejected')
+  if (failed) {
+    const raced = await already()
+    if (raced) return raced
+    await store.remove([keys.full, keys.thumb])
+    throw failed.reason
+  }
   try {
     const [row] = await db
       .insert(roomPhotos)

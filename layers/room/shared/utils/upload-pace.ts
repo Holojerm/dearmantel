@@ -1,7 +1,7 @@
-// How the family room sends a batch of photos when quick upload is on: a few
-// at a time rather than one after another, and again after a short wait when
-// what went wrong was the connection or the server, not the photo. Pure, so
-// layers/room/test/upload-pace.test.ts drives it without a browser.
+// How the family room sends a batch of photos: a few at a time, and again
+// after a short wait when what went wrong was the connection or the server,
+// not the photo. Pure, so layers/room/test/upload-pace.test.ts drives it
+// without a browser.
 
 /** Photos on their way at once: enough to keep a phone's connection busy, not so many it chokes. */
 export const UPLOAD_AT_ONCE = 3
