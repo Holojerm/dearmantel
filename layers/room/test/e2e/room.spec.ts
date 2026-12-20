@@ -215,12 +215,19 @@ test('one upload goes to every room that is ticked, and the choice is remembered
   await expect(
     sheet.getByText('Everyone in The Uptons and The Downs will see this photo'),
   ).toBeVisible()
-  await sheet.getByLabel('Caption').fill('Both houses')
+  // The sheet asks only where: a caption is written beside the photo.
+  await expect(sheet.getByLabel('Caption')).toHaveCount(0)
   const [here, there] = [posted(uptons), posted(downs)]
   await sheet.getByRole('button', { name: 'Add the photo' }).click()
   expect((await here).status()).toBe(201)
   expect((await there).status()).toBe(201)
   await expect(ann.getByText('In The Uptons and The Downs.')).toBeVisible()
+  // One caption, written once the photo is in, is saved to both rooms' copies.
+  const uploads = ann.getByRole('region', { name: 'Uploads' })
+  await uploads.getByLabel('Caption for plums.png').fill('Both houses')
+  await uploads.getByLabel('Caption for plums.png').press('Tab')
+  await expect(uploads.getByText('Caption saved.')).toBeVisible()
+  await uploads.getByRole('button', { name: 'Done' }).click()
   await expect(ann.getByRole('button', { name: 'Open photo: Both houses' })).toHaveCount(1)
 
   // ── The other room has its own copy, caption and all ───────────────────────

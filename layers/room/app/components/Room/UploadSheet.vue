@@ -2,7 +2,7 @@
 // Shown to someone in more than one family once they have chosen photos: which
 // of their rooms the photos go in. The room they are in starts ticked, with
 // whatever they ticked last time on this device. Each room keeps its own copy.
-import { ROOM_CAPTION_MAX } from '../../../shared/utils/room-types'
+// A caption is written beside the photo in the upload list, not here.
 
 interface Room {
   id: string
@@ -19,16 +19,14 @@ const props = defineProps<{
   /** The album being looked at, which only this room has. */
   albumName?: string
 }>()
-const emit = defineEmits<{ add: [choice: { rooms: Room[]; caption: string }] }>()
+const emit = defineEmits<{ add: [choice: { rooms: Room[] }] }>()
 const open = defineModel<boolean>('open', { required: true })
 
 const ticked = ref<string[]>([])
-const caption = ref('')
 watch(open, (isOpen) => {
   if (!isOpen) return
   const kept = new Set([props.here.id, ...rememberedUploadRooms()])
   ticked.value = props.rooms.filter((room) => kept.has(room.id)).map((room) => room.id)
-  caption.value = ''
 })
 
 const items = computed(() =>
@@ -51,7 +49,7 @@ const albumNote = computed(() => {
 function add() {
   if (!chosen.value.length) return
   rememberUploadRooms(chosen.value.map((room) => room.id))
-  emit('add', { rooms: chosen.value, caption: one.value ? caption.value.trim() : '' })
+  emit('add', { rooms: chosen.value })
   open.value = false
 }
 </script>
@@ -65,21 +63,6 @@ function add() {
     <template #body>
       <form class="flex flex-col gap-5" @submit.prevent="add">
         <UCheckboxGroup v-model="ticked" legend="Rooms" :items="items" />
-        <UFormField
-          v-if="one"
-          label="Caption"
-          name="upload-caption"
-          hint="Optional"
-          help="It goes with the photo to every room you tick."
-        >
-          <UInput
-            v-model="caption"
-            :maxlength="ROOM_CAPTION_MAX"
-            size="lg"
-            class="w-full"
-            autocomplete="off"
-          />
-        </UFormField>
         <p v-if="albumNote" class="text-sm text-muted">{{ albumNote }}</p>
         <WhoReads v-if="chosen.length">
           Everyone in {{ listRoomNames(chosen.map((room) => room.name)) }} will see
