@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // What became of each chosen photo. A photo sent to several rooms says which
-// rooms have it and, by name, which did not take it and why. With quick
-// upload each photo also shows its small copy and a caption box, so the
-// captions are written in one pass while the photos go up.
+// rooms have it and, by name, which did not take it and why. Each photo also
+// shows its small copy and a caption box, so the captions are written in one
+// pass while the photos go up.
 import type { RoomUploadItem } from '../../composables/useRoomUpload'
 import { ROOM_CAPTION_MAX } from '../../../shared/utils/room-types'
 
-defineProps<{ items: RoomUploadItem[]; busy?: boolean; quick?: boolean }>()
+defineProps<{ items: RoomUploadItem[] }>()
 defineEmits<{
   clear: []
   retry: [key: string]
@@ -51,20 +51,18 @@ const CAPTION_NOTE = {
 
 <template>
   <section v-if="items.length" aria-label="Uploads" class="rounded-md border border-default p-4">
-    <p v-if="quick" class="mb-3 text-sm text-muted">
+    <p class="mb-3 text-sm text-muted">
       Write a caption beside any photo while they go up. Each one saves when you move on.
     </p>
-    <ul class="flex flex-col" :class="quick ? 'gap-4' : 'gap-2'" aria-live="polite">
+    <ul class="flex flex-col gap-4" aria-live="polite">
       <li v-for="item in items" :key="item.key" class="flex gap-3">
-        <template v-if="quick">
-          <img
-            v-if="item.preview"
-            :src="item.preview"
-            alt=""
-            class="size-16 shrink-0 rounded-sm object-cover ring-1 ring-default"
-          />
-          <div v-else class="size-16 shrink-0 rounded-sm bg-muted ring-1 ring-default" />
-        </template>
+        <img
+          v-if="item.preview"
+          :src="item.preview"
+          alt=""
+          class="size-16 shrink-0 rounded-sm object-cover ring-1 ring-default"
+        />
+        <div v-else class="size-16 shrink-0 rounded-sm bg-muted ring-1 ring-default" />
         <div class="flex min-w-0 flex-1 flex-col gap-1">
           <div class="flex items-center gap-3">
             <span class="min-w-0 flex-1 truncate text-sm text-default">{{ item.name }}</span>
@@ -75,7 +73,6 @@ const CAPTION_NOTE = {
               variant="outline"
               size="xs"
               class="min-touch"
-              :disabled="busy && !quick"
               :aria-label="`Try ${item.name} again`"
               @click="$emit('retry', item.key)"
             >
@@ -89,7 +86,7 @@ const CAPTION_NOTE = {
               Not in {{ room.name }}: {{ room.error }}
             </p>
           </template>
-          <template v-if="quick && item.canRetry">
+          <template v-if="item.canRetry">
             <!-- 16px text: iPhone Safari zooms the page into any smaller field. -->
             <UInput
               :model-value="item.caption"
@@ -122,7 +119,7 @@ const CAPTION_NOTE = {
       class="min-touch mt-3"
       @click="$emit('clear')"
     >
-      {{ quick ? 'Done' : 'Clear finished' }}
+      Done
     </UButton>
   </section>
 </template>
