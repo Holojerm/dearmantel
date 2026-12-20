@@ -52,7 +52,6 @@ export interface RoomUploadPlan {
   rooms?: { id: string; name: string }[]
   /** An album of the page's own room. The other rooms get the photo in no album. */
   albumId?: string | null
-  caption?: string
 }
 
 // The small copy as a data: address: the page's content policy lets an image
@@ -153,7 +152,6 @@ export function useRoomUpload(
 
   function upload(files: File[], plan: RoomUploadPlan = {}) {
     const rooms = plan.rooms?.length ? plan.rooms : [{ id: family.id, name: family.name() }]
-    const caption = plan.caption?.trim() ?? ''
     const batch = files.map((file): Job => ({
       file,
       albumId: plan.albumId ?? null,
@@ -163,7 +161,7 @@ export function useRoomUpload(
         status: 'waiting',
         rooms: rooms.map((room) => ({ id: room.id, name: room.name, status: 'waiting' })),
         canRetry: true,
-        caption,
+        caption: '',
       }),
     }))
     for (const job of batch) jobs.set(job.item.key, job)
