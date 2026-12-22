@@ -9,7 +9,6 @@ import type { H3Event } from 'nitro/h3'
 import { requireRoom } from '#layers/room/server/utils/room-access'
 
 import type { PrintMode } from '../../shared/utils/print-types'
-import { GAZETTE_FONT_FILES } from './gazette-html'
 import type { PrintStore } from './gazette-proof'
 import { lobProvider } from './lob'
 import { renderPdf, toBase64 } from './pdf-renderer'
@@ -19,6 +18,7 @@ import {
   parseAllowList,
   postsWithoutPaying,
 } from './print-entitlement'
+import { PRINT_FONT_FILES } from './print-faces'
 import type { PrintProvider } from './print-provider'
 
 export const printStore: PrintStore = {
@@ -41,17 +41,17 @@ export function printProvider(): PrintProvider | null {
 
 export const printMode = (): PrintMode => printProvider()?.mode ?? 'off'
 
-export function renderGazettePdf(html: string): Promise<Uint8Array> {
+export function renderPrintPdf(html: string): Promise<Uint8Array> {
   const { renderAccount, renderToken } = useRuntimeConfig().print
   return renderPdf(html, { account: renderAccount, token: renderToken })
 }
 
 let fonts: Record<string, string> | null = null
-export async function gazetteFonts(): Promise<Record<string, string>> {
+export async function printFonts(): Promise<Record<string, string>> {
   if (fonts) return fonts
   const storage = useStorage('assets:print-fonts')
   const loaded: Record<string, string> = {}
-  for (const file of GAZETTE_FONT_FILES) {
+  for (const file of PRINT_FONT_FILES) {
     const bytes = await storage.getItemRaw<Uint8Array | ArrayBuffer>(file)
     if (!bytes) throw new Error(`print font missing: ${file}`)
     loaded[file] = toBase64(new Uint8Array(bytes))
