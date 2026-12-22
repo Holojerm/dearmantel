@@ -64,6 +64,8 @@ const removed: string[] = []
 beforeEach(async () => {
   await db.delete(printOrders)
   await db.delete(printAddresses)
+  await db.delete(schema.giftNotes)
+  await db.delete(schema.roomPostPeople)
   await db.delete(roomGazetteHouseholds)
   await db.delete(entitlements)
   await db.delete(users)
@@ -75,6 +77,7 @@ beforeEach(async () => {
 describe('deleting an account', () => {
   it('takes the address and unposted proofs, and leaves a posted gazette without a name', async () => {
     const long = new Date(NOW - 30 * DAY)
+    await db.insert(users).values({ id: 'rose', email: 'rose@example.com', name: 'Rose' })
     await db
       .insert(printAddresses)
       .values([
@@ -105,6 +108,7 @@ describe('deleting an account', () => {
           sentAt: new Date(NOW).toISOString(),
         },
       ],
+      giftNotes: [],
     })
 
     await contributor.beforeDeletion!(db, 'ann')

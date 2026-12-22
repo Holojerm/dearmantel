@@ -15,7 +15,11 @@ export default function globalTeardown(): void {
   const db = new DatabaseSync(DB_PATH)
   try {
     db.exec(`DELETE FROM print_orders WHERE user_id IN (${E2E_USERS})`)
-    db.exec(`DELETE FROM print_addresses WHERE user_id IN (${E2E_USERS})`)
+    db.exec(`DELETE FROM gift_notes WHERE giver_id IN (${E2E_USERS})`)
+    // Someone who only gets post has no account, so they are found by who added them.
+    const postOnly = `SELECT id FROM room_post_people WHERE added_by IN (${E2E_USERS})`
+    db.exec(`DELETE FROM print_addresses WHERE user_id IN (${E2E_USERS} UNION ${postOnly})`)
+    db.exec(`DELETE FROM room_post_people WHERE added_by IN (${E2E_USERS})`)
   } finally {
     db.close()
   }

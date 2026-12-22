@@ -2,9 +2,10 @@
 // gazette. Answers with the address of Stripe's checkout page, which asks for
 // the card.
 //
-// The household is a member of the family, named in the body (`for`), and it
-// is posted to that member's own saved address: they must have one before
-// checkout, and one member gets one copy, whoever pays. Stripe's page asks for
+// The household is a member of the family, or someone who only gets post
+// (room-post-people.ts), named in the body (`for`), and it is posted to that
+// person's one address: there must be one before checkout, and one person and
+// one address get one copy, whoever pays. Stripe's page asks for
 // no shipping address, so the payer never sees or edits the member's there.
 // Stripe Tax works from the billing address the payer gives on that page: a
 // destination address on the subscription would print on the payer's receipt,
@@ -36,8 +37,12 @@ import { checkoutOptionsFromConfig } from '#layers/billing/server/utils/stripe-p
 import { logEvent } from '#server/utils/log'
 
 import { requireRoom } from '../../../../utils/room-access'
-import { roomMembers } from '../../../../utils/room-families'
-import { gazetteAddressStates } from '../../../../utils/room-gazette-addresses'
+import {
+  gazetteAddressKnownTo,
+  gazetteAddressStates,
+  gazetteAddressTaken,
+  mayPostGazetteTo,
+} from '../../../../utils/room-gazette-addresses'
 import {
   GAZETTE_FAMILY_KEY,
   GAZETTE_FOR_KEY,
@@ -46,11 +51,14 @@ import {
 } from '../../../../utils/room-gazette-checkout'
 import { gazettePriceId } from '../../../../utils/room-gazette-plans'
 import { gazetteFurtherHousehold, gazetteRecipients } from '../../../../utils/room-gazette-post'
+import { gazettePeople, markPostPersonCheckout } from '../../../../utils/room-post-people'
 
 const bodySchema = z.object({
   plan: z.enum(['monthly', 'yearly']),
   renew: z.boolean(),
   for: z.string().min(1).max(128),
+  /** Started on the gift page, which Stripe sends them back to. */
+  gift: z.boolean().default(false),
 })
 
 const ONCE = {
@@ -66,18 +74,42 @@ const RENEWS = {
 
 export default defineEventHandler(async (event) => {
   const { user, family } = await requireRoom(event)
-  const { plan, renew, for: forUser } = await readValidatedBody(event, bodySchema.parse)
+  await rateLimit(event, {
+    name: 'gazette-checkout',
+    limit: 20,
+    windowSeconds: 600,
+    identifier: user.id,
+  })
+  const { plan, renew, for: forUser, gift } = await readValidatedBody(event, bodySchema.parse)
   if (family.closed) {
     throw createError({ statusCode: 409, message: 'This family is closed.' })
   }
-  if (!(await roomMembers(db, family.id)).some((member) => member.id === forUser)) {
+  const person = (await gazettePeople(db, family.id, user.id)).find((one) => one.id === forUser)
+  if (!person) {
     throw createError({ statusCode: 400, message: 'Choose someone in this family.' })
   }
   if (!(await gazetteAddressStates(db, [forUser])).has(forUser)) {
     throw createError({ statusCode: 409, message: 'Add the address it goes to first.' })
   }
-  if ((await gazetteRecipients(db, family.id)).includes(forUser)) {
+  const getting = await gazetteRecipients(db, family.id)
+  if (getting.includes(forUser)) {
     throw createError({ statusCode: 409, message: 'The gazette is already posted to them.' })
+  }
+  // A copy goes to an address once, so a second one paid for could never be
+  // posted, and nothing is posted where people asked for no more. Which of the
+  // two it is, and so who lives with whom, is told only to someone who knows
+  // the street already.
+  const taken = await gazetteAddressTaken(db, family.id, forUser, getting)
+  if (taken || !(await mayPostGazetteTo(db, forUser))) {
+    const known = await gazetteAddressKnownTo(db, forUser, user.id)
+    throw createError({
+      statusCode: 409,
+      message: !known
+        ? 'We cannot post a gazette to them. Ask them, or write to us.'
+        : taken
+          ? 'The gazette already goes to that address.'
+          : 'The people at that address asked us not to post to it.',
+    })
   }
 
   const config = useRuntimeConfig(event)
@@ -93,7 +125,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const overview = await getBillingOverview(db, user.id)
-  const back = `${getRequestURL(event).origin}/room/${family.id}/gazette/post`
+  const back = `${getRequestURL(event).origin}/room/${family.id}/${gift ? 'gift' : 'gazette/post'}`
+  const forThem = gift ? `for=${forUser}&` : ''
+  if (person.postOnly) await markPostPersonCheckout(db, forUser, new Date())
   try {
     const session = await createCheckoutSession({
       secretKey,
@@ -103,8 +137,8 @@ export default defineEventHandler(async (event) => {
       userId: user.id,
       customerId: overview.providerCustomerId,
       customerEmail: user.email,
-      successUrl: `${back}?checkout=success`,
-      cancelUrl: `${back}?checkout=canceled`,
+      successUrl: `${back}?${forThem}checkout=success`,
+      cancelUrl: `${back}?${forThem}checkout=canceled`,
       ...checkoutOptionsFromConfig(config.billing),
       shippingCountries: [],
       metadata: {

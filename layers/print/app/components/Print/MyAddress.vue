@@ -11,13 +11,15 @@ const props = defineProps<{
   address: SavedAddress | null
   /** Changes when the section is for the envelope's return address. */
   heading?: string
+  /** The id of a heading the page already has: then this brings none of its own. */
+  headedBy?: string
 }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const busy = ref(false)
 const failure = ref<string | null>(null)
 const changing = ref(false)
-const headingId = useId()
+const ownHeading = useId()
 
 async function act(request: () => Promise<unknown>) {
   busy.value = true
@@ -39,8 +41,10 @@ const remove = (id: string) =>
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" class="flex flex-col gap-4">
-    <h2 :id="headingId" class="text-2xl text-highlighted">{{ heading ?? 'Your address' }}</h2>
+  <section :aria-labelledby="headedBy ?? ownHeading" class="flex flex-col gap-4">
+    <h2 v-if="!headedBy" :id="ownHeading" class="text-2xl text-highlighted">
+      {{ heading ?? 'Your address' }}
+    </h2>
     <slot />
     <div v-if="address && !changing" class="flex flex-col gap-2">
       <p class="text-default">

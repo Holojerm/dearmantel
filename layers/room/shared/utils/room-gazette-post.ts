@@ -137,10 +137,17 @@ export interface GazettePost {
   /** The other people in the family, whom a payer can ask to pay instead. */
   members: { id: string; name: string }[]
   /**
-   * Everyone in the family, this person first, whom a household can be
+   * Everyone in the family, this person first, and those who only get post,
+   * whom a household can be
    * started for: `gets` is true when one is already paid for them.
    */
-  recipients: (GazetteRecipient & { id: string; gets: boolean; you: boolean })[]
+  recipients: (GazetteRecipient & {
+    id: string
+    gets: boolean
+    you: boolean
+    /** Has no account: they only get post. */
+    postOnly: boolean
+  })[]
   /** This person's own address. */
   myAddress: GazetteAddress | null
 }

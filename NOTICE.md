@@ -12,7 +12,7 @@ The list of cities people choose from is from [GeoNames](https://www.geonames.or
 
 ## Fonts
 
-The faces a letter can be written in are open-source and are downloaded at build time, not stored in this repository: [Lora](https://github.com/cyrealtype/Lora-Cyrillic), [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime), [Caveat](https://github.com/googlefonts/caveat) and [Kalam](https://github.com/itfoundry/kalam) under the [SIL Open Font License 1.1](https://openfontlicense.org/), and [Homemade Apple](https://fonts.google.com/specimen/Homemade+Apple) under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The app's own three (Inter, Instrument Serif, JetBrains Mono) are also under the SIL Open Font License.
+The faces a letter can be written in are open-source and are downloaded at build time, not stored in this repository (except Lora, whose Latin files print also keeps in `layers/print/server/assets/fonts`): [Lora](https://github.com/cyrealtype/Lora-Cyrillic), [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime), [Caveat](https://github.com/googlefonts/caveat) and [Kalam](https://github.com/itfoundry/kalam) under the [SIL Open Font License 1.1](https://openfontlicense.org/), and [Homemade Apple](https://fonts.google.com/specimen/Homemade+Apple) under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The app's own three (Inter, Instrument Serif, JetBrains Mono) are also under the SIL Open Font License.
 
 ## Contributions
 

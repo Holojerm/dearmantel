@@ -4,6 +4,7 @@ import type { AddressRefusal } from './print-addresses'
 import { PrintProviderError } from './print-provider'
 
 const REFUSALS: Record<AddressRefusal['status'], [number, string]> = {
+  refused: [409, 'We cannot post to that address.'],
   'has-one': [409, 'They have an address on file already. You cannot change it.'],
   'missing-unit': [422, 'That building needs a flat or unit number. Add it on the second line.'],
   'unknown-unit': [422, 'The post office does not know that flat or unit number. Check it.'],

@@ -1,0 +1,12 @@
+{{heading}}
+
+{{name}}, {{what}}
+
+{{next}}
+
+{{button}}: {{url}}
+
+—
+We write once about each thing that goes wrong with a note, and never to say it arrived.
+
+{{appUrl}}

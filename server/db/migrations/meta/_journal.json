@@ -225,6 +225,13 @@
       "when": 1797699302637,
       "tag": "0031_print_address_typed_by",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1797909367027,
+      "tag": "0032_gift_notes",
+      "breakpoints": true
     }
   ]
 }

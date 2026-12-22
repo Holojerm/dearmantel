@@ -24,6 +24,7 @@ const ACTION_URL: Record<EmailName, (data: Record<string, unknown>) => string> =
   'feedback-reply': (d) => `${d.appUrl}`,
   'family-invite': (d) => String(d.url),
   'gazette-renewal': (d) => String(d.url),
+  'gift-note': (d) => String(d.url),
   'gazette-takeover': (d) => String(d.url),
   'gazette-takeover-ask': (d) => String(d.url),
   'gazette-takeover-off': (d) => String(d.url),

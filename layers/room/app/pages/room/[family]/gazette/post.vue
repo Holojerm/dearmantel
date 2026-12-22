@@ -23,6 +23,12 @@ const returned = computed(() => {
   return value === 'success' || value === 'canceled' || value === 'taken' ? value : null
 })
 const you = computed(() => data.value?.recipients.find((person) => person.you)?.id ?? null)
+const postOnly = computed(
+  () =>
+    new Set(
+      data.value?.recipients.filter((person) => person.postOnly).map((person) => person.id) ?? [],
+    ),
+)
 const waiting = computed(() => returned.value === 'success' && !data.value?.mine.length)
 const takingOver = computed(
   () =>
@@ -87,6 +93,8 @@ useSeo({
         ]"
       />
 
+      <PrintJoinQuestion :family-id="familyId" @changed="refresh()" />
+
       <section v-if="data.mine.length" aria-labelledby="mine-heading" class="flex flex-col gap-4">
         <h2 id="mine-heading" class="text-xl text-highlighted">
           {{ data.mine.length === 1 ? 'The household you pay for' : 'The households you pay for' }}
@@ -97,6 +105,7 @@ useSeo({
           :family-id="familyId"
           :household="household"
           :members="data.members"
+          :post-only="postOnly.has(household.for.id ?? '')"
           :you="you"
           @changed="refresh()"
         />
@@ -135,6 +144,13 @@ useSeo({
       />
       <p v-else-if="!data.mine.length && !data.others.length" class="font-serif text-lg text-toned">
         The gazette by post is not for sale yet.
+      </p>
+
+      <p v-if="data.available" class="text-toned">
+        For someone who has no account, or as a present:
+        <ULink :to="`/room/${familyId}/gift`" class="text-highlighted underline underline-offset-4">
+          give the gazette</ULink
+        >, with a printed note from you to go ahead of it.
       </p>
 
       <PrintMyAddress :family-id="familyId" :address="data.myAddress" @changed="refresh()">

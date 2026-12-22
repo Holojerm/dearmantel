@@ -97,6 +97,9 @@ export const AUDIT_ACTIONS = [
   'referral.revoked',
   /** A clawed-back reward was put back because the chargeback was reversed. */
   'referral.restored',
+  /** An admin stopped all post to an address, at its people's asking, or allowed it again. Never the address. */
+  'print.post_refused',
+  'print.post_allowed',
 ] as const
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number]

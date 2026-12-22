@@ -124,6 +124,36 @@ export const roomGazetteHouseholds = sqliteTable(
   ],
 )
 
+// Someone who gets the gazette by post and has no account: a grandmother it was
+// given to. The id stands where an account's would in `for_user` and in
+// print's tables, and in nothing else: they are no member, so they are in no
+// list of the family, sign in to nothing and are sent no notice. The name is
+// all we ask. See room-post-people.ts for who may add, rename or remove one.
+export const roomPostPeople = sqliteTable(
+  'room_post_people',
+  {
+    id: id(),
+    familyId: text('family_id').notNull(),
+    name: text('name').notNull(),
+    // The member who added them. Null once that account is deleted, while
+    // someone else pays for their gazette.
+    addedBy: text('added_by'),
+    // When someone last opened a checkout for their gazette. A page of Stripe's
+    // can be paid for a day, so they are not deleted under it.
+    checkoutAt: integer('checkout_at', { mode: 'timestamp' }),
+    // The member someone says they have become, and once that member has said
+    // yes, when. The row then stays only to say who they are now, for a payment
+    // that was still on its way.
+    joinedAs: text('joined_as'),
+    joinedAt: integer('joined_at', { mode: 'timestamp' }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('room_post_people_family_idx').on(table.familyId),
+    index('room_post_people_added_idx').on(table.addedBy),
+  ],
+)
+
 // Someone else in the family taking over paying for a household
 // (room-gazette-takeover.ts). The new payer's subscription exists from the
 // checkout but first charges at `starts_at`, the moment the old payer's paid
@@ -165,6 +195,7 @@ export const roomGazetteTakeovers = sqliteTable(
 )
 
 export type RoomGazetteHouseholdRow = typeof roomGazetteHouseholds.$inferSelect
+export type RoomPostPersonRow = typeof roomPostPeople.$inferSelect
 export type RoomGazetteTakeoverRow = typeof roomGazetteTakeovers.$inferSelect
 export type RoomAlbumRow = typeof roomAlbums.$inferSelect
 export type RoomPhotoRow = typeof roomPhotos.$inferSelect

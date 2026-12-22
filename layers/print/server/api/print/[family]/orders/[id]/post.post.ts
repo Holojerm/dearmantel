@@ -13,6 +13,7 @@ const REFUSALS = {
   'too-old': [409, "Only this month's gazette and last month's can be posted on paper."],
   'not-recipient': [409, 'The gazette is not posted to them any more.'],
   'no-address': [409, 'An address it needs has been removed. Add it again, then make the proof.'],
+  refused: [409, 'We cannot post to that address.'],
   already: [409, 'This gazette has already been posted to that address.'],
   'in-hand': [409, 'It is already on its way to the printer.'],
   limit: [409, 'This gazette has gone to every household the family may post it to.'],

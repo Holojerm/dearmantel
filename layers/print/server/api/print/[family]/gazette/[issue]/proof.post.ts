@@ -11,9 +11,9 @@ import { makeProof } from '../../../../../utils/gazette-proof'
 import { PdfRenderError } from '../../../../../utils/pdf-renderer'
 import { postRecipients } from '../../../../../utils/print-recipients'
 import {
-  gazetteFonts,
+  printFonts,
   printStore,
-  renderGazettePdf,
+  renderPrintPdf,
   requirePoster,
 } from '../../../../../utils/print-runtime'
 
@@ -49,9 +49,9 @@ export default defineEventHandler(async (event) => {
       db,
       {
         store: printStore,
-        render: renderGazettePdf,
+        render: renderPrintPdf,
         photoKey: async (id) => (await findRoomPhoto(db, family.id, id))?.storageKey ?? null,
-        fonts: await gazetteFonts(),
+        fonts: await printFonts(),
         site: new URL(useRuntimeConfig().public.appUrl).host,
         from: user.name || null,
       },
