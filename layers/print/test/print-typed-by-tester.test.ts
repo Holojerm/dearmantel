@@ -56,7 +56,8 @@ const BOB = { familyId: LEES, userId: 'bob', open: true }
 const CAROL = { familyId: LEES, userId: 'carol' }
 
 const typingOf = async (posterId: string, memberId: string) =>
-  (await postRecipients(db, LEES, true, posterId)).find((one) => one.id === memberId)?.typing
+  (await postRecipients(db, LEES, '2027-03', true, posterId)).find((one) => one.id === memberId)
+    ?.typing
 
 beforeEach(async () => {
   clearRoomFamiliesForTest()
@@ -88,7 +89,7 @@ beforeEach(async () => {
 
 describe('someone who posts without paying, typing a relative’s address', () => {
   it('is offered to them for each member with none, never for themself', async () => {
-    const people = await postRecipients(db, LEES, true, 'ann')
+    const people = await postRecipients(db, LEES, '2027-03', true, 'ann')
     expect(people.find((one) => one.id === 'ann')?.typing).toBeUndefined()
     expect(people.filter((one) => one.typing).map((one) => one.id)).toEqual([
       'bob',
@@ -96,8 +97,8 @@ describe('someone who posts without paying, typing a relative’s address', () =
       'rose',
     ])
     // Not without a poster, and not for a family that pays.
-    expect((await postRecipients(db, LEES, true)).some((one) => one.typing)).toBe(false)
-    expect(await postRecipients(db, LEES, false, 'ann')).toEqual([])
+    expect((await postRecipients(db, LEES, '2027-03', true)).some((one) => one.typing)).toBe(false)
+    expect(await postRecipients(db, LEES, '2027-03', false, 'ann')).toEqual([])
   })
 
   it('types the first address, which then shows its state and comes back whole to them alone', async () => {
@@ -106,11 +107,15 @@ describe('someone who posts without paying, typing a relative’s address', () =
       state: 'IL',
     })
     expect(await findAddress(db, 'rose')).toMatchObject({ ...rose, typedBy: 'ann' })
-    const gran = (await postRecipients(db, LEES, true, 'ann')).find((one) => one.id === 'rose')
+    const gran = (await postRecipients(db, LEES, '2027-03', true, 'ann')).find(
+      (one) => one.id === 'rose',
+    )
     expect(gran).toMatchObject({ addressState: 'IL', typing: { address: rose } })
     // Bob is told the state, and is not offered it.
     expect(await typingOf('bob', 'rose')).toBeUndefined()
-    expect(JSON.stringify(await postRecipients(db, LEES, true, 'bob'))).not.toContain(rose.line1)
+    expect(JSON.stringify(await postRecipients(db, LEES, '2027-03', true, 'bob'))).not.toContain(
+      rose.line1,
+    )
   })
 
   it('corrects the address they typed, as often as they like', async () => {
@@ -146,7 +151,7 @@ describe('someone who posts without paying, typing a relative’s address', () =
     expect(await saveAddressFor(db, provider, { ...ANN, open: false }, 'rose', elsewhere)).toEqual({
       status: 'has-one',
     })
-    expect(await postRecipients(db, LEES, false, 'ann')).toEqual([])
+    expect(await postRecipients(db, LEES, '2027-03', false, 'ann')).toEqual([])
     expect(await findAddress(db, 'rose')).toMatchObject({ ...rose, typedBy: 'ann' })
   })
 })

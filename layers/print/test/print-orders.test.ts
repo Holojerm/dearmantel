@@ -254,11 +254,11 @@ describe('who it may go to', () => {
   it('is each member the family pays for, by name and state, and never their address', async () => {
     const { provider } = printer()
     await saveOwnAddress(db, provider, 'rose', rose)
-    expect(await postRecipients(db, LEES, false)).toEqual([])
+    expect(await postRecipients(db, LEES, '2027-03', false)).toEqual([])
     await pays('sub_1', LEES, 'active')
     // Bob's has ended, and an ended household is posted to nobody.
     await pays('sub_2', LEES, 'canceled', 'bob')
-    const paid = await postRecipients(db, LEES, false)
+    const paid = await postRecipients(db, LEES, '2027-03', false)
     expect(paid).toEqual([{ id: 'rose', name: 'Gran', addressState: 'IL' }])
     expect(JSON.stringify(paid)).not.toContain(rose.line1)
   })
@@ -266,7 +266,7 @@ describe('who it may go to', () => {
   it('is everyone in the family for someone who may post without paying', async () => {
     const { provider } = printer()
     await saveOwnAddress(db, provider, 'rose', rose)
-    expect(await postRecipients(db, LEES, true)).toEqual([
+    expect(await postRecipients(db, LEES, '2027-03', true)).toEqual([
       { id: 'ann', name: 'Ann', addressState: null },
       { id: 'bob', name: 'Bob', addressState: null },
       { id: 'rose', name: 'Gran', addressState: 'IL' },
