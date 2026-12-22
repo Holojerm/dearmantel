@@ -18,11 +18,10 @@ import {
   whoIsNow,
 } from '#layers/room/server/utils/room-post-people'
 
+import { GIFT_SETTLED_DAYS, GIFT_UNPAID_DAYS } from '../shared/utils/gift-types'
 import { runGiftNotes } from '../server/utils/gift-handoff'
 import { writeGiftNote } from '../server/utils/gift-notes'
 import {
-  GIFT_SETTLED_DAYS,
-  GIFT_UNPAID_DAYS,
   giftNotesOfDeleted,
   purgeGiftNotes,
   purgeOrphanAddresses,
@@ -41,7 +40,7 @@ import {
   placeKey,
   saveAddressFor,
 } from '../server/utils/print-addresses'
-import { mayPostTo, refusePostTo } from '../server/utils/print-refusals'
+import { allowPostTo, mayPostTo, refusePostTo } from '../server/utils/print-refusals'
 import {
   after,
   approved,
@@ -133,10 +132,30 @@ describe('the address of someone with no account', () => {
 
   it('cannot be one whose people asked us not to post to them', async () => {
     await addNana()
-    await refusePostTo(db, street('1 Quiet St'))
+    await refusePostTo(db, provider, street('1 Quiet St'))
     expect(await save('ann', '1 Quiet St')).toEqual({ status: 'refused' })
     expect(await findAddress(db, 'nana')).toBeNull()
     expect(await mayPostTo(db, street('2 Quiet St'))).toBe(true)
+  })
+
+  it('is refused however they spelled it to us, and allowed again the same way', async () => {
+    const official = street('24 N Quiet St')
+    const checker = {
+      verifyAddress: async () => ({ status: 'deliverable' as const, address: official }),
+    }
+    const asWritten = street('24 North Quiet Street')
+    await refusePostTo(db, checker, asWritten)
+    expect(await mayPostTo(db, official)).toBe(false)
+    expect(await mayPostTo(db, asWritten)).toBe(false)
+    await allowPostTo(db, checker, asWritten)
+    expect(await mayPostTo(db, official)).toBe(true)
+    expect(await mayPostTo(db, asWritten)).toBe(true)
+  })
+
+  it('is refused as it was written when the post office does not know it', async () => {
+    const checker = { verifyAddress: async () => ({ status: 'undeliverable' as const }) }
+    await refusePostTo(db, checker, street('9 Lost Ln'))
+    expect(await mayPostTo(db, street('9 Lost Ln'))).toBe(false)
   })
 
   it('is told apart from others, whatever the name on it, and not by family', async () => {

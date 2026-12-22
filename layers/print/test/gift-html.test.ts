@@ -65,6 +65,11 @@ describe('what it says', () => {
     expect(html).not.toContain('<img')
   })
 
+  it('sets a line left empty as a new paragraph, and keeps a line break', () => {
+    const [front] = pages(giftHtml({ ...content, words: 'One\nstill one\n \n\nTwo' }))
+    expect(front).toContain('<p class="words">One\nstill one</p>\n<p class="words">Two</p>')
+  })
+
   it('has no link, no code and nothing to load', () => {
     const html = giftHtml(content)
     expect(html).not.toMatch(/https?:|href|<script|<svg[^>]*qr/i)
@@ -74,6 +79,8 @@ describe('what it says', () => {
   it('says who gave it, that nothing is owed, and how to stop it', () => {
     const [, back] = pages(giftHtml(content))
     expect(back).toContain('Ann has given you the Lee Gazette')
+    const [, own] = pages(giftHtml({ ...content, familyName: 'The Lees' }))
+    expect(own).toContain('Ann has given you The Lees Gazette')
     expect(back).toContain('Nobody will ask you for money')
     expect(back).toContain('If you would rather not have it')
   })

@@ -43,6 +43,8 @@ useSeo({
         and where people said they were. Each January the year becomes an almanac. Nobody is told
         when one comes out; it is here when you look.
       </p>
+      <!-- From layers/print: someone in the family says this reader gets it by post. -->
+      <PrintJoinQuestion :family-id="familyId" />
       <RoomGazettePostLink :family-id="familyId" />
       <!-- From layers/print: the room does not know how a gazette is posted. -->
       <PrintThisMonthLink :family-id="familyId" />

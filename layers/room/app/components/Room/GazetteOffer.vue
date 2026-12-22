@@ -1,11 +1,8 @@
 <script setup lang="ts">
-// Paying for a household's gazette: who in the family it is posted to, a
-// month or a year, and whether it renews. A household is a member, and it goes
-// to their own saved address: one without one on file gets one here first,
-// which the payer can correct until they save one themself. Renewal starts
-// ticked (owner, 2026-12-05: a monthly paper that stops after one issue is not
-// what anyone bought), says what is charged and when, and one click here turns
-// it off before paying. The card is asked for on Stripe's page, never here.
+// Starting a household: who in the family it is posted to, and then paying for
+// it (GazettePay). It goes to that person's own saved address: one without one
+// on file gets one here first, which the payer can correct until they save one
+// themself.
 import {
   gazetteAddressNote,
   gazettePrice,
@@ -31,7 +28,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{ changed: [] }>()
 
-const plan = ref<GazettePlanId>(props.plans[0]?.id ?? 'monthly')
 // Someone who already gets it is not offered a second copy.
 const open = computed(() => props.recipients.filter((person) => !person.gets))
 const forId = ref<string | undefined>(open.value[0]?.id)
@@ -40,47 +36,19 @@ const people = computed(() =>
   open.value.map((person) => ({
     value: person.id,
     label: person.you ? `${person.name} (you)` : person.name,
-    description: gazetteAddressNote(person.addressState),
+    description: person.postOnly
+      ? `Has no account. ${gazetteAddressNote(person.addressState)}`
+      : gazetteAddressNote(person.addressState),
   })),
 )
-const renew = ref(true)
-const busy = ref(false)
-const failure = ref<string | null>(null)
 
 const LENGTH: Record<GazettePlanId, string> = { monthly: 'month', yearly: 'year' }
-const choices = computed(() =>
-  props.plans.map((option) => ({
-    value: option.id,
-    label: `A ${LENGTH[option.id]}, ${gazettePrice(option)}`,
-  })),
-)
-const length = computed(() => LENGTH[plan.value])
 // "$5 a month or $50 a year".
 const later = computed(() =>
   new Intl.ListFormat('en', { type: 'disjunction' }).format(
     props.furtherPlans.map((option) => `${gazettePrice(option)} a ${LENGTH[option.id]}`),
   ),
 )
-const price = computed(() => {
-  const chosen = props.plans.find((option) => option.id === plan.value)
-  return chosen ? gazettePrice(chosen) : ''
-})
-
-async function pay() {
-  if (!chosen.value?.addressState) return
-  busy.value = true
-  failure.value = null
-  try {
-    const { url } = await $fetch<{ url: string }>(`/api/room/${props.familyId}/post/checkout`, {
-      method: 'POST',
-      body: { plan: plan.value, renew: renew.value, for: chosen.value.id },
-    })
-    await navigateTo(url, { external: true })
-  } catch (caught) {
-    failure.value = apiErrorMessage(caught, 'That did not work. Try again.')
-    busy.value = false
-  }
-}
 </script>
 
 <template>
@@ -110,31 +78,12 @@ async function pay() {
       :member="chosen"
       @saved="emit('changed')"
     />
-    <form v-if="chosen?.addressState" class="flex flex-col gap-4" @submit.prevent="pay">
-      <UFormField label="How long" name="plan" help="Tax, where it applies, is added at checkout.">
-        <URadioGroup v-model="plan" :items="choices" />
-      </UFormField>
-      <UCheckbox
-        v-model="renew"
-        name="renew"
-        :label="`Renew it each ${length}`"
-        :description="
-          renew
-            ? `You are charged ${price} again each ${length} until you cancel. Cancelling is one button on this page.`
-            : `You pay once, for one ${length}. It ends on its own and nothing more is charged.`
-        "
-      />
-      <WhoReads>
-        It is posted to the address on file for {{ chosen.you ? 'you' : chosen.name }}.
-        <template v-if="!chosen.you">
-          If you typed it, you see it and can correct it once you have paid, until
-          {{ chosen.name }} saves one themself. One they saved, only they see.
-        </template>
-        If it changes, the next gazette goes to the new one. Stripe takes the payment and asks for
-        your card and billing address on its own page, and works out the tax from those.
-      </WhoReads>
-      <UAlert v-if="failure" color="error" variant="subtle" :description="failure" />
-      <UButton type="submit" class="self-start" :loading="busy">Pay for the gazette</UButton>
-    </form>
+    <RoomGazettePay
+      v-if="chosen?.addressState"
+      :key="chosen.id"
+      :family-id="familyId"
+      :plans="plans"
+      :person="chosen"
+    />
   </section>
 </template>

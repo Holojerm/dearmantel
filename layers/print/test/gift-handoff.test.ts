@@ -252,7 +252,7 @@ describe('what keeps a note from going', () => {
 
   it('an address whose people asked us not to post to them, in any spelling of case', async () => {
     await ready()
-    await refusePostTo(db, street('2 ROSE ST', { name: 'Someone Else' }))
+    await refusePostTo(db, provider, street('2 ROSE ST', { name: 'Someone Else' }))
     expect(await run()).toMatchObject({ sent: 0, failed: 1 })
     expect(await noteTo()).toMatchObject({ trouble: 'refused' })
   })

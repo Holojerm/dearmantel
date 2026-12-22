@@ -44,6 +44,10 @@ export const giftDaySchema = z.object({
     .nullable(),
 })
 
+/** How long a note is kept when the gazette is not paid for, and once it is stopped or cannot go. */
+export const GIFT_UNPAID_DAYS = 14
+export const GIFT_SETTLED_DAYS = 30
+
 export type GiftNoteStatus =
   | 'draft'
   | 'approved'

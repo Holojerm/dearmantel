@@ -26,6 +26,7 @@ import * as tables from '@nuxthub/db/schema'
 
 import type { ExtensionDb } from '#server/utils/extensions'
 
+import { GIFT_SETTLED_DAYS, GIFT_UNPAID_DAYS } from '../../shared/utils/gift-types'
 import type { PrintStore } from './gazette-proof'
 
 const {
@@ -37,8 +38,6 @@ const {
 } = tables
 
 const DAY = 24 * 60 * 60 * 1000
-export const GIFT_UNPAID_DAYS = 14
-export const GIFT_SETTLED_DAYS = 30
 
 /** True of a note whose household exists: the giver has paid, whatever became of it since. */
 export const giftNotePaidFor = (db: ExtensionDb) =>

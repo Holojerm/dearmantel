@@ -12,7 +12,8 @@ import type { TypedGazetteAddress } from '../../../shared/utils/room-gazette-pos
 
 const props = defineProps<{
   familyId: string
-  member: { id: string; name: string }
+  /** `postOnly`: someone with no account, who cannot save one themself. */
+  member: { id: string; name: string; postOnly?: boolean }
   /** The address on file, when there is one this person may still correct. */
   typed?: TypedGazetteAddress | null
   /** This person posts without paying, so what they see does not hang on paying. */
@@ -77,7 +78,13 @@ async function save(address: PostalAddress) {
       :busy="busy"
       @submit="save"
     />
-    <WhoReads>
+    <WhoReads v-if="member.postOnly">
+      Whoever typed this address sees it and can correct it, and whoever pays for the gazette can
+      type another. {{ member.name }} has no account, so tell them you gave it to us. Everyone else
+      in the family sees the state it is in once a gazette is paid for. Lob, the printer, gets it to
+      check it and to post to it.
+    </WhoReads>
+    <WhoReads v-else>
       {{ member.name }} sees this address and can change it.
       {{ withoutPaying ? 'You' : 'While you pay for their gazette, you' }} see the one you typed and
       can correct it, until {{ member.name }} saves one themself: then only they see it. Everyone

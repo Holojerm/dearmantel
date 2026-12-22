@@ -41,11 +41,12 @@ body { font-family: 'Inter', 'Noto Sans', sans-serif; font-size: 14pt; line-heig
 .panel { height: 3in; position: relative; }
 .panel svg { position: absolute; right: -0.2in; top: 0.35in; width: 2.35in; }
 .note { font-family: 'Lora', 'Noto Serif', serif; font-size: 14.5pt; line-height: 1.56; overflow-wrap: anywhere; }
-.note .words { margin-top: 0.14in; white-space: pre-line; }
+.note .words { margin-top: 0.17in; white-space: pre-line; }
 .note .signed { margin-top: 0.2in; font-style: italic; font-size: 17pt; line-height: 1.3; }
 .photo { display: block; margin: 0.3in auto 0; border: 0.75pt solid #d6d3d1; }
 .back .photo { margin: 0 auto 0.4in; }
-.back { font-size: 15pt; }
+.back { font-size: 17pt; }
+.back.pictured { font-size: 15pt; }
 .back h1 { font-family: 'Instrument Serif', 'Noto Serif', serif; font-weight: 400; font-size: 32pt; line-height: 1.1; }
 .back .what { margin-top: 0.22in; }
 .back .what p + p { margin-top: 0.17in; }
@@ -58,10 +59,25 @@ body { font-family: 'Inter', 'Noto Sans', sans-serif; font-size: 14pt; line-heig
 .co { fill: #db6a4b; stroke: #292524; stroke-width: 3; stroke-linejoin: round; }
 `
 
+/** "the Lee Gazette", but "The Lees Gazette" for a family that brought its own article. */
+function gazetteOf(familyName: string): string {
+  const name = familyName.trim()
+  return `${/^(the|our|my)\s/i.test(name) ? '' : 'the '}${escapeHtml(name)} Gazette`
+}
+
+/** What she reads as paragraphs, split where the giver left a line empty. */
+function paragraphs(words: string): string {
+  return words
+    .trim()
+    .split(/\n[^\S\n]*(?:\n[^\S\n]*)+/)
+    .map((part) => `<p class="words">${escapeHtml(part)}</p>`)
+    .join('\n')
+}
+
 export function giftHtml(content: GiftNoteContent): string {
   const giver = escapeHtml(content.giverName)
-  const family = escapeHtml(content.familyName)
   const front = content.photo ? giftPhotoInches(content.words) : null
+  const pictured = Boolean(content.photo) && !front
 
   const picture = (maxHeight: number) => {
     const { src, width, height } = content.photo!
@@ -74,12 +90,12 @@ export function giftHtml(content: GiftNoteContent): string {
 ${CSS}</style></head><body>
 <section class="page"><div class="panel">${GAZETTE_ART.mantel}</div>
 <div class="note"><p>${escapeHtml(content.greeting.trim())}</p>
-<p class="words">${escapeHtml(content.words.trim())}</p>
+${paragraphs(content.words)}
 <p class="signed">${escapeHtml(content.signed.trim())}</p></div>
 ${front ? picture(front) : ''}</section>
-<section class="page back">${content.photo && !front ? picture(GIFT_PHOTO_BACK_INCHES) : GAZETTE_ART.mark}
+<section class="page back${pictured ? ' pictured' : ''}">${pictured ? picture(GIFT_PHOTO_BACK_INCHES) : GAZETTE_ART.mark}
 <h1>What you have been given</h1>
-<div class="what"><p><strong>${giver} has given you the ${family} Gazette, on paper.</strong> The family keeps its photographs in one place. When a month is over, they are printed and posted to you in an envelope like this one.</p>
+<div class="what"><p><strong>${giver} has given you ${gazetteOf(content.familyName)}, on paper.</strong> The family keeps its photographs in one place. When a month is over, they are printed and posted to you in an envelope like this one.</p>
 <p>You do not need a computer or a phone. There is nothing to fill in and nothing to send back.</p>
 <p>${giver} has paid for it. Nobody will ask you for money. If anyone does, it is not us.</p>
 <p>If you would rather not have it, tell ${giver}, whose address is on the envelope, and it stops.</p></div>

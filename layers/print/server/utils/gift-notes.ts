@@ -9,11 +9,13 @@
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
+import { localParts } from '#layers/post/shared/utils/calendar'
 import type { ExtensionDb } from '#server/utils/extensions'
 
 import type { GiftNoteView, GiftWords } from '../../shared/utils/gift-types'
 import {
   arrivalWindow,
+  LETTER_ZONE,
   letterDayBounds,
   nextHandOff,
   planLetter,
@@ -65,11 +67,15 @@ export async function giftNotesOf(
 }
 
 /**
- * The day it goes and the days it should arrive between, as they stand now. A
+ * The day it goes, or went, and the days it should arrive between. A
  * note approved for a day that has gone by, because it was paid for later or
  * the printer was closed, goes on the next one.
  */
 function planOf(note: GiftNoteRow, now: Date) {
+  if (note.sentAt && !isOpen(note)) {
+    const handOff = localParts(note.sentAt, LETTER_ZONE).date
+    return { handOff, ...arrivalWindow(handOff), chance: 'safe' as const }
+  }
   const plan = planLetter(note.arriveBy, now)
   if (note.status !== 'approved' || !note.postOn || note.postOn < nextHandOff(now)) {
     return plan
@@ -105,6 +111,11 @@ const FRESH = {
   readAt: null,
   proofKey: null,
   addressKey: null,
+  // What is left of one that was stopped at the printer.
+  providerId: null,
+  sentAt: null,
+  stoppableUntil: null,
+  expectedOn: null,
   firstTriedAt: null,
   // Looked up afresh: they may have been refunded, and given it again.
   householdId: null,
