@@ -12,6 +12,7 @@ import {
   typedAddresses,
 } from '../utils/print-addresses'
 import { registerPrintExtensions } from '../utils/print-extensions'
+import { mayPostTo } from '../utils/print-refusals'
 import { printStore } from '../utils/print-runtime'
 
 export default defineNitroPlugin(() => {
@@ -34,5 +35,13 @@ export default defineNitroPlugin(() => {
     },
     typed: typedAddresses,
     shared: addressShared,
+    async mayPost(db, userId) {
+      const row = await findAddress(db, userId)
+      return !!row && mayPostTo(db, row)
+    },
+    async knownTo(db, personId, userId) {
+      const row = await findAddress(db, personId)
+      return personId === userId || row?.typedBy === userId
+    },
   })
 })

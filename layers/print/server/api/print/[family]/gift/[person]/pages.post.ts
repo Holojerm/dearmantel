@@ -4,6 +4,11 @@
 
 import { db } from '@nuxthub/db'
 
+import { gazettePriceId } from '#layers/room/server/utils/room-gazette-plans'
+import {
+  gazetteFurtherHousehold,
+  gazetteRecipients,
+} from '#layers/room/server/utils/room-gazette-post'
 import { findRoomPhoto } from '#layers/room/server/utils/room-photos'
 
 import { NOTE_GONE, requireGiftNote } from '../../../../../utils/gift-access'
@@ -24,8 +29,16 @@ const REFUSALS = {
 } as const
 
 export default defineEventHandler(async (event) => {
-  const { user, family, note } = await requireGiftNote(event)
+  const { user, family, person, note } = await requireGiftNote(event)
   const { appUrl, supportEmail } = useRuntimeConfig(event).public
+  // Nothing to go ahead of, and none to buy: no pages for it either.
+  const { further } = await gazetteFurtherHousehold(db, family.id, user.id)
+  if (
+    !gazettePriceId(useRuntimeConfig(event).public, 'monthly', further) &&
+    !(await gazetteRecipients(db, family.id, user.id)).includes(person.id)
+  ) {
+    throw createError({ statusCode: 409, message: 'The gazette by post is not for sale yet.' })
+  }
   // Each one is a real browser printing a page.
   await rateLimit(event, {
     name: 'gift-pages',

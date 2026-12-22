@@ -80,7 +80,8 @@ readable by us, Cloudflare and Lob, which the page says before anything is typed
   a note nobody paid for after `GIFT_UNPAID_DAYS`, a stopped one's after `GIFT_SETTLED_DAYS`.
 
 When the person joins the family, whoever added them or pays says which member they are, and
-that member is asked (`post-person-joins.ts`, `PrintJoinQuestion`). They are shown who says so and
+that member is asked (`post-person-joins.ts`, `PrintJoinQuestion`). Nobody can say it is
+themself, and while somebody pays only they may say it: a yes hands over an address and a gazette. They are shown who says so and
 the state, never the street, and nothing moves until they say yes: then the household, the
 address and the notes are theirs, and the address is theirs alone. A member who already has an
 address keeps their own.

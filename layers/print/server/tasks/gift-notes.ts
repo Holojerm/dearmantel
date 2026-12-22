@@ -19,7 +19,7 @@ import { giftNoteEmail } from '#server/utils/email-templates-gift'
 import { logEvent } from '#server/utils/log'
 import { recordOpsEvent } from '#server/utils/ops'
 
-import { runGiftNotes, type GiftReport } from '../utils/gift-handoff'
+import { dropMissingPhotos, runGiftNotes, type GiftReport } from '../utils/gift-handoff'
 import { printProvider, printStore } from '../utils/print-runtime'
 
 export default defineTask<'skipped' | GiftReport>({
@@ -29,7 +29,11 @@ export default defineTask<'skipped' | GiftReport>({
   },
   async run() {
     const provider = printProvider()
-    if (!provider) return { result: 'skipped' }
+    if (!provider) {
+      // A photo deleted from the room leaves the pages it was on all the same.
+      await dropMissingPhotos(db, { store: printStore })
+      return { result: 'skipped' }
+    }
     const brand = emailBranding()
     const report = await runGiftNotes(db, {
       provider,

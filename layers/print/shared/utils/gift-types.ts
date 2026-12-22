@@ -20,7 +20,11 @@ const oneLine = (max: number, message: string) =>
 
 /** The name for the envelope of someone who has no account. */
 export const postPersonSchema = z.object({
-  name: oneLine(PRINT_NAME_MAX, 'Write their name.'),
+  // It is printed in emails to the rest of the family, so it follows the rules
+  // of a display name (layers/letters): nothing that reads as a link.
+  name: oneLine(PRINT_NAME_MAX, 'Write their name.')
+    .regex(/^[\p{L}\p{M}][\p{L}\p{M}\p{N} .,'’-]*$/u, 'Use letters, spaces and simple punctuation')
+    .refine((value) => !/\.[\p{L}\p{N}]/u.test(value), 'Put a space after a full stop'),
 })
 
 export const giftWordsSchema = z.object({

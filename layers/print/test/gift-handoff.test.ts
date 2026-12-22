@@ -186,6 +186,21 @@ describe('paying', () => {
     expect(await run(after(DAY))).toMatchObject({ sent: 1 })
   })
 
+  it('follows its household when someone else takes over paying before its day', async () => {
+    const { roomGazetteHouseholds: households } = schema
+    await live('ann', '1 Ann St')
+    await live('rose', '2 Rose St')
+    // Two others that must not be taken for hers.
+    await pay('bob', 'ann')
+    await pay('rose', 'ann')
+    await approved('rose', 'ann', { arriveBy: '2027-05-29' })
+    await run()
+    expect(await noteTo()).toMatchObject({ status: 'approved', householdId: 'house-rose' })
+    await db.update(households).set({ paidBy: 'bob' }).where(eq(households.id, 'house-rose'))
+    await db.update(giftNotes).set({ postOn: '2027-04-26' })
+    expect(await run(new Date('2027-04-26T16:00:00Z'))).toMatchObject({ sent: 1 })
+  })
+
   it('is stopped at the printer if the money goes back in its first hours', async () => {
     await ready()
     await run()
@@ -312,6 +327,23 @@ describe('the printer', () => {
     expect(world.jobs[0]!.idempotencyKey).toBe(`gift-${first.id}-${NOW.getTime()}`)
   })
 
+  it('hears the same key when the clock is between two seconds', async () => {
+    await ready()
+    const keys: string[] = []
+    const heard: typeof provider = {
+      ...provider,
+      createOrder: async (job) => {
+        keys.push(job.idempotencyKey)
+        if (keys.length === 1) throw busy
+        return provider.createOrder(job)
+      },
+    }
+    await runGiftNotes(db, { ...handOffAt(after(123)), provider: heard })
+    await runGiftNotes(db, { ...handOffAt(after(15 * MINUTE)), provider: heard })
+    expect(keys).toHaveLength(2)
+    expect(keys[1]).toBe(keys[0])
+  })
+
   it('is given up on before it forgets the key, and the giver told', async () => {
     await ready()
     world.refuse = busy
@@ -343,6 +375,32 @@ describe('the printer', () => {
     await run(after(4 * DAY))
     await run(after(6 * DAY))
     expect(world.told).toEqual(['ann:returned'])
+  })
+
+  it('cannot answer about one, and is asked about the others all the same', async () => {
+    await ready()
+    await live('bob', '3 Bob St')
+    await pay('bob')
+    await approved('bob')
+    await run()
+    const lost = (await noteTo())!.providerId!
+    const deps = {
+      ...handOffAt(after(2 * DAY)),
+      provider: {
+        ...provider,
+        getOrder: async (id: string) => {
+          if (id === lost) throw new Error('gone')
+          return { ...(await provider.getOrder(id)), status: 'returned' as const }
+        },
+      },
+    }
+    await db
+      .update(giftNotes)
+      .set({ checkedAt: after(-DAY) })
+      .where(eq(giftNotes.providerId, lost))
+    expect(await runGiftNotes(db, deps)).toMatchObject({ failed: 1, told: 1 })
+    expect(await noteTo('bob')).toMatchObject({ status: 'returned' })
+    expect((await noteTo())!.checkedAt).toEqual(after(2 * DAY))
   })
 })
 

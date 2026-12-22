@@ -53,7 +53,9 @@ import { GIFT_SETTLED_DAYS, GIFT_UNPAID_DAYS } from '../../../shared/utils/gift-
       letters and it is not encrypted: we could read it, Cloudflare lays out its pages, and Lob
       prints it and gets both addresses. Nobody else in your family sees it here. Your words and the
       pages are deleted when the printer takes the note, {{ GIFT_UNPAID_DAYS }} days after you last
-      touched it if the gazette is not paid for, and {{ GIFT_SETTLED_DAYS }} days after you stop it.
+      touched it if the gazette is not paid for, and {{ GIFT_SETTLED_DAYS }} days after you stop it
+      if it is. One you have paid for and never said yes to is kept until you do, or until the
+      gazette has ended.
     </p>
   </section>
 </template>

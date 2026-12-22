@@ -37,7 +37,12 @@ import { checkoutOptionsFromConfig } from '#layers/billing/server/utils/stripe-p
 import { logEvent } from '#server/utils/log'
 
 import { requireRoom } from '../../../../utils/room-access'
-import { gazetteAddressStates, gazetteAddressTaken } from '../../../../utils/room-gazette-addresses'
+import {
+  gazetteAddressKnownTo,
+  gazetteAddressStates,
+  gazetteAddressTaken,
+  mayPostGazetteTo,
+} from '../../../../utils/room-gazette-addresses'
 import {
   GAZETTE_FAMILY_KEY,
   GAZETTE_FOR_KEY,
@@ -69,6 +74,12 @@ const RENEWS = {
 
 export default defineEventHandler(async (event) => {
   const { user, family } = await requireRoom(event)
+  await rateLimit(event, {
+    name: 'gazette-checkout',
+    limit: 20,
+    windowSeconds: 600,
+    identifier: user.id,
+  })
   const { plan, renew, for: forUser, gift } = await readValidatedBody(event, bodySchema.parse)
   if (family.closed) {
     throw createError({ statusCode: 409, message: 'This family is closed.' })
@@ -84,9 +95,21 @@ export default defineEventHandler(async (event) => {
   if (getting.includes(forUser)) {
     throw createError({ statusCode: 409, message: 'The gazette is already posted to them.' })
   }
-  // A copy goes to an address once, so a second one paid for could never be posted.
-  if (await gazetteAddressTaken(db, family.id, forUser, getting)) {
-    throw createError({ statusCode: 409, message: 'The gazette already goes to that address.' })
+  // A copy goes to an address once, so a second one paid for could never be
+  // posted, and nothing is posted where people asked for no more. Which of the
+  // two it is, and so who lives with whom, is told only to someone who knows
+  // the street already.
+  const taken = await gazetteAddressTaken(db, family.id, forUser, getting)
+  if (taken || !(await mayPostGazetteTo(db, forUser))) {
+    const known = await gazetteAddressKnownTo(db, forUser, user.id)
+    throw createError({
+      statusCode: 409,
+      message: !known
+        ? 'We cannot post a gazette to them. Ask them, or write to us.'
+        : taken
+          ? 'The gazette already goes to that address.'
+          : 'The people at that address asked us not to post to it.',
+    })
   }
 
   const config = useRuntimeConfig(event)

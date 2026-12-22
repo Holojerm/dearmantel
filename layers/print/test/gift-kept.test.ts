@@ -18,6 +18,7 @@ import {
   whoIsNow,
 } from '#layers/room/server/utils/room-post-people'
 
+import type { PostalAddress } from '../shared/utils/print-types'
 import { GIFT_SETTLED_DAYS, GIFT_UNPAID_DAYS } from '../shared/utils/gift-types'
 import { runGiftNotes } from '../server/utils/gift-handoff'
 import { writeGiftNote } from '../server/utils/gift-notes'
@@ -154,8 +155,28 @@ describe('the address of someone with no account', () => {
 
   it('is refused as it was written when the post office does not know it', async () => {
     const checker = { verifyAddress: async () => ({ status: 'undeliverable' as const }) }
-    await refusePostTo(db, checker, street('9 Lost Ln'))
+    expect(await refusePostTo(db, checker, street('9 Lost Ln'))).toEqual({
+      found: false,
+      paidFor: 0,
+    })
     expect(await mayPostTo(db, street('9 Lost Ln'))).toBe(false)
+  })
+
+  it('says when somebody is paying to have a gazette posted there', async () => {
+    const checker = {
+      verifyAddress: async (address: PostalAddress) => ({
+        status: 'deliverable' as const,
+        address,
+      }),
+    }
+    await live('rose', '2 Rose St')
+    await live('bob', '3 Bob St')
+    await pay('rose')
+    expect(await refusePostTo(db, checker, street('2 Rose St'))).toEqual({
+      found: true,
+      paidFor: 1,
+    })
+    expect(await refusePostTo(db, checker, street('3 Bob St'))).toEqual({ found: true, paidFor: 0 })
   })
 
   it('is told apart from others, whatever the name on it, and not by family', async () => {
@@ -207,6 +228,32 @@ describe('the nightly sweep of notes', () => {
     await db.update(giftNotes).set({ updatedAt: NOW })
     await purgeGiftNotes(db, store, { now })
     expect(await noteTo()).toBeNull()
+  })
+
+  it('drops a stopped one nobody paid for as soon as an unpaid draft', async () => {
+    await approved('rose')
+    await db.update(giftNotes).set({ status: 'stopped', updatedAt: NOW })
+    const now = NOW.getTime() + (GIFT_UNPAID_DAYS + 1) * DAY
+    expect(await purgeGiftNotes(db, store, { now })).toMatchObject({ count: 1 })
+  })
+
+  it('takes more than one night over more notes than a statement can name', async () => {
+    const rows = Array.from({ length: 130 }, (_, n) => ({
+      familyId: LEES,
+      giverId: `giver-${n}`,
+      recipientId: 'rose',
+      status: 'draft' as const,
+      provider: 'lob',
+      updatedAt: NOW,
+    }))
+    for (let at = 0; at < rows.length; at += 5) {
+      await db.insert(giftNotes).values(rows.slice(at, at + 5))
+    }
+    const now = NOW.getTime() + (GIFT_UNPAID_DAYS + 1) * DAY
+    // The sweep passes a limit of its own.
+    expect(await purgeGiftNotes(db, store, { now, limit: 500 })).toMatchObject({ truncated: true })
+    await purgeGiftNotes(db, store, { now, limit: 500 })
+    expect(await db.select().from(giftNotes)).toEqual([])
   })
 
   it('finds the notes of an account deleted by older code', async () => {
@@ -267,6 +314,14 @@ describe('joining the family', () => {
     expect(await joinQuestions(db, LEES, 'bob')).toEqual([])
     expect(await answer('bob')).toBe('gone')
     expect(await db.select().from(roomGazetteHouseholds)).toMatchObject([{ forUser: 'nana' }])
+  })
+
+  it('cannot be oneself, nor be said by whoever added them once somebody else pays', async () => {
+    expect(await ask('ann', 'ann')).toBe('not-you')
+    await pay('nana', 'bob')
+    expect(await ask('bob', 'bob')).toBe('not-you')
+    expect(await ask('ann', 'rose')).toBe('gone')
+    expect(await ask('bob', 'rose')).toBe('asked')
   })
 
   it('on a yes moves the gazette, the note, the orders and the address', async () => {

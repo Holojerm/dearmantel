@@ -38,9 +38,13 @@ export const clearPostPersonMoversForTest = (): void => {
   movers.length = 0
 }
 
-export type SayJoinedResult = 'asked' | 'gone' | 'not-member' | 'has-gazette'
+export type SayJoinedResult = 'asked' | 'gone' | 'not-member' | 'has-gazette' | 'not-you'
 
-/** Say which member someone has become, or, with null, take that back. */
+/**
+ * Say which member someone has become, or, with null, take that back. Never
+ * oneself: a yes hands over the address and the gazette, and nobody may ask
+ * and answer. While somebody pays for the gazette, only they may say.
+ */
 export async function sayJoined(
   db: ExtensionDb,
   familyId: string,
@@ -50,6 +54,9 @@ export async function sayJoined(
 ): Promise<SayJoinedResult> {
   if (!(await mayChangePostPerson(db, familyId, personId, userId))) return 'gone'
   if (memberId) {
+    if (memberId === userId) return 'not-you'
+    const paid = (await gazetteRecipients(db, familyId)).includes(personId)
+    if (paid && !(await gazetteRecipients(db, familyId, userId)).includes(personId)) return 'gone'
     const members = await roomMembers(db, familyId)
     if (!members.some((member) => member.id === memberId)) return 'not-member'
     if ((await gazetteRecipients(db, familyId)).includes(memberId)) return 'has-gazette'

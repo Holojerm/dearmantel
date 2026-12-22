@@ -259,6 +259,9 @@ describe('who a household is for, as anyone but that person sees them', () => {
       },
       own: async () => null,
       typed: async () => new Map(),
+      shared: async () => false,
+      mayPost: async () => true,
+      knownTo: async () => false,
     })
     expect(await gazetteAddressStates(db, ['rose', 'ann'])).toEqual(new Map([['rose', 'OH']]))
     expect(await gazetteAddressStates(db, [])).toEqual(new Map())

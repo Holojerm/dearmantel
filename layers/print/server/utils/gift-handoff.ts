@@ -34,6 +34,7 @@ import { roomFamily } from '#layers/room/server/utils/room-families'
 import { gazetteHouseholdFor } from '#layers/room/server/utils/room-gazette-post'
 import { gazettePeople } from '#layers/room/server/utils/room-post-people'
 import type { ExtensionDb } from '#server/utils/extensions'
+import { logEvent } from '#server/utils/log'
 
 import type { GiftTrouble } from '../../shared/utils/gift-troubles'
 import { handOffDue, LETTER_ZONE } from '../../shared/utils/letter-days'
@@ -124,12 +125,14 @@ const trouble = (kind: GiftTrouble, ends: boolean): Ready => ({
 async function readiness(db: ExtensionDb, note: GiftNoteRow, now: Date): Promise<Ready> {
   const { familyId, giverId, recipientId } = note
   if (!giverId || !recipientId) return trouble('left', true)
-  const household = await gazetteHouseholdFor(
-    db,
-    note.householdId
-      ? { id: note.householdId }
-      : { familyId, paidBy: giverId, forUser: recipientId },
-  )
+  // The household it was paid for with, whoever pays now; or, when that is over
+  // or there was none, one this giver has paid for since.
+  let household = note.householdId ? await gazetteHouseholdFor(db, { id: note.householdId }) : null
+  if (!household || household.paid === 'over') {
+    household =
+      (await gazetteHouseholdFor(db, { familyId, paidBy: giverId, forUser: recipientId })) ??
+      household
+  }
   // Nobody has paid yet. Not a trouble: they may be about to.
   if (!household) return note.householdId ? trouble('unpaid', true) : { status: 'wait' }
   if (household.paid === 'over') return trouble('unpaid', true)
@@ -164,7 +167,7 @@ async function readiness(db: ExtensionDb, note: GiftNoteRow, now: Date): Promise
 /** Set a note aside for a reason its giver is told. `ends`: it does not go by itself later. */
 async function setAside(
   db: ExtensionDb,
-  deps: GiftHandOffDeps,
+  deps: { store: Pick<PrintStore, 'remove'> },
   note: GiftNoteRow,
   kind: GiftTrouble,
   ends: boolean,
@@ -178,6 +181,8 @@ async function setAside(
       ...(note.trouble === kind ? {} : { toldAt: null }),
       ...(ends ? { status: pagesGo ? 'draft' : 'failed', addressKey: null, postOn: null } : {}),
       ...(pagesGo ? { photoId: null, proofKey: null, readAt: null } : {}),
+      // Another gazette for them would be another household.
+      ...(kind === 'unpaid' ? { householdId: null } : {}),
     })
     .where(eq(giftNotes.id, note.id))
   if (pagesGo && note.proofKey) await deps.store.remove([note.proofKey])
@@ -257,12 +262,13 @@ async function handOver(
       pdf,
       // The moment of the first try is part of it, so one that was stopped and
       // approved again is a new note, and one tried again is not.
-      idempotencyKey: `gift-${note.id}-${firstTriedAt.getTime()}`,
+      // Read back from the row, which keeps whole seconds: the next try reads it there.
+      idempotencyKey: `gift-${note.id}-${claimed.firstTriedAt!.getTime()}`,
       description: 'Gift note',
     })
   } catch (error) {
     if (!(error instanceof PrintProviderError)) throw error
-    console.error(JSON.stringify({ kind: 'gift_note_refused', code: error.code }))
+    logEvent('error', 'gift_note_refused', { code: error.code })
     // It may have reached the printer all the same: it stays claimed.
     if (error.retry) return 'waiting'
     await setAside(db, deps, note, 'printer', true)
@@ -297,7 +303,10 @@ async function handOver(
  * Notes whose photo has left the room, paid for or not: the pages go at once,
  * and with them the only copy of the picture print was holding.
  */
-async function dropMissingPhotos(db: ExtensionDb, deps: GiftHandOffDeps): Promise<void> {
+export async function dropMissingPhotos(
+  db: ExtensionDb,
+  deps: { store: Pick<PrintStore, 'remove'> },
+): Promise<void> {
   const rows = await db
     .select()
     .from(giftNotes)
@@ -310,6 +319,28 @@ async function dropMissingPhotos(db: ExtensionDb, deps: GiftHandOffDeps): Promis
     )
     .limit(BATCH)
   for (const note of rows) await setAside(db, deps, note, 'photo', true)
+}
+
+/**
+ * Keeps the household with a note as soon as it is paid for, however far off
+ * the note's day is. Someone may take over paying before then, and the note is
+ * still the one that was paid for with it.
+ */
+async function rememberHouseholds(db: ExtensionDb): Promise<void> {
+  const theirs = sql`from room_gazette_households as house where house.family_id = gift_notes.family_id and house.paid_by = gift_notes.giver_id and house.for_user = gift_notes.recipient_id`
+  await db
+    .update(giftNotes)
+    .set({
+      householdId: sql`(select house.id ${theirs} order by house.created_at desc, house.id desc limit 1)`,
+      updatedAt: sql`${giftNotes.updatedAt}`,
+    })
+    .where(
+      and(
+        isNull(giftNotes.householdId),
+        inArray(giftNotes.status, ['draft', 'approved']),
+        sql`exists (select 1 ${theirs})`,
+      ),
+    )
 }
 
 /** Paid for, and nobody has read the pages: the giver may think it is on its way. */
@@ -327,11 +358,12 @@ async function mentionUnread(db: ExtensionDb, deps: GiftHandOffDeps): Promise<vo
     )
     .limit(BATCH)
   for (const note of rows) {
-    const household = await gazetteHouseholdFor(db, {
-      familyId: note.familyId,
-      paidBy: note.giverId!,
-      forUser: note.recipientId!,
-    })
+    const household = await gazetteHouseholdFor(
+      db,
+      note.householdId
+        ? { id: note.householdId }
+        : { familyId: note.familyId, paidBy: note.giverId!, forUser: note.recipientId! },
+    )
     // Refunded or late: nothing is due, so there is nothing to mention.
     await db
       .update(giftNotes)
@@ -344,8 +376,15 @@ async function mentionUnread(db: ExtensionDb, deps: GiftHandOffDeps): Promise<vo
   }
 }
 
+/** Runs one piece of work, so that its failure is counted and stops nothing else. */
+type Attempt = (work: () => Promise<unknown>) => Promise<void>
+
 /** Ask the printer to stop one it has not started, when the money went back. */
-async function stopRefunded(db: ExtensionDb, deps: GiftHandOffDeps): Promise<void> {
+async function stopRefunded(
+  db: ExtensionDb,
+  deps: GiftHandOffDeps,
+  attempt: Attempt,
+): Promise<void> {
   const rows = await db
     .select()
     .from(giftNotes)
@@ -356,20 +395,26 @@ async function stopRefunded(db: ExtensionDb, deps: GiftHandOffDeps): Promise<voi
         isNotNull(giftNotes.householdId),
       ),
     )
+    .orderBy(asc(giftNotes.checkedAt), asc(giftNotes.id))
     .limit(BATCH)
   for (const note of rows) {
-    const household = await gazetteHouseholdFor(db, { id: note.householdId! })
-    if (household && household.paid !== 'over') continue
-    if (!note.providerId || !(await deps.provider.cancelOrder(note.providerId))) continue
-    await db
-      .update(giftNotes)
-      .set({ status: 'stopped', addressKey: null, stoppableUntil: null, checkedAt: deps.now })
-      .where(eq(giftNotes.id, note.id))
+    const mine = eq(giftNotes.id, note.id)
+    // Looked at, whatever comes of it: the next run starts with the others.
+    await db.update(giftNotes).set({ checkedAt: deps.now }).where(mine)
+    await attempt(async () => {
+      const household = await gazetteHouseholdFor(db, { id: note.householdId! })
+      if (household && household.paid !== 'over') return
+      if (!note.providerId || !(await deps.provider.cancelOrder(note.providerId))) return
+      await db
+        .update(giftNotes)
+        .set({ status: 'stopped', addressKey: null, stoppableUntil: null })
+        .where(mine)
+    })
   }
 }
 
 /** Ask the printer, once a day, where each note has got to, and whether it came back. */
-async function follow(db: ExtensionDb, deps: GiftHandOffDeps): Promise<void> {
+async function follow(db: ExtensionDb, deps: GiftHandOffDeps, attempt: Attempt): Promise<void> {
   const { now, provider } = deps
   const rows = await db
     .select()
@@ -387,19 +432,24 @@ async function follow(db: ExtensionDb, deps: GiftHandOffDeps): Promise<void> {
     .orderBy(asc(giftNotes.checkedAt))
     .limit(BATCH)
   for (const note of rows) {
-    const state = await provider.getOrder(note.providerId!)
-    await db
-      .update(giftNotes)
-      .set({
-        status: state.status,
-        stoppableUntil: state.stoppableUntil,
-        expectedOn: state.expectedOn ?? note.expectedOn,
-        postedAt: state.postedAt ?? note.postedAt,
-        checkedAt: now,
-        ...(state.status === 'returned' ? { trouble: 'returned' as const, toldAt: null } : {}),
-        ...(state.status === 'stopped' ? { addressKey: null } : {}),
-      })
-      .where(and(eq(giftNotes.id, note.id), ne(giftNotes.status, 'stopped')))
+    const mine = and(eq(giftNotes.id, note.id), ne(giftNotes.status, 'stopped'))
+    // Asked, whatever the answer: one the printer cannot tell us about must not
+    // be first in line every day.
+    await db.update(giftNotes).set({ checkedAt: now }).where(mine)
+    await attempt(async () => {
+      const state = await provider.getOrder(note.providerId!)
+      await db
+        .update(giftNotes)
+        .set({
+          status: state.status,
+          stoppableUntil: state.stoppableUntil,
+          expectedOn: state.expectedOn ?? note.expectedOn,
+          postedAt: state.postedAt ?? note.postedAt,
+          ...(state.status === 'returned' ? { trouble: 'returned' as const, toldAt: null } : {}),
+          ...(state.status === 'stopped' ? { addressKey: null } : {}),
+        })
+        .where(mine)
+    })
   }
 }
 
@@ -407,17 +457,18 @@ async function follow(db: ExtensionDb, deps: GiftHandOffDeps): Promise<void> {
 export async function runGiftNotes(db: ExtensionDb, deps: GiftHandOffDeps): Promise<GiftReport> {
   const { now } = deps
   const report: GiftReport = { sent: 0, waiting: 0, failed: 0, told: 0 }
-  const attempt = async (work: () => Promise<unknown>) => {
+  const attempt: Attempt = async (work) => {
     try {
       await work()
     } catch (error) {
       report.failed += 1
       const code = error instanceof PrintProviderError ? error.code : String(error)
-      console.error(JSON.stringify({ kind: 'gift_note_step_failed', code }))
+      logEvent('error', 'gift_note_step_failed', { code })
     }
   }
 
   await attempt(() => dropMissingPhotos(db, deps))
+  await attempt(() => rememberHouseholds(db))
   const today = localParts(now, LETTER_ZONE).date
   // One already tried is tried again on any day: its key runs out in one.
   const tried = and(
@@ -445,8 +496,8 @@ export async function runGiftNotes(db: ExtensionDb, deps: GiftHandOffDeps): Prom
     })
   }
   await attempt(() => mentionUnread(db, deps))
-  await attempt(() => stopRefunded(db, deps))
-  await attempt(() => follow(db, deps))
+  await attempt(() => stopRefunded(db, deps, attempt))
+  await attempt(() => follow(db, deps, attempt))
 
   const untold = await db
     .select()

@@ -117,8 +117,6 @@ const FRESH = {
   stoppableUntil: null,
   expectedOn: null,
   firstTriedAt: null,
-  // Looked up afresh: they may have been refunded, and given it again.
-  householdId: null,
   trouble: null,
   toldAt: null,
 } as const
@@ -259,7 +257,6 @@ export async function approveGiftNote(
       postOn: planLetter(arriveBy, now).handOff,
       addressKey: null,
       firstTriedAt: null,
-      householdId: null,
       trouble: null,
       toldAt: null,
     })

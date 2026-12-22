@@ -2,7 +2,7 @@
 // account to delete. The nightly sweep, and the deletion of a giver's account.
 //
 // - Written and never paid for: gone GIFT_UNPAID_DAYS after it was last touched.
-// - Stopped or failed: its words and pages go after GIFT_SETTLED_DAYS.
+// - Stopped or failed, and paid for: its words and pages go after GIFT_SETTLED_DAYS.
 // - Handed over: what is left of it goes with the household it went ahead of,
 //   and from then the same person may be given another.
 // - An account deleted elsewhere: norandel shares this database and may run
@@ -38,6 +38,8 @@ const {
 } = tables
 
 const DAY = 24 * 60 * 60 * 1000
+/** Rows deleted by id bind one value each, and a statement to D1 takes a hundred. */
+export const PRINT_PURGE_BATCH = 90
 
 /** True of a note whose household exists: the giver has paid, whatever became of it since. */
 export const giftNotePaidFor = (db: ExtensionDb) =>
@@ -65,7 +67,8 @@ export async function purgeGiftNotes(
   store: Pick<PrintStore, 'remove'>,
   options: { now?: number; limit?: number } = {},
 ): Promise<{ count: number; truncated: boolean }> {
-  const { now = Date.now(), limit = 200 } = options
+  const { now = Date.now() } = options
+  const limit = Math.min(options.limit ?? PRINT_PURGE_BATCH, PRINT_PURGE_BATCH)
   const before = (days: number) => lt(giftNotes.updatedAt, new Date(now - days * DAY))
   const paidFor = giftNotePaidFor(db)
   const over = await db
@@ -75,12 +78,12 @@ export async function purgeGiftNotes(
       or(
         and(
           not(paidFor),
-          inArray(giftNotes.status, ['draft', 'approved']),
+          inArray(giftNotes.status, ['draft', 'approved', 'stopped', 'failed']),
           before(GIFT_UNPAID_DAYS),
         ),
         and(
           not(paidFor),
-          inArray(giftNotes.status, ['printing', 'posted', 'returned', 'stopped', 'failed']),
+          inArray(giftNotes.status, ['printing', 'posted', 'returned']),
           before(GIFT_SETTLED_DAYS),
         ),
         inArray(giftNotes.giverId, deletedAccounts(db)),

@@ -27,8 +27,8 @@ export default defineEventHandler(async (event) => {
         ipHash: await clientIpHash(event),
       },
       async () => {
-        await (refuse ? refusePostTo : allowPostTo)(db, provider, address)
-        return { refused: refuse }
+        const result = await (refuse ? refusePostTo : allowPostTo)(db, provider, address)
+        return { refused: refuse, ...result }
       },
     )
   } catch (error) {

@@ -13,6 +13,7 @@ const bodySchema = z.object({ member: z.string().min(1).max(128).nullable() })
 const REFUSALS = {
   gone: [404, 'That is not someone you added.'],
   'not-member': [400, 'Choose someone in this family.'],
+  'not-you': [400, 'Somebody else has to say that they have become you.'],
   'has-gazette': [409, 'They get the gazette already. Cancel one of the two.'],
 } as const
 

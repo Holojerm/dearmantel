@@ -12,18 +12,22 @@ import * as tables from '@nuxthub/db/schema'
 import { gazetteRecipientsKept } from '#layers/room/server/utils/room-gazette-post'
 
 import { registerAccountContributor, registerPurgeContributor } from '#server/utils/extensions'
+import { logEvent } from '#server/utils/log'
 
 import type { PostalAddress } from '../../shared/utils/print-types'
 import type { PrintStore } from './gazette-proof'
-import { giftNotesOfDeleted, purgeGiftNotes, purgeOrphanAddresses } from './gift-purge'
+import {
+  giftNotesOfDeleted,
+  PRINT_PURGE_BATCH,
+  purgeGiftNotes,
+  purgeOrphanAddresses,
+} from './gift-purge'
 import { TYPED_BY_GONE } from './print-addresses'
 
 export const PRINT_ADDRESS_DAYS = 90
 export const PRINT_PROOF_HOURS = 24
 
 const DAY = 24 * 60 * 60 * 1000
-// Each row costs a storage call or a batch entry; the cron runs again tomorrow.
-const PRINT_PURGE_BATCH = 200
 
 export interface AccountExportPrint {
   addresses: (PostalAddress & { kind: string; familyId: string | null })[]
@@ -79,7 +83,7 @@ export function registerPrintExtensions(store: Pick<PrintStore, 'remove'>): void
       try {
         await store.remove(keys)
       } catch (error) {
-        console.error(JSON.stringify({ kind: 'print_delete_proofs_failed', error: String(error) }))
+        logEvent('error', 'print_delete_proofs_failed', { error: String(error) })
       }
     },
     deletionStatements: (db, userId) => [

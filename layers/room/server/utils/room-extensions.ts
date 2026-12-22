@@ -6,6 +6,7 @@ import { and, count, desc, eq, ne, or } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
 import { registerAccountContributor, registerPurgeContributor } from '#server/utils/extensions'
+import { logEvent } from '#server/utils/log'
 
 import { purgeGazetteTakeovers } from './room-gazette-handover'
 import { purgeGazetteHouseholds } from './room-gazette-post'
@@ -66,9 +67,7 @@ export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomSt
       try {
         await store.remove(rows.flatMap((row) => [row.storageKey, row.thumbKey]))
       } catch (error) {
-        console.error(
-          JSON.stringify({ kind: 'room_delete_files_failed', userId, error: String(error) }),
-        )
+        logEvent('error', 'room_delete_files_failed', { userId, error: String(error) })
       }
     },
     deletionStatements: (db, userId) => [

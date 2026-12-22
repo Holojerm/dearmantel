@@ -8,22 +8,32 @@ useSeo({ title: 'Stop post to an address', description: 'For support.', noindex:
 
 const { busy, failure, run } = useInlineAction()
 const refuse = ref(true)
-const done = ref<string | null>(null)
+const done = ref<string[]>([])
 
 async function send(address: PostalAddress) {
-  done.value = null
+  done.value = []
   const stopping = refuse.value
-  const worked = await run(() =>
-    $fetch('/api/admin/print/refusals', {
-      method: 'POST',
-      body: { refuse: stopping, address },
-    }),
-  )
-  if (worked) {
-    done.value = stopping
-      ? `Nothing more is posted to ${address.line1}, whoever sends it.`
-      : `Post can go to ${address.line1} again.`
-  }
+  await run(async () => {
+    const { found, paidFor } = await $fetch<{ found: boolean; paidFor: number }>(
+      '/api/admin/print/refusals',
+      { method: 'POST', body: { refuse: stopping, address } },
+    )
+    done.value = [
+      stopping
+        ? `Nothing more is posted to ${address.line1}, whoever sends it.`
+        : `Post can go to ${address.line1} again.`,
+      ...(found
+        ? []
+        : [
+            'The post office does not know the address as you typed it, so this holds only for that spelling. Look for a missing flat number, then send it again.',
+          ]),
+      ...(paidFor
+        ? [
+            'Somebody is paying for a gazette to be posted there. It will not go, so refund and cancel it in Stripe.',
+          ]
+        : []),
+    ]
+  })
 }
 </script>
 
@@ -45,7 +55,7 @@ async function send(address: PostalAddress) {
       ]"
     />
     <FailureAlert :message="failure" />
-    <UAlert v-if="done" color="neutral" variant="subtle" :description="done" />
+    <UAlert v-for="line in done" :key="line" color="neutral" variant="subtle" :description="line" />
     <PrintAddressForm
       name-label="Their name"
       :submit-label="refuse ? 'Stop post to this address' : 'Allow post to this address'"
