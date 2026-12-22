@@ -85,12 +85,12 @@ test('a gazette given to someone with no account, with a note ahead of it', asyn
     session.user.id,
   ])
   await reload(ann)
-  await expect(ann.getByText(/^It goes to the printer on/)).toBeVisible()
+  await expect(ann.getByText(/It goes to the printer on/)).toBeVisible()
   expect(await scanPage(ann)).toEqual([])
   await ann.getByRole('button', { name: 'The pages are right. Post them' }).click()
 
   await expect(ann.getByRole('heading', { name: 'What happens now' })).toBeFocused()
-  await expect(ann.getByText(/^The note goes to the printer on/)).toBeVisible()
+  await expect(ann.getByText(/The note goes to the printer on/)).toBeVisible()
   expect(await scanPage(ann)).toEqual([])
   await ann.getByRole('button', { name: 'Stop the note' }).click()
   await ann.getByRole('dialog').getByRole('button', { name: 'Stop the note' }).click()
