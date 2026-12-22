@@ -1,4 +1,4 @@
-// The days a gift letter takes, counted from the printer's own published
+// The days a gift note takes in the post, counted from the printer's own published
 // times and never from a guess: two working days to print it, then First
 // Class. A letter is planned by the latest day it is likely to arrive, so the
 // day a giver needs it by is met by the slow post, not the quick one. These
@@ -28,6 +28,8 @@ export const LETTER_HAND_OFF_HOUR = 1
 
 const PRINTING_DAYS = 2
 const POST_DAYS_FEW = 2
+/** The printer says five to seven. The post office says one to five. */
+const POST_DAYS_LIKELY = 5
 const POST_DAYS_MANY = 7
 
 /** How far ahead a day may be asked for. Longer, and an address is likelier to have changed. */
@@ -98,7 +100,7 @@ const isDeliveryDay = (day: LocalDate) => weekdayOf(day) !== 0 && !isClosed(day)
 
 function count(from: LocalDate, days: number, counts: (day: LocalDate) => boolean): LocalDate {
   let day = from
-  for (let left = days; left > 0; ) {
+  for (let left = days; left > 0;) {
     day = addDays(day, 1)
     if (counts(day)) left -= 1
   }
@@ -126,16 +128,23 @@ export function arrivalWindow(handOff: LocalDate): { from: LocalDate; to: LocalD
   }
 }
 
+const usually = (handOff: LocalDate): LocalDate =>
+  count(count(handOff, PRINTING_DAYS, isLetterDay), POST_DAYS_LIKELY, isLetterDay)
+
+/** The first day it should be in the post by, for one handed over on `handOff`. */
+export const inThePostBy = (handOff: LocalDate): LocalDate =>
+  count(handOff, PRINTING_DAYS, isLetterDay)
+
 export interface LetterPlan {
   /** The day it is handed to the printer. */
   handOff: LocalDate
   from: LocalDate
   to: LocalDate
   /**
-   * How sure the day asked for is. `safe`: the slow post makes it. `maybe`:
-   * only the quick post does. `late`: neither.
+   * How sure the day asked for is. `safe`: the slow post makes it. `likely`:
+   * the usual post does. `late`: it will probably come after that day.
    */
-  chance: 'safe' | 'maybe' | 'late'
+  chance: 'safe' | 'likely' | 'late'
 }
 
 /**
@@ -148,7 +157,7 @@ export function planLetter(arriveBy: LocalDate | null, now: Date): LetterPlan {
   let window = arrivalWindow(handOff)
   if (!arriveBy) return { handOff, ...window, chance: 'safe' }
   if (window.to > arriveBy) {
-    return { handOff, ...window, chance: window.from > arriveBy ? 'late' : 'maybe' }
+    return { handOff, ...window, chance: usually(handOff) > arriveBy ? 'late' : 'likely' }
   }
   for (;;) {
     const later = onOrAfter(addDays(handOff, 1))

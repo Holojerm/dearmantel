@@ -14,17 +14,23 @@ import {
 } from '#server/utils/email-templates-takeover'
 import { logEvent } from '#server/utils/log'
 
-import { roomFamily, roomMembers, type RoomDb } from './room-families'
+import { roomFamily, type RoomDb } from './room-families'
 import type { GazetteTakeoverDeps, GazetteTakeoverNotice } from './room-gazette-takeover'
+import { gazettePeople } from './room-post-people'
 
 const { users } = tables
 
 /** What a person is called where their own name cannot be read any more. */
 export const GAZETTE_SOMEONE = 'Someone in your family'
 
-/** The names the members of a family chose, by account. */
-export async function gazetteMemberNames(db: RoomDb, familyId: string) {
-  return new Map((await roomMembers(db, familyId)).map((member) => [member.id, member.name]))
+/**
+ * What everyone a gazette of this family may go to is called, by id: the names
+ * members chose, and the names typed for those who only get post.
+ */
+export async function gazetteNames(db: RoomDb, familyId: string, viewerId: string | null = null) {
+  return new Map(
+    (await gazettePeople(db, familyId, viewerId)).map((person) => [person.id, person.name]),
+  )
 }
 
 /** Send one of the takeover emails to an account. Never throws. */
@@ -51,7 +57,7 @@ export async function mailGazetteMember(
 
 async function tell(db: RoomDb, notice: GazetteTakeoverNotice): Promise<void> {
   const brand = emailBranding()
-  const names = await gazetteMemberNames(db, notice.familyId)
+  const names = await gazetteNames(db, notice.familyId)
   const other = names.get(notice.other) ?? GAZETTE_SOMEONE
   const family = await roomFamily(db, notice.to, notice.familyId)
   const common = {

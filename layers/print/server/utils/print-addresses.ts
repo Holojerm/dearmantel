@@ -17,12 +17,14 @@ import { and, eq, inArray, isNotNull } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
 import type { TypedGazetteAddress } from '#layers/room/shared/utils/room-gazette-post'
+import { findPostPerson } from '#layers/room/server/utils/room-post-people'
 import { gazetteRecipients } from '#layers/room/server/utils/room-gazette-post'
 import type { ExtensionDb } from '#server/utils/extensions'
 
 import type { PostalAddress, SavedAddress } from '../../shared/utils/print-types'
 import type { PrintAddressRow } from '../db/schema'
 import type { AddressCheck, PrintProvider } from './print-provider'
+import { mayPostTo } from './print-refusals'
 
 export const addressView = (row: PrintAddressRow): SavedAddress => ({
   id: row.id,
@@ -50,6 +52,29 @@ export async function addressKey(familyId: string, address: PostalAddress): Prom
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+/** Stands for one postal address in every family, for limits that hold across them. */
+export const placeKey = (address: PostalAddress): Promise<string> => addressKey('', address)
+
+/** True when one of these other people has the same address as this one. */
+export async function addressShared(
+  db: ExtensionDb,
+  familyId: string,
+  userId: string,
+  others: string[],
+): Promise<boolean> {
+  const address = await findAddress(db, userId)
+  const rest = others.filter((id) => id !== userId)
+  if (!address || !rest.length) return false
+  const { printAddresses } = tables
+  const rows = await db
+    .select()
+    .from(printAddresses)
+    .where(and(inArray(printAddresses.userId, rest), personal))
+  const key = await addressKey(familyId, address)
+  const keys = await Promise.all(rows.map((row) => addressKey(familyId, row)))
+  return keys.includes(key)
+}
+
 /** A person's address. For them and the printer; a payer's view is `typedAddresses`. */
 export async function findAddress(db: ExtensionDb, userId: string) {
   const { printAddresses } = tables
@@ -75,7 +100,9 @@ export async function addressStates(
 }
 
 /** Why an address was not saved. */
-export type AddressRefusal = { status: Exclude<AddressCheck['status'], 'deliverable'> | 'has-one' }
+export type AddressRefusal = {
+  status: Exclude<AddressCheck['status'], 'deliverable'> | 'has-one' | 'refused'
+}
 export type SaveAddressResult = { status: 'saved'; address: SavedAddress } | AddressRefusal
 
 /** A person saves their own address, replacing any there is. It is theirs alone from then on. */
@@ -114,8 +141,9 @@ export interface AddressPayer {
  * Someone in the family saves the address of a member who has none, to pay
  * for their gazette or to post one without paying, or replaces one the member
  * has not saved themself: while paying for it, or, posting without paying, if
- * they typed it. They are answered with the state, and `has-one` when the
- * address there is not theirs to set: it stands, and is not shown.
+ * they typed it. For someone with no account they may also correct what they
+ * typed until anyone pays. They are answered with the state, and `has-one` when
+ * the address there is not theirs to set: it stands, and is not shown.
  */
 export async function saveAddressFor(
   db: ExtensionDb,
@@ -126,13 +154,21 @@ export async function saveAddressFor(
 ): Promise<{ status: 'saved'; state: string } | AddressRefusal> {
   const { printAddresses } = tables
   const current = await findAddress(db, memberId)
-  const theirs = !!payer.open && !!current && current.typedBy === payer.userId
+  const typedIt = !!current && current.typedBy === payer.userId
+  // Someone with no account cannot correct it themself, so until anyone pays
+  // whoever typed it may: a mistake seen before paying can be put right.
+  const unpaid = async () =>
+    !!(await findPostPerson(db, payer.familyId, memberId)) &&
+    !(await gazetteRecipients(db, payer.familyId)).includes(memberId)
+  const theirs = typedIt && (!!payer.open || (await unpaid()))
   if (current && !theirs) {
     const paidFor = await gazetteRecipients(db, payer.familyId, payer.userId)
     if (!current.typedBy || !paidFor.includes(memberId)) return { status: 'has-one' }
   }
   const check = await provider.verifyAddress(input)
   if (check.status !== 'deliverable') return { status: check.status }
+  // Someone there asked us not to post to them. Said before anyone pays.
+  if (!(await mayPostTo(db, check.address))) return { status: 'refused' }
   const values = { ...check.address, typedBy: payer.userId }
   // The member may have saved their own while the printer was asked: the
   // `typed_by` condition, or the unique index, leaves theirs alone.

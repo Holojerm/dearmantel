@@ -3,10 +3,10 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { giftHtml, type GiftLetterContent } from '../server/utils/gift-html'
+import { giftHtml, type GiftNoteContent } from '../server/utils/gift-html'
 import { giftFits, giftLines, giftPhotoInches, GIFT_WORDS_MAX } from '../shared/utils/gift-layout'
 
-const content: GiftLetterContent = {
+const content: GiftNoteContent = {
   greeting: 'Dear Mom,',
   words: 'These are for you.',
   signed: 'Love, Ann',

@@ -1,4 +1,4 @@
-// The gift letter as one HTML document of two US Letter pages, one sheet: the
+// The gift note as one HTML document of two US Letter pages, one sheet: the
 // giver's own words on the front, and on the back what the gazette is, for
 // someone who may never have heard of us and is right to be wary of post that
 // says it is a present. It asks her for nothing. It carries no code and no link
@@ -12,7 +12,7 @@ import { GIFT_PHOTO_BACK_INCHES, giftPhotoInches } from '../../shared/utils/gift
 import { GAZETTE_ART } from './gazette-style'
 import { escapeHtml, fontFaces, inches } from './print-faces'
 
-export interface GiftLetterContent {
+export interface GiftNoteContent {
   greeting: string
   words: string
   signed: string
@@ -40,9 +40,9 @@ body { font-family: 'Inter', 'Noto Sans', sans-serif; font-size: 14pt; line-heig
 .page:last-child { break-after: auto; }
 .panel { height: 3in; position: relative; }
 .panel svg { position: absolute; right: -0.2in; top: 0.35in; width: 2.35in; }
-.letter { font-family: 'Lora', 'Noto Serif', serif; font-size: 14.5pt; line-height: 1.56; overflow-wrap: anywhere; }
-.letter .words { margin-top: 0.14in; white-space: pre-line; }
-.letter .signed { margin-top: 0.2in; font-style: italic; font-size: 17pt; line-height: 1.3; }
+.note { font-family: 'Lora', 'Noto Serif', serif; font-size: 14.5pt; line-height: 1.56; overflow-wrap: anywhere; }
+.note .words { margin-top: 0.14in; white-space: pre-line; }
+.note .signed { margin-top: 0.2in; font-style: italic; font-size: 17pt; line-height: 1.3; }
 .photo { display: block; margin: 0.3in auto 0; border: 0.75pt solid #d6d3d1; }
 .back .photo { margin: 0 auto 0.4in; }
 .back { font-size: 15pt; }
@@ -58,7 +58,7 @@ body { font-family: 'Inter', 'Noto Sans', sans-serif; font-size: 14pt; line-heig
 .co { fill: #db6a4b; stroke: #292524; stroke-width: 3; stroke-linejoin: round; }
 `
 
-export function giftHtml(content: GiftLetterContent): string {
+export function giftHtml(content: GiftNoteContent): string {
   const giver = escapeHtml(content.giverName)
   const family = escapeHtml(content.familyName)
   const front = content.photo ? giftPhotoInches(content.words) : null
@@ -69,11 +69,11 @@ export function giftHtml(content: GiftLetterContent): string {
     return `<img class="photo" alt="" src="${src}" style="width:${inches(wide)};height:${inches((wide * height) / width)}">`
   }
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>A letter</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>A note</title>
 <style>${fontFaces(content.fonts, ['Instrument Serif', 'Inter', 'Lora'])}
 ${CSS}</style></head><body>
 <section class="page"><div class="panel">${GAZETTE_ART.mantel}</div>
-<div class="letter"><p>${escapeHtml(content.greeting.trim())}</p>
+<div class="note"><p>${escapeHtml(content.greeting.trim())}</p>
 <p class="words">${escapeHtml(content.words.trim())}</p>
 <p class="signed">${escapeHtml(content.signed.trim())}</p></div>
 ${front ? picture(front) : ''}</section>

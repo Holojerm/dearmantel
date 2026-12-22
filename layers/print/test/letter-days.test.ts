@@ -1,4 +1,4 @@
-// The days a gift letter takes: closed days, the printer's cut-off, the window
+// The days a gift note takes: closed days, the printer's cut-off, the window
 // it is likely to arrive in, and the last safe day to pay for a given day.
 
 import { describe, expect, it } from 'vitest'
@@ -82,9 +82,11 @@ describe('when it should arrive', () => {
     })
   })
 
-  it('says when only the quick post would make it, and when nothing would', () => {
-    expect(planLetter('2027-05-08', nine('2027-04-26')).chance).toBe('maybe')
-    expect(planLetter('2027-05-08', nine('2027-05-06')).chance).toBe('late')
+  it('says when only the usual post would make it, and when it will probably be late', () => {
+    // Paid on 26 or 27 April: with the printer by the 28th, in the post by the 30th.
+    expect(planLetter('2027-05-08', nine('2027-04-26')).chance).toBe('likely')
+    expect(planLetter('2027-05-08', nine('2027-04-27')).chance).toBe('likely')
+    expect(planLetter('2027-05-08', nine('2027-04-28')).chance).toBe('late')
   })
 
   it('goes on the next working day when no day is asked for', () => {

@@ -9,6 +9,7 @@ import { registerAccountContributor, registerPurgeContributor } from '#server/ut
 
 import { purgeGazetteTakeovers } from './room-gazette-handover'
 import { purgeGazetteHouseholds } from './room-gazette-post'
+import { postPeopleOfDeleted, purgePostPeople } from './room-post-people'
 import type { RoomStore } from './room-photos'
 import { roomStore } from './room-store'
 
@@ -132,6 +133,11 @@ export function registerRoomExtensions(store: Pick<RoomStore, 'remove'> = roomSt
       }))
     },
   })
+
+  // The people a member added to be posted a gazette, who have no account of
+  // their own to delete (room-post-people.ts).
+  registerAccountContributor({ key: 'roomPostPeople', deletionStatements: postPeopleOfDeleted })
+  registerPurgeContributor({ key: 'roomPostPeople', run: purgePostPeople })
 
   // A household is kept some weeks after its subscription ends, so the last
   // issue paid for can still be posted (room-gazette-post.ts).

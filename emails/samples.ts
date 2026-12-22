@@ -99,6 +99,15 @@ export const SAMPLES: Record<string, EmailSample> = {
     amount: '$90',
     url: `${brand.appUrl}/room/4b0f6c1e-0d3a-4c1f-9e57-1f2f6b6f0a11/gazette/post`,
   },
+  'gift-note': {
+    ...brand,
+    heading: 'The note to Mom needs you to read its pages',
+    name: 'Ada',
+    what: 'The gazette you gave Mom is paid for. The note to go ahead of it is written, and nobody has read its pages yet, so it has not gone.',
+    next: 'Open the pages and say they are right. It goes to the printer on the next working day.',
+    button: 'Read the pages',
+    url: `${brand.appUrl}/room/4b0f6c1e-0d3a-4c1f-9e57-1f2f6b6f0a11/gift`,
+  },
   'gazette-takeover': {
     ...brand,
     name: 'Ada',

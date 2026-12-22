@@ -8,7 +8,7 @@
 
 import { db } from '@nuxthub/db'
 
-import { roomMembers } from '#layers/room/server/utils/room-families'
+import { gazetteNames } from '#layers/room/server/utils/room-gazette-takeover-deps'
 import { readRoomGazetteSoFar } from '#layers/room/server/utils/room-issues'
 
 import { postableGazetteIds } from '../../../../../../shared/utils/gazette-postable'
@@ -50,7 +50,7 @@ export default defineEventHandler(async (event): Promise<GazettePostView> => {
   }
   if (provider) await refreshOrders(db, provider, user.id, family.id, issue.id, now)
   const mine = await findAddress(db, user.id)
-  const names = new Map((await roomMembers(db, family.id)).map((one) => [one.id, one.name]))
+  const names = await gazetteNames(db, family.id, user.id)
   return {
     issue,
     allowed,

@@ -16,12 +16,10 @@ import { gazetteTakeoverAskEmail } from '#server/utils/email-templates-takeover'
 import { rateLimit } from '#server/utils/rate-limit'
 
 import { requireRoom } from '../../../../../utils/room-access'
+import { roomMembers } from '../../../../../utils/room-families'
 import { gazetteHouseholdsPaidBy } from '../../../../../utils/room-gazette-post'
 import { planGazetteTakeover } from '../../../../../utils/room-gazette-takeover'
-import {
-  gazetteMemberNames,
-  mailGazetteMember,
-} from '../../../../../utils/room-gazette-takeover-deps'
+import { gazetteNames, mailGazetteMember } from '../../../../../utils/room-gazette-takeover-deps'
 
 const bodySchema = z.object({ member: z.string().min(1).max(128) })
 
@@ -37,8 +35,9 @@ export default defineEventHandler(async (event) => {
   if (!household) {
     throw createError({ statusCode: 404, message: 'That is not a gazette you pay for.' })
   }
-  const names = await gazetteMemberNames(db, family.id)
-  const asked = names.get(member)
+  const names = await gazetteNames(db, family.id)
+  // A member, who has an account to pay from, and not someone who only gets post.
+  const asked = (await roomMembers(db, family.id)).find((one) => one.id === member)?.name
   if (!asked || member === user.id || family.closed) {
     throw createError({ statusCode: 400, message: 'Choose someone else in this family.' })
   }

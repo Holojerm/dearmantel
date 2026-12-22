@@ -15,6 +15,7 @@ import type { PrintOrderRow } from '../db/schema'
 import type { PrintStore } from './gazette-proof'
 import { addressKey, findAddress } from './print-addresses'
 import { PrintProviderError, type PrintJobState, type PrintProvider } from './print-provider'
+import { mayPostTo } from './print-refusals'
 
 /** A hand-off that has not finished after this long may be tried again. */
 const SENDING_STALE_MS = 2 * 60 * 1000
@@ -128,7 +129,15 @@ const stateColumns = (state: PrintJobState, now: Date) => ({
 export type PostResult =
   | { status: 'posted' }
   | {
-      status: 'gone' | 'too-old' | 'not-recipient' | 'no-address' | 'already' | 'in-hand' | 'limit'
+      status:
+        | 'gone'
+        | 'too-old'
+        | 'not-recipient'
+        | 'no-address'
+        | 'refused'
+        | 'already'
+        | 'in-hand'
+        | 'limit'
     }
   | { status: 'failed'; retry: boolean }
 
@@ -159,6 +168,7 @@ export async function postProof(
   const to = await findAddress(db, order.recipientId)
   const from = await findAddress(db, userId)
   if (!to || !from) return { status: 'no-address' }
+  if (!(await mayPostTo(db, to))) return { status: 'refused' }
   const pdf = await deps.store.get(order.proofKey)
   if (!pdf) return { status: 'gone' }
 

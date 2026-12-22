@@ -34,7 +34,7 @@ const isDev = process.env.NODE_ENV !== 'production'
 
 const SCHEDULED_TASKS: Record<string, string[]> = {
   '0 4 * * *': ['purge-expired-tokens', 'seo:indexnow', 'mantel-handover', 'gazette-renewal'],
-  '*/15 * * * *': ['release-mail'],
+  '*/15 * * * *': ['release-mail', 'gift-notes'],
 }
 
 /**
