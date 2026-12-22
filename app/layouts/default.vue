@@ -36,7 +36,7 @@ const signingIn = computed(() => route.path.startsWith('/auth/'))
     <!-- Sticky from `sm` up only. On a phone the places are pinned to the
          bottom, and two pinned bars leave too little of a letter on screen.
          Height is NuxtUI's --ui-header-height, which main.css also uses for
-         scroll-padding. -->
+         the scroll-margin on in-page targets. -->
     <header class="top-0 z-40 border-b border-default bg-default sm:sticky">
       <UContainer>
         <div class="flex h-(--ui-header-height) items-center justify-between gap-4">

@@ -131,6 +131,8 @@ Read the row that matches what you are about to touch. Do not load them all.
 | [`.claude/docs/pwa.md`](.claude/docs/pwa.md) | The vendored pwa layer: the service worker, the offline page, what may be cached, Web Push (`sendPush`, VAPID keys), the install prompt | Anything that sends a notification, or a page that behaves differently once installed |
 | [`.claude/docs/email.md`](.claude/docs/email.md) | Resend, the `EMAIL_QUEUE`, retry/dead-letter, notification decisions | Adding or changing any outbound email |
 | [`.claude/docs/seo.md`](.claude/docs/seo.md) | `useSeo()`, `publicPage` meta, structured data | Adding or editing a page |
+| [`.claude/docs/media.md`](.claude/docs/media.md) | `media.json`, `<MediaImage>` and `<MediaVideo>`, location data in photographs, how MP4s answer range requests | Putting a photograph, drawing, screenshot or video on a page |
+| [`.claude/docs/demo.md`](.claude/docs/demo.md) | The vendored demo layer: recording videos and stills of the real product from a spec, `demo publish` | Making or changing a demo video or a product still |
 | [`.claude/docs/brand.md`](.claude/docs/brand.md) | How every icon is generated from one `Logo.vue` | Redesigning the mark or fixing `brand:check` |
 | [`.claude/docs/agent-setup.md`](.claude/docs/agent-setup.md) | MCP servers, skills, slash commands, cloud routines | Configuring tooling |
 | [`.claude/docs/fleet.md`](.claude/docs/fleet.md) | `fleet.json`, `/api/status`, `/api/fleet`, the `ops_events` spool and fleet alerts | Touching the manifest, the status/fleet endpoints, or ops alerting |
@@ -217,6 +219,7 @@ bun run test:a11y     # Playwright browser suites: axe (light + dark), the CSP s
 bun db:generate       # Drizzle migration after a schema change
 bun run layers:pull <name> # Vendor a template layer, recorded in layers.lock.json
 bun run deploy:preview # Build with [env.preview] and deploy the dearmantel-preview Worker
+bun run media:check   # Fail when public/media and media.json disagree, or a file lacks alt text, a source, or carries GPS data
 bun run ci            # Every gate but the browser suites: format, lint, the *:check gates, typecheck, test, build
 bun run ci:fast       # While iterating: cheap gates + typecheck + tests touched since origin/main
 ```

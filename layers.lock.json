@@ -4,22 +4,27 @@
   "layers": {
     "billing": {
       "ref": "c2beb0c248e73ac4757c4120821cdb6f31ace4f8",
-      "sha": "c2beb0c248e73ac4757c4120821cdb6f31ace4f8",
-      "hash": "de0487bf29a945aed23bd0378152c669eea215c203613eec9a88dd50877b5ffd"
+      "sha": "5378bdaf467edea4ca1a3d5abb122ec233eac559",
+      "hash": "38cfd328f930a016258a0cce093ac6f9a4f992086d828f4b3a807b1fb73f6c96"
     },
     "credentials": {
       "ref": "c2beb0c248e73ac4757c4120821cdb6f31ace4f8",
-      "sha": "c2beb0c248e73ac4757c4120821cdb6f31ace4f8",
+      "sha": "5378bdaf467edea4ca1a3d5abb122ec233eac559",
       "hash": "4063cd0ff76b60c07869f64c4bb35a7079b344620473743df46b12c8703c0274"
+    },
+    "demo": {
+      "ref": "main",
+      "sha": "5378bdaf467edea4ca1a3d5abb122ec233eac559",
+      "hash": "2654f07027789d669842e8c84da7640effbda90b99dd39247b5f1ebc071b7950"
     },
     "feedback": {
       "ref": "c2beb0c248e73ac4757c4120821cdb6f31ace4f8",
-      "sha": "c2beb0c248e73ac4757c4120821cdb6f31ace4f8",
-      "hash": "07fa79636a7567d24e6bd970b75ab72af2663f50db88d8fd1ed62fc5c6d535a8"
+      "sha": "5378bdaf467edea4ca1a3d5abb122ec233eac559",
+      "hash": "93bf48715a7c017f31761d56dfd03422502af3e08e4bb4de832bcd2187832cd9"
     },
     "pwa": {
       "ref": "c2beb0c248e73ac4757c4120821cdb6f31ace4f8",
-      "sha": "c2beb0c248e73ac4757c4120821cdb6f31ace4f8",
+      "sha": "5378bdaf467edea4ca1a3d5abb122ec233eac559",
       "hash": "844ee6c17c8be0d1f24f7b4e32f9c9d581f4e0e64acac94773000125b6604772"
     }
   }

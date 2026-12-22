@@ -14,7 +14,7 @@
   "deploy": "github-actions",
   "template": {
     "repo": "Holojerm/nuxt-cf-template",
-    "syncedSha": "c2beb0c248e73ac4757c4120821cdb6f31ace4f8",
+    "syncedSha": "5378bdaf467edea4ca1a3d5abb122ec233eac559",
     "customized": [
       ".github/workflows/deploy.yml",
       "app/components/Account/SignInMethods.vue",
