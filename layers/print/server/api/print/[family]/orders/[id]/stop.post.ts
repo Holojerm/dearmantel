@@ -5,10 +5,12 @@ import { db } from '@nuxthub/db'
 import { z } from 'zod'
 
 import { stopOrder } from '../../../../../utils/print-orders'
-import { requirePoster } from '../../../../../utils/print-runtime'
+import { requirePrinter, requirePrintRoom } from '../../../../../utils/print-runtime'
 
 export default defineEventHandler(async (event) => {
-  const { user, family, provider } = await requirePoster(event)
+  // Their own copy can be stopped whether or not anything is still paid for.
+  const { user, family } = await requirePrintRoom(event)
+  const provider = requirePrinter()
   const id = z.string().uuid().safeParse(getRouterParam(event, 'id'))
   const result = id.success
     ? await stopOrder(db, provider, user.id, family.id, id.data, new Date())

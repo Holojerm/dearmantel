@@ -9,8 +9,8 @@ import { listOrders } from '../../../utils/print-orders'
 import { requirePrintRoom } from '../../../utils/print-runtime'
 
 export default defineEventHandler(async (event): Promise<MayPostView> => {
-  const { user, family, limit } = await requirePrintRoom(event)
   const issue = String(getQuery(event).issue ?? '')
+  const { user, family, limit } = await requirePrintRoom(event, issue)
   const allowed = limit > 0
   return {
     allowed,

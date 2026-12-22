@@ -62,16 +62,17 @@ export async function printFonts(): Promise<Record<string, string>> {
 
 /**
  * A signed-in member of the family in the address, how many households they
- * may post an issue to, and whether they may post without a subscription.
+ * may post an issue to, and whether they may post without a subscription. With
+ * no issue, only what is paid for now counts.
  */
-export async function requirePrintRoom(event: H3Event) {
+export async function requirePrintRoom(event: H3Event, issueId?: string) {
   const { user, family } = await requireRoom(event)
   const open = await postsWithoutPaying(
     db,
     user,
     parseAllowList(useRuntimeConfig().print.allowEmails),
   )
-  const limit = open ? PRINT_HOUSEHOLDS_OPEN : await familyLimit(db, family.id)
+  const limit = open ? PRINT_HOUSEHOLDS_OPEN : await familyLimit(db, family.id, issueId)
   return { user, family, limit, open }
 }
 
@@ -85,8 +86,8 @@ export function requirePrinter(): PrintProvider {
 }
 
 /** The same, refusing anyone who may not post, and any step with no printer set up. */
-export async function requirePoster(event: H3Event) {
-  const { user, family, limit, open } = await requirePrintRoom(event)
+export async function requirePoster(event: H3Event, issueId: string) {
+  const { user, family, limit, open } = await requirePrintRoom(event, issueId)
   if (limit === 0) {
     throw createError({ statusCode: 403, message: 'Posting a gazette is not open to you yet.' })
   }

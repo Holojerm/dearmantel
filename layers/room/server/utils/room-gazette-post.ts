@@ -19,6 +19,7 @@ import {
   count,
   desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -26,6 +27,7 @@ import {
   ne,
   notInArray,
   or,
+  sql,
 } from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
@@ -182,21 +184,43 @@ export async function gazetteRecipients(
 }
 
 /**
- * The members of a family a gazette may be printed and posted to this month:
- * those with a household whose subscription is running, whoever pays.
+ * A subscription a gazette may be posted on: a running one, or, for one month's
+ * issue, one that ran until its paid time was up after that month was over. A
+ * month's gazette is finished once the month is and posted in the next one, so
+ * without this the last month somebody paid for would never come. One that was
+ * refunded or ended early buys nothing (`gazettePaid` says the same).
  */
-export async function runningGazetteRecipients(db: RoomDb, familyId: string): Promise<string[]> {
+function paysFor(issueId?: string) {
+  const running = inArray(entitlements.status, ACTIVE_STATUSES)
+  const [year, month] = (issueId ?? '').split('-').map(Number)
+  if (!year || !month) return running
+  // Bought on the first, it ends on the first, by a clock that is not ours.
+  const monthOver = new Date(Date.UTC(year, month, 1) - DAY_MS)
+  return or(
+    running,
+    and(
+      eq(entitlements.status, 'canceled'),
+      gte(entitlements.currentPeriodEnd, monthOver),
+      sql`${entitlements.currentPeriodEnd} <= ${entitlements.updatedAt} + ${ENDED_GRACE_MS / 1000}`,
+    ),
+  )
+}
+
+/**
+ * The members of a family a gazette may be printed and posted to: those with a
+ * household whose subscription is running, whoever pays, and with `issueId`
+ * those it was paid for when that month ended.
+ */
+export async function runningGazetteRecipients(
+  db: RoomDb,
+  familyId: string,
+  issueId?: string,
+): Promise<string[]> {
   const rows = await db
     .selectDistinct({ forUser: households.forUser })
     .from(households)
     .innerJoin(entitlements, eq(entitlements.billingRef, households.billingRef))
-    .where(
-      and(
-        eq(households.familyId, familyId),
-        isNotNull(households.forUser),
-        inArray(entitlements.status, ACTIVE_STATUSES),
-      ),
-    )
+    .where(and(eq(households.familyId, familyId), isNotNull(households.forUser), paysFor(issueId)))
   return rows.map((row) => row.forUser!)
 }
 
@@ -340,15 +364,19 @@ export async function gazetteFurtherHousehold(
 
 /**
  * How many households of this family have a running subscription, whoever
- * pays: the first and each further one. It is how many households a month's
+ * pays: the first and each further one. With `issueId`, how many that month's
  * gazette may be printed and posted to (layers/print asks).
  */
-export async function familyGazetteHouseholds(db: RoomDb, familyId: string): Promise<number> {
+export async function familyGazetteHouseholds(
+  db: RoomDb,
+  familyId: string,
+  issueId?: string,
+): Promise<number> {
   const [row] = await db
     .select({ total: count() })
     .from(households)
     .innerJoin(entitlements, eq(entitlements.billingRef, households.billingRef))
-    .where(and(eq(households.familyId, familyId), inArray(entitlements.status, ACTIVE_STATUSES)))
+    .where(and(eq(households.familyId, familyId), paysFor(issueId)))
   return row?.total ?? 0
 }
 

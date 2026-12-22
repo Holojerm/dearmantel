@@ -16,13 +16,14 @@ import { addressesTypedBy, addressStates } from './print-addresses'
 export async function postRecipients(
   db: ExtensionDb,
   familyId: string,
+  issueId: string,
   /** True for someone who may post without paying. */
   open: boolean,
   /** Who is posting, to offer them typing the addresses they may (`open` only). */
   posterId?: string,
 ): Promise<PostRecipient[]> {
   const members = await gazettePeople(db, familyId, null)
-  const paid = open ? null : new Set(await runningGazetteRecipients(db, familyId))
+  const paid = open ? null : new Set(await runningGazetteRecipients(db, familyId, issueId))
   const chosen = paid ? members.filter((member) => paid.has(member.id)) : members
   const ids = chosen.map((member) => member.id)
   const states = await addressStates(db, ids)

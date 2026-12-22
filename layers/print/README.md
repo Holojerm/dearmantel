@@ -27,8 +27,8 @@ Who pays for a household is the room's ([`layers/room/README.md`](../room/README
 This month's gazette, as it stands before the month is over (`readRoomGazetteSoFar`), and last
 month's can be posted, nothing older, whoever asks (`gazetteMayBePosted`, checked when the proof
 is made and again at the hand-off; owner, 2026-12-05). It is posted to a member
-(`print-recipients.ts`: those with a running household, or anyone in the family for admins and
-the allow-list), at their address as it is at the hand-off, so a changed address is used for
+(`print-recipients.ts`: those with a running household, or one whose paid time ran out only after
+the issue's month was over; or anyone in the family, for admins and the allow-list), at their address as it is at the hand-off, so a changed address is used for
 the next gazette. One copy of an issue per address and per member: a unique index here and an
 idempotency key at Lob.
 

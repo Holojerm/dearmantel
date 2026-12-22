@@ -6,10 +6,11 @@ import { db } from '@nuxthub/db'
 import { z } from 'zod'
 
 import { findOrder } from '../../../../../utils/print-orders'
-import { requirePoster } from '../../../../../utils/print-runtime'
+import { requirePrintRoom } from '../../../../../utils/print-runtime'
 
+// Their own, so nothing else is asked: whether it may be posted is asked when it is.
 export default defineEventHandler(async (event) => {
-  const { user, family } = await requirePoster(event)
+  const { user, family } = await requirePrintRoom(event)
   const id = z.string().uuid().safeParse(getRouterParam(event, 'id'))
   const order = id.success ? await findOrder(db, user.id, family.id, id.data) : null
   if (!order?.proofKey || order.status !== 'proof') {
