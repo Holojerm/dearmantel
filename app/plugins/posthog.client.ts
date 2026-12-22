@@ -24,6 +24,9 @@ export default defineNuxtPlugin((nuxtApp) => {
   const key = config.public.posthogKey
 
   if (!key) return
+  // Where somebody records their voice, with or without an account, nothing is
+  // measured (layers/stories/README.md).
+  if (window.location.pathname.startsWith('/tell')) return
 
   posthog.init(key, {
     // Same-origin reverse proxy — defeats ad blockers that drop *.posthog.com.

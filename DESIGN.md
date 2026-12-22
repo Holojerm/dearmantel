@@ -101,6 +101,9 @@ Everything else is upkeep and lives in the menu: **Your post** (mail days, hour,
 - **Writing is quiet.** On `/write` and the guest's writing page the phone bar is hidden:
   the page is the paper, and the keyboard needs the room.
 - **The mark goes home:** to the mantel when signed in, to the landing page when not.
+- **Telling is quieter still.** `/tell`, where somebody answers a printed question, may be
+  opened by a person of 85 who has never seen the product. It has no header, places, menu or
+  footer: one thing on a screen, type from `text-2xl`, buttons 96px high and as wide as the page.
 - **The footer is one quiet line** on every page: how it works, legal links, support, feedback. No floating
   buttons: nothing sits on top of what someone is reading.
 - Never let the header wrap to two lines or scroll sideways.

@@ -57,6 +57,8 @@ useSeo({ title: 'Family rooms', description: 'The family rooms you are in.', noi
     </ul>
     <!-- From layers/print: the room does not know how a gazette is posted. -->
     <PrintAllRoomsLink v-if="rooms.length > 1" />
+    <!-- From layers/stories: what someone told is theirs after they leave a family too. -->
+    <StoryToldLink />
 
     <section aria-labelledby="start-heading" class="flex flex-col gap-3">
       <h2 id="start-heading" class="text-xl text-highlighted">
