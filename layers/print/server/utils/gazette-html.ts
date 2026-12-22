@@ -13,6 +13,7 @@ import { roomIssueLabel } from '#layers/room/shared/utils/room-issue'
 import { gazetteColophon } from '../../shared/utils/gazette-copy'
 import { GAZETTE, type GazettePagePlan, type GazettePlan } from '../../shared/utils/gazette-layout'
 import { GAZETTE_ART, GAZETTE_CSS } from './gazette-style'
+import { escapeHtml, fontFaces, inches } from './print-faces'
 
 export interface GazettePhoto {
   id: string
@@ -41,32 +42,6 @@ export interface GazetteContent {
   /** Their name, over the afterword. */
   from?: string | null
 }
-
-const ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-}
-const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => ESCAPES[char]!)
-
-const FACES: [family: string, file: string, weight: number, style: string][] = [
-  ['Instrument Serif', 'instrument-serif-latin-400-normal.woff2', 400, 'normal'],
-  ['Instrument Serif', 'instrument-serif-latin-400-italic.woff2', 400, 'italic'],
-  ['Inter', 'inter-latin-400-normal.woff2', 400, 'normal'],
-  ['Inter', 'inter-latin-600-normal.woff2', 600, 'normal'],
-  ['JetBrains Mono', 'jetbrains-mono-latin-400-normal.woff2', 400, 'normal'],
-]
-export const GAZETTE_FONT_FILES = FACES.map(([, file]) => file)
-
-const fontFaces = (fonts: Record<string, string>) =>
-  FACES.map(
-    ([family, file, weight, style]) =>
-      `@font-face{font-family:'${family}';src:url(data:font/woff2;base64,${fonts[file] ?? ''}) format('woff2');font-weight:${weight};font-style:${style}}`,
-  ).join('\n')
-
-const inches = (value: number) => `${value.toFixed(3)}in`
 
 function figure(photo: GazettePhoto, maxWidth: number, maxHeight: number, lead = false): string {
   const width = Math.min(maxWidth, (maxHeight * photo.width) / photo.height)
@@ -141,7 +116,7 @@ ${lead ? figure(lead, 7.1, plan.leadMaxHeight, true) : ''}`
 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>${family} Gazette, ${label}</title>
-<style>${fontFaces(content.fonts)}
+<style>${fontFaces(content.fonts, ['Instrument Serif', 'Inter', 'JetBrains Mono'])}
 ${GAZETTE_CSS}</style></head><body>
 ${plan.pages.map((page, index) => `<section class="page">${body(page)}${foot(index)}</section>`).join('\n')}
 </body></html>`

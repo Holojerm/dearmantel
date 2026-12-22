@@ -14,7 +14,19 @@
 // (the nightly purge), and at once when the person who pays deletes their
 // account.
 
-import { and, count, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or } from 'drizzle-orm'
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  notInArray,
+  or,
+} from 'drizzle-orm'
 import * as tables from '@nuxthub/db/schema'
 
 import {
@@ -186,6 +198,68 @@ export async function runningGazetteRecipients(db: RoomDb, familyId: string): Pr
       ),
     )
   return rows.map((row) => row.forUser!)
+}
+
+/**
+ * Whether a household has been paid for, as something promised on the strength
+ * of it should read it. `paid`: it is running, or ran until its paid time was
+ * up. `wait`: the payment is late, or Stripe's word has not come. `over`: the
+ * money went back, or it was ended before its time.
+ */
+export type GazettePaid = 'paid' | 'wait' | 'over'
+
+// The clock of the event that ended it and Stripe's own period end differ a little.
+const ENDED_GRACE_MS = 60 * 60 * 1000
+
+export function gazettePaid(
+  subscription: { status: string; currentPeriodEnd: Date | null; updatedAt: Date } | null,
+): GazettePaid {
+  if (!subscription) return 'wait'
+  const { status, currentPeriodEnd, updatedAt } = subscription
+  if (ACTIVE_STATUSES.includes(status)) return 'paid'
+  if (!(BILLING_TERMINAL_STATUSES as readonly string[]).includes(status)) return 'wait'
+  const ranOut =
+    status === 'canceled' &&
+    currentPeriodEnd !== null &&
+    currentPeriodEnd.getTime() <= updatedAt.getTime() + ENDED_GRACE_MS
+  return ranOut ? 'paid' : 'over'
+}
+
+/**
+ * One person's household for a member or someone who only gets post, the latest
+ * if there have been several, and whether it is paid for. With `id`, that
+ * household, whoever pays for it now.
+ */
+export async function gazetteHouseholdFor(
+  db: RoomDb,
+  which: { id: string } | { familyId: string; paidBy: string; forUser: string },
+): Promise<{ id: string; paid: GazettePaid } | null> {
+  const [row] = await db
+    .select({
+      id: households.id,
+      status: entitlements.status,
+      currentPeriodEnd: entitlements.currentPeriodEnd,
+      updatedAt: entitlements.updatedAt,
+    })
+    .from(households)
+    .leftJoin(entitlements, eq(entitlements.billingRef, households.billingRef))
+    .where(
+      'id' in which
+        ? eq(households.id, which.id)
+        : and(
+            eq(households.familyId, which.familyId),
+            eq(households.paidBy, which.paidBy),
+            eq(households.forUser, which.forUser),
+          ),
+    )
+    .orderBy(desc(households.createdAt), desc(households.id))
+    .limit(1)
+  if (!row) return null
+  const { id, status, currentPeriodEnd, updatedAt } = row
+  return {
+    id,
+    paid: gazettePaid(status && updatedAt ? { status, currentPeriodEnd, updatedAt } : null),
+  }
 }
 
 /**

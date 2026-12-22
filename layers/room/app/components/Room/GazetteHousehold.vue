@@ -18,6 +18,8 @@ const props = defineProps<{
   you: string | null
   /** The other people in the family, whom the payer can ask to pay instead. */
   members: { id: string; name: string }[]
+  /** It is for someone with no account, who only gets post. */
+  postOnly?: boolean
 }>()
 const emit = defineEmits<{ changed: [] }>()
 
@@ -27,7 +29,11 @@ const settable = computed(() =>
   props.household.for.id &&
   !mineToo.value &&
   (props.household.typed || !props.household.for.addressState)
-    ? { id: props.household.for.id, name: props.household.for.name }
+    ? {
+        id: props.household.for.id,
+        name: props.household.for.name,
+        postOnly: props.postOnly,
+      }
     : null,
 )
 
@@ -97,6 +103,15 @@ async function setRenewal(renew: boolean) {
       :member="settable"
       :typed="household.typed"
       @saved="emit('changed')"
+    />
+
+    <!-- From layers/print: what moves when they join is an address and post. -->
+    <PrintPostPerson
+      v-if="postOnly && household.for.id"
+      :family-id="familyId"
+      :person="{ id: household.for.id, name: household.for.name }"
+      :members="members"
+      @changed="emit('changed')"
     />
 
     <p v-if="household.state === 'starting'" class="text-toned">

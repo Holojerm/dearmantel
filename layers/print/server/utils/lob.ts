@@ -135,7 +135,11 @@ export function lobProvider(
         address: {
           name: address.name,
           line1: result.primary_line,
-          line2: result.secondary_line || null,
+          // A flat number on a house that has none would make a second address of it.
+          line2:
+            result.deliverability === 'deliverable_unnecessary_unit'
+              ? null
+              : result.secondary_line || null,
           city: parts.city,
           state: parts.state,
           zip: parts.zip_code_plus_4

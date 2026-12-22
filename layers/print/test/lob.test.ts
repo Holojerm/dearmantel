@@ -86,6 +86,24 @@ describe('checking an address', () => {
   })
 })
 
+describe('a flat number on a house that has none', () => {
+  it('is left out, or it would be a second address', async () => {
+    const { provider } = lob('live_abc', () => [
+      200,
+      {
+        deliverability: 'deliverable_unnecessary_unit',
+        primary_line: '2418 N Burling St',
+        secondary_line: 'Apt 2',
+        components: { city: 'Chicago', state: 'IL', zip_code: '60614', zip_code_plus_4: '2603' },
+      },
+    ])
+    expect(await provider.verifyAddress({ ...home, line2: 'Apt 2' })).toMatchObject({
+      status: 'deliverable',
+      address: { line2: null },
+    })
+  })
+})
+
 describe('posting a letter', () => {
   const job = {
     to: home,

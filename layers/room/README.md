@@ -23,8 +23,11 @@ not built).
 Also the one thing this app sells, the gazette by post (`/room/<family>/gazette/post`,
 `room-gazette-post.ts`): a printed gazette posted to a member of the family each month,
 through ordinary Stripe Checkout with Stripe Tax (the vendored `layers/billing`,
-`billing.managedPayments: false`). A household is a member with an account (owner, 2026-12-05),
-posted to at their own saved address in `layers/print`. Checkout asks for no shipping address,
+`billing.managedPayments: false`). A household is a member at their own saved address in
+`layers/print`, or someone with no account whom a member added by name (`room-post-people.ts`,
+`room_post_people`): they get post and are in nothing else of the family's, are never listed as
+a member, and go after `POST_PERSON_UNPAID_DAYS` when nobody has paid. `gazettePeople` and
+`gazetteNames` read both kinds; anything about being in the family reads members only. Checkout asks for no shipping address,
 so the payer is never shown the member's there, and Stripe Tax works from the payer's billing
 address. One person pays for a household and a member never pays; one household per member per
 family. `room_gazette_households` holds who pays, for which family and for whom (`for_user`),

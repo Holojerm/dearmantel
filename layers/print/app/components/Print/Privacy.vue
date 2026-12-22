@@ -2,6 +2,7 @@
 // The part of the privacy page that is about gazettes on paper: the one time
 // something from a family room, and a postal address, goes to another company.
 // Keep it true when print-extensions.ts or the printer changes.
+import { GIFT_SETTLED_DAYS, GIFT_UNPAID_DAYS } from '../../../shared/utils/gift-types'
 </script>
 
 <template>
@@ -35,6 +36,26 @@
       a code made from the address so the same issue is not posted there twice. The address cannot
       be read back from the code. The record holds no photo, caption or address, and it stays,
       without your name, if you delete your account.
+    </p>
+    <p>
+      <strong class="text-highlighted">Someone who has no account.</strong> You can have the gazette
+      posted to someone who is not on Dear Mantel. We keep the name you give them and the address
+      you type, and use both for that and nothing else. You and whoever pays for it see the address;
+      the rest of the family sees the name and the state. If nobody pays, both are deleted within
+      days, and otherwise when the gazette by post has ended and its record is deleted. Tell them
+      you gave us their address. If they would rather have no post from us, they can write to us,
+      and nothing more goes to that address from anyone: we keep a code made from it, not the
+      address.
+    </p>
+    <p>
+      <strong class="text-highlighted">A note ahead of the gazette.</strong> When you give someone
+      the gazette you can have a note of your own printed and posted first. It is not one of your
+      letters and it is not encrypted: we could read it, Cloudflare lays out its pages, and Lob
+      prints it and gets both addresses. Nobody else in your family sees it here. Your words and the
+      pages are deleted when the printer takes the note, {{ GIFT_UNPAID_DAYS }} days after you last
+      touched it if the gazette is not paid for, and {{ GIFT_SETTLED_DAYS }} days after you stop it
+      if it is. One you have paid for and never said yes to is kept until you do, or until the
+      gazette has ended.
     </p>
   </section>
 </template>

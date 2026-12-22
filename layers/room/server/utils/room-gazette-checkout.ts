@@ -12,6 +12,7 @@ import type { CompletedCheckout } from '#layers/billing/server/utils/checkout-co
 
 import { roomFamily, type RoomDb } from './room-families'
 import { recordGazetteHousehold } from './room-gazette-post'
+import { whoIsNow } from './room-post-people'
 import { scheduleGazetteTakeover, type GazetteTakeoverDeps } from './room-gazette-takeover'
 
 /** The session metadata key that names the family a gazette checkout is for. */
@@ -72,7 +73,8 @@ export async function gazetteCheckoutCompleted(
     paidBy: checkout.userId,
     // A checkout begun before households were members names nobody: it was
     // the payer's own.
-    forUser: checkout.metadata[GAZETTE_FOR_KEY] || checkout.userId,
+    // Someone who only got post may have joined while Stripe's page was open.
+    forUser: await whoIsNow(db, checkout.metadata[GAZETTE_FOR_KEY] || checkout.userId),
     billingRef: checkout.subscriptionId,
     plan: plan === 'monthly' || plan === 'yearly' ? plan : null,
     priceId: checkout.metadata[GAZETTE_PRICE_KEY] || null,

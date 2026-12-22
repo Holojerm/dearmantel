@@ -49,6 +49,8 @@ Most rows trace to the teardown: referrals, the MCP worker, the blog and the tem
 | `server/tasks/lifecycle-email.ts` | Comment only: no billing step (`pass_expiring`) in the lifecycle sequence. |
 | `server/tasks/purge-expired-tokens.ts` | Description only: no MCP connect codes or billing event ids to purge. |
 | `server/utils/account.ts` | Deletion and export without MCP connect codes or referral codes. |
+| `server/utils/audit.ts` | Two more actions, `print.post_refused` and `print.post_allowed`: an admin stopped post to an address, or allowed it again. |
+| `server/utils/log.ts`, `server/utils/ops.ts`, `server/plugins/error-logger.ts` | A failed query's values are left out of every log line, ops row and PostHog exception (`withoutParams`): Drizzle puts them in the error's message, and here they are somebody's words or street. Worth sending to the template. |
 | `server/utils/auth-providers.ts` | No provider list: one sign-in method. |
 | `server/utils/auth.ts` | No OAuth callback to finish, so `completeOAuthSignIn` and its redirect helpers (`popRedirectTarget`, `redirectToLoginError`, `REDIRECT_COOKIE`) are deleted; `establishSession` stays for the credentials layer. |
 | `server/utils/blog-routes.ts` | No blog. |

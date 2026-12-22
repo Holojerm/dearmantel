@@ -1,6 +1,7 @@
 // Where the room learns about people's postal addresses without holding them.
 // Each person has one saved address, kept by layers/print, which registers
-// here from its plugin. The room asks three things: the state each person's
+// here from its plugin. The room asks four things: whether two people share an
+// address, answered yes or no; the state each person's
 // address is in, which anyone in the family may be told; a person's own
 // address, for that person; and the addresses a payer may still set, for that
 // payer, until the member saves one themself (owner, 2026-12-19). Nothing else
@@ -23,6 +24,12 @@ export interface GazetteAddressBook {
     db: RoomDb,
     payer: { familyId: string; userId: string },
   ): Promise<Map<string, TypedGazetteAddress>>
+  /** True when this person's address is also that of one of the others. */
+  shared(db: RoomDb, familyId: string, userId: string, others: string[]): Promise<boolean>
+  /** False when the people at this person's address asked for no more post. */
+  mayPost(db: RoomDb, userId: string): Promise<boolean>
+  /** True when `userId` typed this person's address, or it is their own: they know the street. */
+  knownTo(db: RoomDb, personId: string, userId: string): Promise<boolean>
 }
 
 let book: GazetteAddressBook | null = null
@@ -43,6 +50,28 @@ export const typedGazetteAddresses = (
   payer: { familyId: string; userId: string },
 ): Promise<Map<string, TypedGazetteAddress>> =>
   book ? book.typed(db, payer) : Promise.resolve(new Map())
+
+/**
+ * True when the gazette already goes to this person's address, for someone else
+ * in the family. It says nothing of whose it is.
+ */
+export const gazetteAddressTaken = (
+  db: RoomDb,
+  familyId: string,
+  userId: string,
+  getting: string[],
+): Promise<boolean> =>
+  book && getting.length ? book.shared(db, familyId, userId, getting) : Promise.resolve(false)
+
+/** With nothing registered there is no address, which is refused before this is asked. */
+export const mayPostGazetteTo = (db: RoomDb, userId: string): Promise<boolean> =>
+  book ? book.mayPost(db, userId) : Promise.resolve(false)
+
+export const gazetteAddressKnownTo = (
+  db: RoomDb,
+  personId: string,
+  userId: string,
+): Promise<boolean> => (book ? book.knownTo(db, personId, userId) : Promise.resolve(false))
 
 /** Who a household is for when that person has left the family or Dear Mantel. */
 export const GAZETTE_LEFT = 'Someone no longer in the family'

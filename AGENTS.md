@@ -71,6 +71,8 @@ These hold for every kind of mantel. The other kinds add more:
   after a consent step that names the print partner. The server never writes it to storage,
   logs or a queue in readable form: a print file is staged as ciphertext under a one-time key
   the server does not store. Print providers sit behind the `PrintProvider` interface.
+  A gift note (`layers/print/README.md` › The gift note) is not a letter and not encrypted, and
+  every page that touches it says so.
 - A screen or any other integration reads at most one boolean per person ("something on your
   mantel"), never content, senders, counts or which mantel. It is off until that person turns
   it on for themself. It goes up at their release and down at their local midnight, and it
@@ -94,7 +96,7 @@ it**: each holds that layer's rules, word for word, and the files that enforce t
 | `layers/letters` ([README](layers/letters/README.md)) | Invites, correspondences, letters, the mantel page, writing desk, stationery, photos, families, letters to kept mantels, news of a child, guest letters, the export |
 | `layers/keys` ([README](layers/keys/README.md)) | Account and mantel keys, wrapping, recovery codes, browser crypto, custody, handover, closing and re-keying a kept mantel |
 | `layers/room` ([README](layers/room/README.md)) | The family room (album, check-ins, map, gazette and almanac; not encrypted) and the gazette by post, the one thing sold |
-| `layers/print` ([README](layers/print/README.md)) | The gazette on paper: `PrintProvider`, Lob, addresses, proofs, orders |
+| `layers/print` ([README](layers/print/README.md)) | The gazette on paper: `PrintProvider`, Lob, addresses, proofs, orders, gift notes |
 | `layers/how` ([README](layers/how/README.md)) | The public explainer pages under `/how`: words and drawings only |
 | `layers/credentials`, `layers/feedback`, `layers/pwa`, `layers/billing` | Vendored from the template (`bun run layers:pull`), pinned in `layers.lock.json`; `bun run layers:check` fails on a local edit |
 
@@ -112,6 +114,7 @@ it**: each holds that layer's rules, word for word, and the files that enforce t
 - Letter text is parsed with `parseLetterDoc` and drawn by `LetterRichText`: never `v-html`.
 - Mail days change only through `changeMailSettings`: never write `mailDays` directly.
 - Another layer asks for something at sign-up only through `registerWelcomeField`.
+- Nothing is posted to an address without `mayPostTo` (`layers/print/server/utils/print-refusals.ts`).
 - News readers are listed only by `listNewsReaders`, keeper-gated.
 - Display names go into email to strangers: `displayNameSchema` is never loosened.
 - Sign-in is password and passkeys only (`layers/credentials`; `.claude/docs/credentials.md`).
