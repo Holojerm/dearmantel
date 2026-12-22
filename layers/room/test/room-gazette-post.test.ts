@@ -32,6 +32,7 @@ import {
 } from '../server/utils/room-gazette-checkout'
 import { clearGazettePlansForTest, gazettePlans } from '../server/utils/room-gazette-plans'
 import {
+  familyGazetteHouseholds,
   gazetteHouseholdsPaidBy,
   gazetteRecipients,
   purgeGazetteHouseholds,
@@ -124,6 +125,27 @@ describe('keeping a household', () => {
     expect((await gazetteRecipients(db, LEES)).toSorted()).toEqual(['bob', 'rose'])
     expect(await runningGazetteRecipients(db, LEES)).toEqual(['bob'])
     expect(await runningGazetteRecipients(db, STONES)).toEqual(['ann'])
+  })
+
+  // A month's gazette is posted in the next month, by when it may have run out.
+  it.each([
+    ['ran out in the month after', 'canceled', '2027-04-10', '2027-04-10', true],
+    ['ran out as the month did', 'canceled', '2027-04-01', '2027-04-01', true],
+    ['ran out in the middle of the month', 'canceled', '2027-03-20', '2027-03-20', false],
+    ['was refunded or ended early', 'canceled', '2027-04-10', '2027-03-25', false],
+    ['never paid', 'unpaid', '2027-04-10', '2027-04-10', false],
+    ['still runs', 'active', '2027-05-10', '2027-04-10', true],
+  ])('is posted March, or not, when it %s', async (_, status, end, changed, posted) => {
+    await household('sub_1')
+    await subscription('sub_1', status, {
+      currentPeriodEnd: new Date(end),
+      updatedAt: new Date(changed),
+    })
+    expect(await runningGazetteRecipients(db, LEES, '2027-03')).toEqual(posted ? ['rose'] : [])
+    expect(await familyGazetteHouseholds(db, LEES, '2027-03')).toBe(posted ? 1 : 0)
+    // April was not paid for, whatever March was, unless it still runs.
+    expect(await familyGazetteHouseholds(db, LEES, '2027-04')).toBe(status === 'active' ? 1 : 0)
+    expect(await familyGazetteHouseholds(db, LEES)).toBe(status === 'active' ? 1 : 0)
   })
 })
 

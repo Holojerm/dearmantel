@@ -42,16 +42,17 @@ export async function postsWithoutPaying(
   return row?.role === 'admin'
 }
 
-/** A family's own allowance: the households it pays for. */
-export const familyLimit = (db: ExtensionDb, familyId: string) =>
-  familyGazetteHouseholds(db, familyId)
+/** A family's own allowance: the households it pays for, or paid that month's issue for. */
+export const familyLimit = (db: ExtensionDb, familyId: string, issueId?: string) =>
+  familyGazetteHouseholds(db, familyId, issueId)
 
 export async function gazetteHouseholdsAllowed(
   db: ExtensionDb,
   user: { id: string; email?: string | null },
   familyId: string,
   allowEmails: string[],
+  issueId?: string,
 ): Promise<number> {
   if (await postsWithoutPaying(db, user, allowEmails)) return PRINT_HOUSEHOLDS_OPEN
-  return familyLimit(db, familyId)
+  return familyLimit(db, familyId, issueId)
 }

@@ -4,9 +4,9 @@
 import { db } from '@nuxthub/db'
 import { z } from 'zod'
 
-import { postProof } from '../../../../../utils/print-orders'
+import { findOrder, postProof } from '../../../../../utils/print-orders'
 import { postRecipients } from '../../../../../utils/print-recipients'
-import { printStore, requirePoster } from '../../../../../utils/print-runtime'
+import { printStore, requirePoster, requirePrintRoom } from '../../../../../utils/print-runtime'
 
 const REFUSALS = {
   gone: [404, 'That proof is gone. Make it again.'],
@@ -20,7 +20,12 @@ const REFUSALS = {
 } as const
 
 export default defineEventHandler(async (event) => {
-  const { user, family, provider, limit, open } = await requirePoster(event)
+  const id = z.string().uuid().safeParse(getRouterParam(event, 'id'))
+  const room = await requirePrintRoom(event)
+  const order = id.success ? await findOrder(db, room.user.id, room.family.id, id.data) : null
+  const issueId = order?.issueId ?? ''
+  // What may be posted goes by the month the proof is of.
+  const { user, family, provider, limit, open } = await requirePoster(event, issueId)
   await rateLimit(event, {
     name: 'print-post',
     // Every household of two large rooms in one go; the family's own allowance still binds.
@@ -28,19 +33,18 @@ export default defineEventHandler(async (event) => {
     windowSeconds: 3600,
     identifier: user.id,
   })
-  const id = z.string().uuid().safeParse(getRouterParam(event, 'id'))
-  const result = id.success
+  const result = order
     ? await postProof(
         db,
         {
           provider,
           store: printStore,
           limit,
-          recipients: (await postRecipients(db, family.id, open)).map((one) => one.id),
+          recipients: (await postRecipients(db, family.id, issueId, open)).map((one) => one.id),
         },
         user.id,
         family.id,
-        id.data,
+        order.id,
         new Date(),
       )
     : ({ status: 'gone' } as const)

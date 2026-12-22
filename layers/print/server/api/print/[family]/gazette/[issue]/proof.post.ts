@@ -29,7 +29,8 @@ const REFUSALS = {
 } as const
 
 export default defineEventHandler(async (event) => {
-  const { user, family, limit, open } = await requirePoster(event)
+  const issueId = getRouterParam(event, 'issue') ?? ''
+  const { user, family, limit, open } = await requirePoster(event, issueId)
   // Each proof is a real browser printing a page, and each household has its
   // own: enough for every household once (PRINT_HOUSEHOLDS_OPEN) and again.
   await rateLimit(event, {
@@ -40,7 +41,7 @@ export default defineEventHandler(async (event) => {
   })
   const request = await readValidatedBody(event, proofRequestSchema.parse)
   const now = new Date()
-  const issue = await readRoomGazetteSoFar(db, family, getRouterParam(event, 'issue') ?? '', now)
+  const issue = await readRoomGazetteSoFar(db, family, issueId, now)
   if (!issue) {
     throw createError({ statusCode: 404, message: 'There is no gazette for that month.' })
   }
@@ -58,7 +59,10 @@ export default defineEventHandler(async (event) => {
       user.id,
       issue,
       request,
-      { limit, recipients: (await postRecipients(db, family.id, open)).map((one) => one.id) },
+      {
+        limit,
+        recipients: (await postRecipients(db, family.id, issue.id, open)).map((one) => one.id),
+      },
       now,
     )
     if (result.status !== 'made') {

@@ -24,10 +24,11 @@ import { postRecipients } from '../../../../../utils/print-recipients'
 import { printProvider, requirePrintRoom } from '../../../../../utils/print-runtime'
 
 export default defineEventHandler(async (event): Promise<GazettePostView> => {
-  const { user, family, limit, open } = await requirePrintRoom(event)
+  const issueId = getRouterParam(event, 'issue') ?? ''
+  const { user, family, limit, open } = await requirePrintRoom(event, issueId)
   const allowed = limit > 0
   const now = new Date()
-  const issue = await readRoomGazetteSoFar(db, family, getRouterParam(event, 'issue') ?? '', now)
+  const issue = await readRoomGazetteSoFar(db, family, issueId, now)
   if (!issue) {
     throw createError({ statusCode: 404, message: 'There is no gazette for that month.' })
   }
@@ -59,7 +60,7 @@ export default defineEventHandler(async (event): Promise<GazettePostView> => {
     posted: await householdsPosted(db, family.id, issue.id),
     postedTo: await recipientsPosted(db, family.id, issue.id),
     mode,
-    recipients: await postRecipients(db, family.id, open, user.id),
+    recipients: await postRecipients(db, family.id, issue.id, open, user.id),
     myAddress: mine ? addressView(mine) : null,
     orders: await listOrders(db, user.id, family.id, issue.id, names),
   }
