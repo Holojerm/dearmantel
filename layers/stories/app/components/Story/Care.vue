@@ -37,8 +37,6 @@ const subjects = STORY_SUBJECTS.map((value) => ({ value, label: SUBJECT_LABELS[v
       />
       <p class="text-sm text-muted">
         A question about one you allow is offered to the family. We never put it in by ourselves.
-        Only you see what is ticked here, though the others could tell from which questions they are
-        offered.
       </p>
     </div>
     <UCheckbox

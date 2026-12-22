@@ -162,7 +162,7 @@ export async function standInPrinter(
           now(),
         ],
       )
-      return { json: { orderId, pageCount: 2, leftOut: [] } }
+      return { json: { orderId, pageCount: 2, leftOut: [], asks: [] } }
     }),
   )
 

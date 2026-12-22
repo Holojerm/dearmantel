@@ -92,8 +92,18 @@ useSeo({ title: 'The questions', description: 'What a family asks, and when.', n
         </ULink>
         <h1 class="text-3xl text-highlighted">The questions</h1>
         <p class="font-serif text-lg text-toned">
-          One is printed with each month's gazette. Anyone in the family can change what is still to
-          come, or ask one of their own.
+          One is printed at the end of each month's gazette when it is posted to
+          {{ page.book.name }}. Anyone in the family can change what is still to come, or ask one of
+          their own.
+        </p>
+        <p v-if="!page.posted" class="text-muted">
+          Nobody has it posted to {{ page.book.name }} yet, so nothing is printed. You can still ask
+          when you are together, or
+          <ULink
+            :to="`/room/${page.family.id}/gazette/post`"
+            class="text-primary underline underline-offset-2"
+            >have the gazette posted to them</ULink
+          >.
         </p>
       </header>
       <FailureAlert v-if="!choosing" :message="failure" />

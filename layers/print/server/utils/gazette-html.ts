@@ -13,6 +13,7 @@ import { roomIssueLabel } from '#layers/room/shared/utils/room-issue'
 import { gazetteColophon } from '../../shared/utils/gazette-copy'
 import { GAZETTE, type GazettePagePlan, type GazettePlan } from '../../shared/utils/gazette-layout'
 import { GAZETTE_ART, GAZETTE_CSS } from './gazette-style'
+import type { GazetteSheet } from './gazette-sheets'
 import { escapeHtml, fontFaces, inches } from './print-faces'
 
 export interface GazettePhoto {
@@ -41,6 +42,8 @@ export interface GazetteContent {
   afterword?: string
   /** Their name, over the afterword. */
   from?: string | null
+  /** Leaves after the last page, each front and back (gazette-sheets.ts). */
+  sheets?: Pick<GazetteSheet, 'css' | 'pages'>[]
 }
 
 function figure(photo: GazettePhoto, maxWidth: number, maxHeight: number, lead = false): string {
@@ -114,10 +117,15 @@ ${lead ? figure(lead, 7.1, plan.leadMaxHeight, true) : ''}`
       page.closing ? closing() : '',
     ].join('\n')
 
+  const sheets = content.sheets ?? []
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>${family} Gazette, ${label}</title>
 <style>${fontFaces(content.fonts, ['Instrument Serif', 'Inter', 'JetBrains Mono'])}
-${GAZETTE_CSS}</style></head><body>
+${GAZETTE_CSS}${[...new Set(sheets.map((sheet) => sheet.css))].join('\n')}</style></head><body>
 ${plan.pages.map((page, index) => `<section class="page">${body(page)}${foot(index)}</section>`).join('\n')}
+${sheets
+  .flatMap((sheet) => sheet.pages)
+  .map((page) => `<section class="page">${page}</section>`)
+  .join('\n')}
 </body></html>`
 }

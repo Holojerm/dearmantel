@@ -183,4 +183,6 @@ export interface ProofView {
   pageCount: number
   /** Photos that did not fit in the pages allowed. */
   leftOut: string[]
+  /** Who is asked a question on a sheet of their own at the end. */
+  asks: string[]
 }

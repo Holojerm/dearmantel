@@ -13,7 +13,7 @@ import { checkRateLimit, d1RateLimitStore } from '#server/utils/rate-limit'
 import { readStoryCode } from '../../shared/utils/story-code'
 import type { TellQuestion, ToldView } from '../../shared/utils/story-types'
 import type { StoryAnswerRow, StoryBookRow, StoryQuestionRow } from '../db/schema'
-import { ensureTellKey, requireOpen, tellFamily } from './story-access'
+import { ensureTellKey, tellFamily } from './story-access'
 import { partsOf } from './story-answers'
 import { bookByCode } from './story-books'
 
@@ -42,7 +42,6 @@ export async function bookOfCode(typed: string): Promise<StoryBookRow | null> {
 
 /** Someone with the page in their hand. The code is asked again for everything it opens. */
 export async function requireTellCode(event: H3Event, typed: string) {
-  requireOpen(event)
   await rateLimit(event, { name: 'tell-code', limit: 60, windowSeconds: 600 })
   const book = await bookOfCode(typed)
   const family = book && (await tellFamily(book.familyId))

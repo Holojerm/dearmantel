@@ -87,8 +87,9 @@ useSeo({
           />
           <StoryCare v-model="care" :name="called" />
           <p class="text-sm text-muted">
-            Only you see what you choose here. {{ called }} can read it in the copy of their own
-            data, if they have an account.
+            Only you see what you choose here, though the others might guess from which questions
+            they can pick. {{ called }} can read it in the copy of their own data, if they have an
+            account.
           </p>
           <FailureAlert :message="failure" />
           <UButton type="submit" size="lg" class="self-start" :loading="busy">

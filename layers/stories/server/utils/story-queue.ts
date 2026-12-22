@@ -184,13 +184,16 @@ export async function questionFor(
   return book.asking ? (rows.find(toCome) ?? null) : null
 }
 
-/** It is with the printer: from here on it is that month's, and is not changed. */
+/**
+ * It is with the printer: from here on it is that month's, and is not changed.
+ * True when it became so now, and was not already.
+ */
 export async function markPrinted(
   db: ExtensionDb,
   questionId: string,
   issueId: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const marked = await db
     .update(storyQuestions)
     .set({ printedIn: issueId })
     .where(
@@ -201,6 +204,8 @@ export async function markPrinted(
         sql`not exists (select 1 from story_questions as other where other.book_id = ${storyQuestions.bookId} and other.printed_in = ${issueId})`,
       ),
     )
+    .returning({ id: storyQuestions.id })
+  return marked.length > 0
 }
 
 /**
