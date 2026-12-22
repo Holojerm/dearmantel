@@ -128,7 +128,12 @@ test('a gazette given to someone with no account, with a note ahead of it', asyn
   await expect(
     bob.getByRole('region', { name: 'Your address' }).getByText(CHICAGO.line1),
   ).toBeVisible()
-  expect(read('SELECT id FROM room_post_people WHERE family_id = ?', [familyId])).toEqual([])
+  // Kept a week to say who Nana became, for a payment on its way.
+  expect(
+    read('SELECT joined_as FROM room_post_people WHERE family_id = ? AND joined_at IS NOT NULL', [
+      familyId,
+    ]),
+  ).toEqual([{ joined_as: bobs.user.id }])
 
   await close()
 })
