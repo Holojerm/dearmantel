@@ -14,7 +14,11 @@ import * as tables from '@nuxthub/db/schema'
 
 import { roomMembers } from '#layers/room/server/utils/room-families'
 import { gazetteRecipients } from '#layers/room/server/utils/room-gazette-post'
-import { findPostPerson, mayChangePostPerson } from '#layers/room/server/utils/room-post-people'
+import {
+  findPostPerson,
+  mayChangePostPerson,
+  notNeeded,
+} from '#layers/room/server/utils/room-post-people'
 import type { ExtensionDb } from '#server/utils/extensions'
 
 import type { PrintStore } from './gazette-proof'
@@ -28,8 +32,13 @@ const {
   roomPostPeople: people,
 } = tables
 
-/** What another layer keeps under a person's id, moved in the same batch. */
-type Mover = (db: ExtensionDb, from: string, to: string) => BatchItem<'sqlite'>[]
+/** What another layer keeps under a person's id. */
+interface Mover {
+  /** What it has for them, to finish "It also makes yours …". Null for nothing. */
+  holds(db: ExtensionDb, id: string): Promise<string | null>
+  /** Moved in the same batch as the rest. */
+  move(db: ExtensionDb, from: string, to: string): BatchItem<'sqlite'>[]
+}
 const movers: Mover[] = []
 export const registerPostPersonMover = (mover: Mover): void => {
   movers.push(mover)
@@ -75,6 +84,8 @@ export interface JoinQuestion {
   /** The member who says so, by the name they chose; null when they have gone. */
   askedBy: string | null
   addressState: string | null
+  /** What else a yes hands over, in words. */
+  also: string[]
 }
 
 /** What this member is asked: whether they are someone the gazette is posted to. */
@@ -95,12 +106,18 @@ export async function joinQuestions(
     db,
     rows.map((row) => row.id),
   )
-  return rows.map((row) => ({
-    personId: row.id,
-    name: row.name,
-    askedBy: (row.addedBy && names.get(row.addedBy)) || null,
-    addressState: states.get(row.id) ?? null,
-  }))
+  return Promise.all(
+    rows.map(async (row) => {
+      const also = await Promise.all(movers.map((mover) => mover.holds(db, row.id)))
+      return {
+        personId: row.id,
+        name: row.name,
+        askedBy: (row.addedBy && names.get(row.addedBy)) || null,
+        addressState: states.get(row.id) ?? null,
+        also: also.filter((one) => one !== null),
+      }
+    }),
+  )
 }
 
 export type AnswerJoinResult = 'joined' | 'declined' | 'gone' | 'has-gazette'
@@ -146,12 +163,16 @@ export async function answerJoin(
           .update(printAddresses)
           .set({ userId: memberId })
           .where(eq(printAddresses.userId, personId)),
-    ...movers.flatMap((mover) => mover(db, personId, memberId)),
+    ...movers.flatMap((mover) => mover.move(db, personId, memberId)),
   ])
   return 'joined'
 }
 
-/** Take away someone who only gets post, whose gazette nobody pays for. */
+/**
+ * Take away someone who only gets post, whose gazette nobody pays for. When
+ * another feature keeps something of theirs, a family's stories, their name
+ * stays with it and only the address and the notes go.
+ */
 export async function removePostPerson(
   db: ExtensionDb,
   store: Pick<PrintStore, 'remove'>,
@@ -167,7 +188,8 @@ export async function removePostPerson(
     db.delete(giftNotes).where(open),
     db.update(giftNotes).set({ recipientId: null }).where(eq(giftNotes.recipientId, personId)),
     db.delete(printAddresses).where(eq(printAddresses.userId, personId)),
-    db.delete(people).where(eq(people.id, personId)),
+    // After the notes, which are one of the things a person is kept for.
+    db.delete(people).where(and(eq(people.id, personId), notNeeded(db))),
   ])
   await store.remove(pages.flatMap((page) => (page.key ? [page.key] : [])))
 }

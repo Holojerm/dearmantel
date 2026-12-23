@@ -310,7 +310,9 @@ describe('joining the family', () => {
     expect(await ask('ann', 'stranger')).toBe('not-member')
     expect(await ask('ann', 'rose')).toBe('asked')
     const asked = await joinQuestions(db, LEES, 'rose')
-    expect(asked).toEqual([{ personId: 'nana', name: 'Nana', askedBy: 'Ann', addressState: 'IL' }])
+    expect(asked).toEqual([
+      { personId: 'nana', name: 'Nana', askedBy: 'Ann', addressState: 'IL', also: [] },
+    ])
     expect(await joinQuestions(db, LEES, 'bob')).toEqual([])
     expect(await answer('bob')).toBe('gone')
     expect(await db.select().from(roomGazetteHouseholds)).toMatchObject([{ forUser: 'nana' }])
@@ -336,13 +338,18 @@ describe('joining the family', () => {
       status: 'posted',
       provider: 'lob',
     } as typeof printOrders.$inferInsert)
-    registerPostPersonMover((the, from, to) => [
-      the
-        .update(users)
-        .set({ name: `${from} is ${to}` })
-        .where(eq(users.id, to)),
-    ])
+    registerPostPersonMover({
+      holds: async (_the, id) => (id === 'nana' ? 'the things she said' : null),
+      move: (the, from, to) => [
+        the
+          .update(users)
+          .set({ name: `${from} is ${to}` })
+          .where(eq(users.id, to)),
+      ],
+    })
     await ask('ann', 'rose')
+    // Asked with everything a yes would hand over in front of her.
+    expect(await joinQuestions(db, LEES, 'rose')).toMatchObject([{ also: ['the things she said'] }])
     expect(await answer('rose')).toBe('joined')
     expect(await db.select().from(roomGazetteHouseholds)).toMatchObject([{ forUser: 'rose' }])
     expect(await db.select().from(printOrders)).toMatchObject([{ recipientId: 'rose' }])

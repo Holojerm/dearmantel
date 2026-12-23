@@ -59,7 +59,7 @@ export const giftNotePaidFor = (db: ExtensionDb) =>
       ),
   )
 
-const deletedAccounts = (db: ExtensionDb) =>
+export const deletedAccounts = (db: ExtensionDb) =>
   db.select({ id: users.id }).from(users).where(like(users.email, 'deleted-%@deleted.invalid'))
 
 export async function purgeGiftNotes(

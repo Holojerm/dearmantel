@@ -21,7 +21,8 @@ Most rows trace to the teardown: referrals, the MCP worker, the blog and the tem
 | `app/pages/login.vue` | Sign-in is the credentials layer's `/auth/sign-in`. |
 | `app/pages/privacy.vue` | Dear Mantel's privacy policy: encrypted letters, the family room, and Stripe and Lob only for whoever pays for or posts a gazette. |
 | `app/pages/terms.vue` | Dear Mantel's terms, with its own content section. The template's Payment and Cancellation sections went with billing and have not come back, so the terms do not yet cover the gazette by post. |
-| `app/plugins/attribution.client.ts` | No referral codes, so the first-touch exception for them is gone. |
+| `app/plugins/attribution.client.ts` | No referral codes, so the first-touch exception for them is gone. Nothing is recorded on `/tell`, where somebody answers a printed question. |
+| `app/plugins/posthog.client.ts` | Not started on `/tell`: nothing is measured where somebody records their voice (`layers/stories/README.md`). |
 | `app/utils/admin.ts` | No plan badge: an account has no plan. |
 | `app/utils/changelog.ts` | Template changelog entries about billing removed. |
 | `app/utils/faq.ts` | The billing layer's `/pricing`, which reads it, is removed from this app's routes; the gazette by post is sold from the family room. |

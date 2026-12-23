@@ -30,6 +30,7 @@
       "app/pages/privacy.vue",
       "app/pages/terms.vue",
       "app/plugins/attribution.client.ts",
+      "app/plugins/posthog.client.ts",
       "app/utils/admin.ts",
       "app/utils/changelog.ts",
       "app/utils/faq.ts",

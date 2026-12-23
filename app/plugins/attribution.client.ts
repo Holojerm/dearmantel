@@ -28,6 +28,8 @@ import {
 } from '#shared/utils/attribution'
 
 export default defineNuxtPlugin(() => {
+  // Somebody answering a printed question is not a visitor to be counted.
+  if (window.location.pathname.startsWith('/tell')) return
   const cookie = useCookie<string | null>(ATTRIBUTION_COOKIE, {
     maxAge: ATTRIBUTION_MAX_AGE_SECONDS,
     path: '/',
