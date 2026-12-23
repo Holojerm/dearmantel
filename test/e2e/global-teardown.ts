@@ -14,7 +14,10 @@
 // A layer that writes rows keyed to users (billing: entitlements) deletes them
 // from its own test/e2e/global-teardown.ts, which playwright.config.ts runs
 // BEFORE this one (test/e2e/layers.ts). This file therefore knows no layer's
-// tables and keeps working in an app that has none of them.
+// tables and keeps working in an app that has none of them. Core's own two are
+// deleted here: sign-up claims a `lifecycle_sends` row for the welcome email and
+// gives it back when no mail goes out, so one is left behind only when giving it
+// back fails, and that one row would fail the whole run on its foreign key.
 //
 // ── Why node:sqlite, not bun:sqlite ──────────────────────────────────────
 // globalTeardown runs inside Playwright's own process, which is Node, not
@@ -48,6 +51,9 @@ const here = dirname(fileURLToPath(import.meta.url))
 // one-level-up resolution from scripts/ (see DB_PATH there).
 const DB_PATH = resolve(here, '../../.data/db/sqlite.db')
 
+/** Core tables whose rows point at a user and are not deleted with them. */
+const USER_ROWS = ['lifecycle_sends', 'notification_preferences']
+
 export default function globalTeardown(): void {
   if (!existsSync(DB_PATH)) return
 
@@ -58,11 +64,15 @@ export default function globalTeardown(): void {
     }[]
     if (rows.length === 0) return
 
+    const deleteRows = USER_ROWS.map((table) =>
+      db.prepare(`DELETE FROM ${table} WHERE user_id = ?`),
+    )
     const deleteUser = db.prepare('DELETE FROM users WHERE id = ?')
 
     db.exec('BEGIN')
     try {
       for (const { id } of rows) {
+        for (const statement of deleteRows) statement.run(id)
         deleteUser.run(id)
       }
       db.exec('COMMIT')

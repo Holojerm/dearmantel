@@ -12,6 +12,7 @@ interface Question {
   name: string
   askedBy: string | null
   addressState: string | null
+  also: string[]
 }
 const { data: questions, refresh } = await useFetch<Question[]>(
   `/api/print/${props.familyId}/people/asked`,
@@ -49,6 +50,7 @@ async function answer(question: Question, yes: boolean) {
       </template>
       <template v-else>is for you.</template>
       If that is you, it goes on coming, and you can see and change the address yourself.
+      <template v-for="one in question.also" :key="one"> It also makes yours {{ one }}.</template>
     </p>
     <FailureAlert :message="failure" />
     <div class="flex flex-wrap gap-3">

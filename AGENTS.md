@@ -97,6 +97,7 @@ it**: each holds that layer's rules, word for word, and the files that enforce t
 | `layers/keys` ([README](layers/keys/README.md)) | Account and mantel keys, wrapping, recovery codes, browser crypto, custody, handover, closing and re-keying a kept mantel |
 | `layers/room` ([README](layers/room/README.md)) | The family room (album, check-ins, map, gazette and almanac; not encrypted) and the gazette by post, the one thing sold |
 | `layers/print` ([README](layers/print/README.md)) | The gazette on paper: `PrintProvider`, Lob, addresses, proofs, orders, gift notes |
+| `layers/stories` ([README](layers/stories/README.md)) | What one person told their family: the questions, recordings, words and printed book. Not encrypted. Closed until the owner opens it |
 | `layers/how` ([README](layers/how/README.md)) | The public explainer pages under `/how`: words and drawings only |
 | `layers/credentials`, `layers/feedback`, `layers/pwa`, `layers/billing` | Vendored from the template (`bun run layers:pull`), pinned in `layers.lock.json`; `bun run layers:check` fails on a local edit |
 

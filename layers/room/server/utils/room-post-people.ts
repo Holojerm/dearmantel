@@ -148,15 +148,32 @@ export async function renamePostPerson(
     .where(and(eq(people.id, personId), eq(people.familyId, familyId)))
 }
 
+/** Ids another feature still needs a person for: a gift note being written, a story book. */
+type StillNeeded = (db: RoomDb) => SQLWrapper
+const needs: StillNeeded[] = []
+/** `ids` is a subquery of person ids, which may hold no null. */
+export const keepPostPeopleWith = (ids: StillNeeded): void => {
+  needs.push(ids)
+}
+export const clearPostPeopleNeedsForTest = (): void => {
+  needs.length = 0
+}
+
+/** True for a person no other feature keeps anything of. */
+export const notNeeded = (db: RoomDb) =>
+  and(...needs.map((ids) => sql`${people.id} not in ${ids(db)}`))
+
 /**
  * Part of an account's deletion: the people this member added go with them,
- * unless someone else has a gazette on record for them. Those stay, for the
- * one who pays, without the name of who added them.
+ * unless someone else has a gazette on record for them, or the family keeps
+ * something of theirs, like their stories. Those stay, without the name of who
+ * added them.
  */
 export const postPeopleOfDeleted = (db: RoomDb, userId: string) => [
   db.delete(people).where(
     and(
       eq(people.addedBy, userId),
+      notNeeded(db),
       notInArray(
         people.id,
         db
@@ -168,17 +185,6 @@ export const postPeopleOfDeleted = (db: RoomDb, userId: string) => [
   ),
   db.update(people).set({ addedBy: null }).where(eq(people.addedBy, userId)),
 ]
-
-/** Ids another feature still needs a person for: a gift note being written, a story book. */
-type StillNeeded = (db: RoomDb) => SQLWrapper
-const needs: StillNeeded[] = []
-/** `ids` is a subquery of person ids, which may hold no null. */
-export const keepPostPeopleWith = (ids: StillNeeded): void => {
-  needs.push(ids)
-}
-export const clearPostPeopleNeedsForTest = (): void => {
-  needs.length = 0
-}
 
 /** Delete the people no gazette is on record for, once they have had time to be paid for. */
 export async function purgePostPeople(
@@ -195,7 +201,7 @@ export async function purgePostPeople(
         lt(people.createdAt, cutoff),
         or(isNull(people.checkoutAt), lt(people.checkoutAt, cutoff)),
         or(isNull(people.joinedAt), lt(people.joinedAt, cutoff)),
-        ...needs.map((ids) => sql`${people.id} not in ${ids(db)}`),
+        notNeeded(db),
         notInArray(
           people.id,
           db
