@@ -7,10 +7,6 @@ out loud or on paper, and a printed book of them. A part of the family room. Rea
 One sentence decides every close call: **their words stay theirs.** Nobody, and no machine,
 improves, shortens or adds to what somebody said.
 
-**Closed for now.** Every route answers 404 until `NUXT_STORIES_OPEN` is set (`requireOpen` in
-`story-access.ts`), and nothing links here. The change that prints the first question deletes the
-setting.
-
 ## Who
 
 - The person who tells (`teller_id`) is a member, or someone who only gets post
@@ -20,7 +16,7 @@ setting.
   already have as a member stays apart. The family sees which member the book now belongs to.
 - A book is never started without "I have asked them, and it was a yes". One book for a person in
   a family.
-- Whoever starts it **looks after** it: they alone see the code and what is left alone, and
+- Whoever starts it **looks after** it: they alone are shown the code and what is left alone, and
   choose the latter. When they leave, any member may take it on. In the product they are never
   called a keeper, which is a word for a child's mantel.
 - Anyone in the family may hear, read, record, add a page, change a question still to come, write
@@ -40,6 +36,12 @@ touches, what it takes for granted, and whether it needs no memory (`gentle`).
   `fillQuestions` still never puts such a question in by itself. No condition is named anywhere.
 - One question for a month (`questionFor`), the same however often the month is printed, and only
   a printed one is ever shown at `/tell`. A question can be changed until it is printed.
+- It is printed on a leaf at the end of the copy that goes to the person's address
+  (`question-sheets.ts`, through print's `registerGazetteSheets`), and on another's when whoever
+  posts it knows that they live there. Whoever posts a copy sees the leaf in its proof, code
+  included. Only a copy that still says what the family's page says is posted, and a copy that is
+  stopped gives its question back, unless it has been answered. The square code is drawn by
+  `square-code.ts`, held to codes a camera has read.
 - "Not this one" is final until somebody says it was a mistake. No reminders, to anyone, and no
   page says how many there are or how many are missing.
 

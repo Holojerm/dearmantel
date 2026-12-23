@@ -55,6 +55,28 @@ export async function addressKey(familyId: string, address: PostalAddress): Prom
 /** Stands for one postal address in every family, for limits that hold across them. */
 export const placeKey = (address: PostalAddress): Promise<string> => addressKey('', address)
 
+/** Which of these people live at this address, in the order given. */
+export async function livingAt(
+  db: ExtensionDb,
+  familyId: string,
+  address: PostalAddress,
+  people: string[],
+  only: (row: { userId: string; typedBy: string | null }) => boolean = () => true,
+): Promise<string[]> {
+  if (!people.length) return []
+  const { printAddresses } = tables
+  const rows = await db
+    .select()
+    .from(printAddresses)
+    .where(and(inArray(printAddresses.userId, people), personal))
+  const key = await addressKey(familyId, address)
+  const here = new Set<string>()
+  for (const row of rows) {
+    if (only(row) && (await addressKey(familyId, row)) === key) here.add(row.userId)
+  }
+  return people.filter((id) => here.has(id))
+}
+
 /** True when one of these other people has the same address as this one. */
 export async function addressShared(
   db: ExtensionDb,
@@ -65,14 +87,7 @@ export async function addressShared(
   const address = await findAddress(db, userId)
   const rest = others.filter((id) => id !== userId)
   if (!address || !rest.length) return false
-  const { printAddresses } = tables
-  const rows = await db
-    .select()
-    .from(printAddresses)
-    .where(and(inArray(printAddresses.userId, rest), personal))
-  const key = await addressKey(familyId, address)
-  const keys = await Promise.all(rows.map((row) => addressKey(familyId, row)))
-  return keys.includes(key)
+  return (await livingAt(db, familyId, address, rest)).length > 0
 }
 
 /** A person's address. For them and the printer; a payer's view is `typedAddresses`. */

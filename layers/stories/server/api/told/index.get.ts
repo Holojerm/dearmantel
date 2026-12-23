@@ -7,11 +7,9 @@ import { roomFamily } from '#layers/room/server/utils/room-families'
 
 import type { ToldByMe } from '../../../shared/utils/story-types'
 import { toldByMe } from '../../utils/story-answers'
-import { requireOpen } from '../../utils/story-access'
 import { toldViews } from '../../utils/story-tell'
 
 export default defineEventHandler(async (event): Promise<ToldByMe[]> => {
-  requireOpen(event)
   const { user } = await requireUserSession(event)
   const books = new Map<string, Awaited<ReturnType<typeof toldByMe>>>()
   for (const one of await toldByMe(db, user.id)) {

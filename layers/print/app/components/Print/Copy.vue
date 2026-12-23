@@ -15,13 +15,22 @@ const props = defineProps<{
 const emit = defineEmits<{ read: []; retry: [] }>()
 
 const pages = computed(() => printCount(props.copy.proof?.pageCount ?? 0, 'page', 'pages'))
+/** ", the last sheet a question for Rose": it is part of what they are asked to read. */
+const asks = computed(() => {
+  const names = props.copy.proof?.asks ?? []
+  if (!names.length) return ''
+  return names.length === 1
+    ? `, the last sheet a question for ${names[0]}`
+    : `, the last sheets questions for ${names.join(' and ')}`
+})
 const standing = computed(() => {
   const { step, proof, proofRead, failure } = props.copy
   if (step === 'proof') return 'Making the proof.'
   if (step === 'post') return 'On its way to the printer.'
   if (!proof) return 'Ready for its proof.'
-  if (proofRead) return `Proof opened: ${pages.value}.${failure ? '' : ' It will be posted.'}`
-  return `The proof is ready: ${pages.value}. Open it and read it through. It is not posted until you have.`
+  if (proofRead)
+    return `Proof opened: ${pages.value}${asks.value}.${failure ? '' : ' It will be posted.'}`
+  return `The proof is ready: ${pages.value}${asks.value}. Open it and read it through. It is not posted until you have.`
 })
 const again = computed(() => (props.copy.proof ? 'Post it again' : 'Make the proof again'))
 </script>

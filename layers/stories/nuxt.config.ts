@@ -20,8 +20,6 @@ export default defineNuxtConfig({
   $meta: { name: 'stories' },
   runtimeConfig: {
     stories: {
-      /** NUXT_STORIES_OPEN: answer at all (server/utils/story-access.ts). */
-      open: false,
       /** NUXT_STORIES_TRANSCRIBE: let a machine at Cloudflare write recordings down. Off. */
       transcribe: false,
       /** NUXT_STORIES_TRANSCRIBE_TOKEN: a Cloudflare token that may run Workers AI. */

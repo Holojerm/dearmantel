@@ -4,6 +4,8 @@
 
 import { db } from '@nuxthub/db'
 
+import { runningGazetteRecipients } from '#layers/room/server/utils/room-gazette-post'
+
 import { LIBRARY, mayAsk } from '../../../../../../../shared/utils/questions'
 import type { StoryQuestionsPage } from '../../../../../../../shared/utils/story-types'
 import { requireBook } from '../../../../../../utils/story-access'
@@ -22,5 +24,6 @@ export default defineEventHandler(async (event): Promise<StoryQuestionsPage> => 
     choices: LIBRARY.filter((one) => !used.has(one.id) && mayAsk(one, book.care)).map(
       ({ id, theme, ask, help }) => ({ id, theme, ask, help: help ?? null }),
     ),
+    posted: (await runningGazetteRecipients(db, family.id)).includes(book.tellerId),
   }
 })

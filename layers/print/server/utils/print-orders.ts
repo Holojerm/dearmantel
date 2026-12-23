@@ -13,6 +13,7 @@ import { gazetteMayBePosted } from '../../shared/utils/gazette-postable'
 import type { PrintOrderView } from '../../shared/utils/print-types'
 import type { PrintOrderRow } from '../db/schema'
 import type { PrintStore } from './gazette-proof'
+import { gazetteSheetsAt, holdSheets, releaseSheets } from './gazette-sheets'
 import { addressKey, findAddress } from './print-addresses'
 import { PrintProviderError, type PrintJobState, type PrintProvider } from './print-provider'
 import { mayPostTo } from './print-refusals'
@@ -135,6 +136,7 @@ export type PostResult =
         | 'not-recipient'
         | 'no-address'
         | 'refused'
+        | 'changed'
         | 'already'
         | 'in-hand'
         | 'limit'
@@ -171,6 +173,13 @@ export async function postProof(
   if (!(await mayPostTo(db, to))) return { status: 'refused' }
   const pdf = await deps.store.get(order.proofKey)
   if (!pdf) return { status: 'gone' }
+  const refs = order.sheets ?? []
+  const asks = await gazetteSheetsAt(
+    db,
+    { familyId, issueId: order.issueId },
+    { address: to, recipientId: order.recipientId, posterId: userId },
+  )
+  if (asks.map((sheet) => sheet.ref).join() !== refs.join()) return { status: 'changed' }
 
   if ((await householdsPosted(db, familyId, order.issueId, order.id)) >= deps.limit) {
     return { status: 'limit' }
@@ -205,6 +214,15 @@ export async function postProof(
     throw error
   }
   if (claimed.length === 0) return { status: 'in-hand' }
+  const unclaim = () =>
+    db
+      .update(printOrders)
+      .set({ status: 'proof', addressKey: null })
+      .where(eq(printOrders.id, order.id))
+  if (!(await holdSheets(db, order.issueId, refs))) {
+    await unclaim()
+    return { status: 'changed' }
+  }
 
   // The key names the issue and the address, so a hand-off that is tried again
   // is not made twice. A copy stopped earlier must not answer for this one, so
@@ -228,10 +246,11 @@ export async function postProof(
     })
   } catch (error) {
     // Back to a proof, to be tried again under the same key.
-    await db
-      .update(printOrders)
-      .set({ status: 'proof', addressKey: null })
-      .where(eq(printOrders.id, order.id))
+    await unclaim()
+    // With no answer it may be with the printer, sheets and all: they stay that month's.
+    if (error instanceof PrintProviderError && !error.retry) {
+      await releaseSheets(db, order.issueId, refs)
+    }
     if (!(error instanceof PrintProviderError)) throw error
     console.error(JSON.stringify({ kind: 'print_order_refused', code: error.code }))
     return { status: 'failed', retry: error.retry }
@@ -284,6 +303,8 @@ export async function refreshOrders(
     try {
       const state = await provider.getOrder(row.providerId)
       await db.update(printOrders).set(stateColumns(state, now)).where(eq(printOrders.id, row.id))
+      // Stopped at the printer's own end: what its sheets asked was never asked.
+      if (state.status === 'stopped') await releaseSheets(db, row.issueId, row.sheets ?? [])
     } catch (error) {
       // The page still shows what was last known.
       if (!(error instanceof PrintProviderError)) throw error
@@ -312,5 +333,6 @@ export async function stopOrder(
         : { stoppableUntil: null, checkedAt: now },
     )
     .where(eq(printOrders.id, order.id))
+  if (stopped) await releaseSheets(db, order.issueId, order.sheets ?? [])
   return stopped ? 'stopped' : 'too-late'
 }

@@ -230,6 +230,8 @@ export interface StoryQuestionsPage {
   book: StoryBookView
   questions: StoryQuestionView[]
   choices: StoryChoice[]
+  /** Somebody pays for the gazette to be posted to them, and the question with it. */
+  posted: boolean
 }
 
 export interface TellQuestion {

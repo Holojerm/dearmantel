@@ -3,13 +3,14 @@
 
 import { db } from '@nuxthub/db'
 
+import { requireRoom } from '#layers/room/server/utils/room-access'
+
 import { storyStartSchema } from '../../../../../shared/utils/story-types'
-import { requireStoryRoom } from '../../../../utils/story-access'
 import { findBook, startBook } from '../../../../utils/story-books'
 import { fillQueue } from '../../../../utils/story-queue'
 
 export default defineEventHandler(async (event) => {
-  const { user, family } = await requireStoryRoom(event)
+  const { user, family } = await requireRoom(event)
   const input = await readValidatedBody(event, storyStartSchema.parse)
   if (family.closed) throw createError({ statusCode: 409, message: 'This family is closed.' })
   const result = await startBook(db, family.id, user.id, input)

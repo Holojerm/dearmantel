@@ -80,6 +80,9 @@ export const printOrders = sqliteTable(
     addressKey: text('address_key'),
     proofKey: text('proof_key'),
     pageCount: integer('page_count').notNull(),
+    // What the sheets after the gazette said when the proof was made
+    // (gazette-sheets.ts). Null on a copy with none.
+    sheets: text('sheets', { mode: 'json' }).$type<string[]>(),
     status: text('status', {
       enum: ['proof', 'sending', 'printing', 'posted', 'returned', 'stopped'],
     }).notNull(),
