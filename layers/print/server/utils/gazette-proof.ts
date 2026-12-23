@@ -13,6 +13,7 @@ import { layoutGazette } from '../../shared/utils/gazette-layout'
 import { gazetteMayBePosted } from '../../shared/utils/gazette-postable'
 import type { ProofRequest, ProofView } from '../../shared/utils/print-types'
 import { gazetteHtml, type GazettePhoto } from './gazette-html'
+import { gazetteSheetsAt } from './gazette-sheets'
 import { pdfPageCount, toBase64 } from './pdf-renderer'
 import { addressKey, findAddress } from './print-addresses'
 import { householdsPosted } from './print-orders'
@@ -141,6 +142,13 @@ export async function makeProof(
     })
   }
 
+  // An even count of pages comes before them, so each is a leaf of its own.
+  const sheets = await gazetteSheetsAt(
+    db,
+    { familyId, issueId: issue.id },
+    { address: to, recipientId: request.recipientId, posterId: userId },
+  )
+  const planned = plan.pages.length + sheets.length * 2
   const pdf = await deps.render(
     gazetteHtml(
       {
@@ -154,6 +162,7 @@ export async function makeProof(
         greeting: request.greeting,
         afterword: request.afterword,
         from: deps.from,
+        sheets,
       },
       plan,
     ),
@@ -161,8 +170,8 @@ export async function makeProof(
   const pageCount = pdfPageCount(pdf)
   // The printer charges by the sheet and the layout promised a count. A
   // difference means a page overflowed or came out blank: never post that.
-  if (pageCount !== plan.pages.length) {
-    throw new Error(`gazette_page_mismatch planned=${plan.pages.length} rendered=${pageCount}`)
+  if (pageCount !== planned) {
+    throw new Error(`gazette_page_mismatch planned=${planned} rendered=${pageCount}`)
   }
 
   // One proof at a time for each household: making another replaces its last,
@@ -188,6 +197,7 @@ export async function makeProof(
     recipientId: request.recipientId,
     proofKey: proofKey(familyId, orderId),
     pageCount,
+    sheets: sheets.length ? sheets.map((sheet) => sheet.ref) : null,
     status: 'proof',
     provider: 'lob',
   })
@@ -200,5 +210,13 @@ export async function makeProof(
     )
     await deps.store.remove(stale.map((row) => row.key).filter((value) => !!value) as string[])
   }
-  return { status: 'made', proof: { orderId, pageCount, leftOut: plan.leftOut } }
+  return {
+    status: 'made',
+    proof: {
+      orderId,
+      pageCount,
+      leftOut: plan.leftOut,
+      asks: sheets.map((sheet) => sheet.name),
+    },
+  }
 }

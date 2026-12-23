@@ -22,24 +22,8 @@ const id = (event: H3Event, name: string) => {
   return parsed.success ? parsed.data : null
 }
 
-/**
- * Closed until the owner has seen the pages: nothing links here, and nobody
- * who finds the address can record anyone. Opening it is deleting this, with
- * its setting, in the change that prints the first question.
- */
-export function requireOpen(event: H3Event): void {
-  if (!useRuntimeConfig(event).stories.open) {
-    throw createError({ statusCode: 404, message: 'That is not here.' })
-  }
-}
-
-export async function requireStoryRoom(event: H3Event) {
-  requireOpen(event)
-  return requireRoom(event)
-}
-
 export async function requireBook(event: H3Event) {
-  const { user, family } = await requireStoryRoom(event)
+  const { user, family } = await requireRoom(event)
   const bookId = id(event, 'book')
   const book = bookId ? await findBook(db, family.id, bookId) : null
   if (!book) throw createError({ statusCode: 404, message: 'Those stories are not in this room.' })
@@ -160,7 +144,6 @@ export async function requireTelling(event: H3Event): Promise<StoryTelling> {
 
 /** Something this person told as themself, whether or not they are still in that family. */
 export async function requireMine(event: H3Event): Promise<StoryTelling> {
-  requireOpen(event)
   const { user } = await requireUserSession(event)
   const answerId = id(event, 'answer')
   const found = answerId ? await findToldAnswer(db, answerId) : null

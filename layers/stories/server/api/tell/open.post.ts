@@ -7,7 +7,7 @@ import { db } from '@nuxthub/db'
 import { z } from 'zod'
 
 import type { TellView } from '../../../shared/utils/story-types'
-import { ensureTellKey, requireOpen, tellFamily } from '../../utils/story-access'
+import { ensureTellKey, tellFamily } from '../../utils/story-access'
 import { toldOnDevice, unfinished } from '../../utils/story-answers'
 import { storyTranscriber } from '../../utils/story-runtime'
 import { questionsPrinted } from '../../utils/story-queue'
@@ -22,7 +22,6 @@ const bodySchema = z.object({
 })
 
 export default defineEventHandler(async (event): Promise<TellView> => {
-  requireOpen(event)
   await rateLimit(event, { name: 'tell-open', limit: 30, windowSeconds: 600 })
   const { code: typed, issue } = await readValidatedBody(event, bodySchema.parse)
   const book = await bookOfCode(typed)

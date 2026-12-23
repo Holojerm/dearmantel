@@ -32,6 +32,13 @@ the issue's month was over; or anyone in the family, for admins and the allow-li
 the next gazette. One copy of an issue per address and per member: a unique index here and an
 idempotency key at Lob.
 
+A copy can end with leaves another layer adds (`gazette-sheets.ts`; `layers/stories` prints its
+question there): for the person it is posted to, and for anyone else at that address whose address
+the poster typed, or who is the poster. Nobody else who lives there is in the proof, which would
+tell a guesser who does. The proof has them, the order
+keeps a reference to what they said, and a copy whose leaves would say something else by now is not
+posted until its proof is made again.
+
 Posting is ticking households, never typing an address (owner, 2026-12-19): everyone the issue
 can still go to starts ticked, as far as the family's allowance goes, and someone with no
 address on file, or whom the issue has gone to (`recipientsPosted`, whoever posted it), cannot

@@ -6,12 +6,11 @@
 import { db } from '@nuxthub/db'
 
 import type { ToldView } from '../../../shared/utils/story-types'
-import { requireOpen, tellFamily, tellKey } from '../../utils/story-access'
+import { tellFamily, tellKey } from '../../utils/story-access'
 import { codeStands, toldOnDevice } from '../../utils/story-answers'
 import { toldViews } from '../../utils/story-tell'
 
 export default defineEventHandler(async (event): Promise<ToldView[]> => {
-  requireOpen(event)
   await rateLimit(event, { name: 'tell-told', limit: 60, windowSeconds: 600 })
   setHeader(event, 'Cache-Control', 'private, no-store')
   const key = tellKey(event)

@@ -6,10 +6,12 @@ const links = computed(() => [
   { label: 'Photos', to: `/room/${props.familyId}` },
   { label: 'Where everyone is', to: `/room/${props.familyId}/where` },
   { label: 'Gazette', to: `/room/${props.familyId}/gazette` },
+  { label: 'Stories', to: `/room/${props.familyId}/stories` },
 ])
-// A page under a tab (one issue of the gazette) keeps that tab marked.
+// A page under a tab (an issue of the gazette, one person's stories) keeps that
+// tab marked. The photos are at the room itself, which every page is under.
 const current = (to: string) =>
-  route.path === to || (to.endsWith('/gazette') && route.path.startsWith(`${to}/`))
+  route.path === to || (/\/(gazette|stories)$/.test(to) && route.path.startsWith(`${to}/`))
 </script>
 
 <template>

@@ -21,7 +21,7 @@ definePageMeta({
 
 const config = useRuntimeConfig()
 
-const LAST_UPDATED = '2026-12-05'
+const LAST_UPDATED = '2026-12-21'
 
 const app = computed(() => config.public.appName)
 const entity = computed(() => config.public.legalEntity)
@@ -52,7 +52,7 @@ const processors = [
     name: 'Lob',
     purpose:
       'Prints a gazette and gives it to the post office, when one is posted to you or you post one',
-    data: 'The photos and captions chosen, where people said they were, and the names and postal addresses it is posted to and from',
+    data: 'The photos and captions chosen, where people said they were, a question for someone who is asked one, with their name and code, and the names and postal addresses it is posted to and from',
   },
   {
     name: "Your browser's push service (Google, Apple, Mozilla or Microsoft)",
@@ -96,6 +96,7 @@ useSeo({
 
       <LettersPrivacy />
       <RoomPrivacy />
+      <StoryPrivacy />
       <PrintPrivacy />
 
       <section class="flex flex-col gap-3">
