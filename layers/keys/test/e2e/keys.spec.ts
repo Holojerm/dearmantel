@@ -124,6 +124,7 @@ test('keys: sign-up, a second device, and recovery after a reset by email', asyn
   await expect(newCodeButton(fourth)).toBeVisible()
 
   // ── A new code replaces the old one ────────────────────────────────────────
+  await fourth.getByLabel('Password').fill(SECOND)
   await newCodeButton(fourth).click()
   const replaced = (await fourth.getByTestId('recovery-code').innerText()).trim()
   expect(replaced).not.toBe(code)

@@ -80,6 +80,16 @@ export const SAMPLES: Record<string, EmailSample> = {
     mantelName: 'Leo',
     url: `${brand.appUrl}/mantels/4b0f6c1e-0d3a-4c1f-9e57-1f2f6b6f0a11`,
   },
+  'mantel-code-replaced': {
+    ...brand,
+    mantelName: 'Leo',
+    url: `${brand.appUrl}/mantels/4b0f6c1e-0d3a-4c1f-9e57-1f2f6b6f0a11`,
+  },
+  'key-copy-replaced': {
+    ...brand,
+    secret: 'recovery code',
+    url: `${brand.appUrl}/settings/security`,
+  },
   note: {
     ...brand,
     heading: 'Exports are here',
