@@ -7,6 +7,7 @@ import { db } from '@nuxthub/db'
 
 import { postNow } from '#layers/post/server/utils/clock'
 
+import { mailMantelCodeReplaced } from '../../utils/key-copy-mail'
 import { newRecoveryCodeSchema, replaceMantelRecoveryCode } from '../../utils/recovery-code'
 
 const REFUSALS = {
@@ -28,7 +29,10 @@ export default defineEventHandler(async (event) => {
   })
   const body = await readValidatedBody(event, newRecoveryCodeSchema.parse)
   const result = await replaceMantelRecoveryCode(db, user.id, body, await postNow())
-  if (result === 'replaced') return { ok: true }
+  if (result === 'replaced') {
+    await mailMantelCodeReplaced(db, body.mantelId)
+    return { ok: true }
+  }
   const [statusCode, message] = REFUSALS[result]
   throw createError({ statusCode, message, data: { reason: result } })
 })

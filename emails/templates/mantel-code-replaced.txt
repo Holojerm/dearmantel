@@ -1,0 +1,9 @@
+The recovery code for {{mantelName}} was replaced
+
+A keeper of {{mantelName}}'s mantel made another recovery code for it. The code printed before no longer opens anything. The letters are as they were, and you still keep the mantel.
+
+If you expected this, ask whoever made the code for a copy to print. If nobody you keep the mantel with made it, open the mantel and replace the code again: any keeper can.
+
+Open the mantel: {{url}}
+
+{{appUrl}}

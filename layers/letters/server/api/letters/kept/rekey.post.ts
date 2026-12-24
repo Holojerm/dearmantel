@@ -4,6 +4,7 @@
 
 import { db } from '@nuxthub/db'
 
+import { mailMantelCodeReplaced } from '#layers/keys/server/utils/key-copy-mail'
 import { postNow } from '#layers/post/server/utils/clock'
 
 import { mantelRekeySchema, rekeyMantel } from '../../../utils/kept-rekey'
@@ -29,5 +30,7 @@ export default defineEventHandler(async (event) => {
     const [statusCode, message] = REFUSALS[result]
     throw createError({ statusCode, message, data: { reason: result } })
   }
+  // A re-key makes a new recovery code as well.
+  await mailMantelCodeReplaced(db, body.mantelId)
   return { ok: true }
 })

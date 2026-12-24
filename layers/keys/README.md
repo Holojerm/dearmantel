@@ -18,6 +18,14 @@ such an account's first wrap is the passkey's, it has no password until it sets 
 cannot remove its last passkey. `SecondWayIn` on the mantel offers the other way in once per
 person per device: a password to a Face ID account, Face ID to a password account.
 
+A session adds a wrap but does not replace one (`putKeyWrap`): a replaced wrap is gone, and the
+server cannot tell a good one from a bad one. Replacing takes the account's password (`proof` on
+`PUT /api/keys/wraps`) or one of its passkeys (`/api/keys/recovery/passkey`), given now; both are
+in `useKeyProof`. The exception is the password's wrap after the password itself was changed: the
+change took the old password and ended every other session, and the `credentials:unlock` hook that
+saves the new wrap carries no proof. The owner is mailed whenever a wrap is replaced
+(`key-copy-replaced`).
+
 Script injected into a page could read that private key, so every rendered page names a script
 nonce in place of `'unsafe-inline'` (pentest DP-15). That is core's job, not this layer's:
 `server/plugins/script-nonce.ts` and `shared/script-nonce.ts`, tested by
@@ -88,9 +96,10 @@ letters: a closed mantel still recovers (`recovery.ts`), still asks its last kee
 A new recovery code without a new key (`recovery-code.ts`, `MantelRecoveryCode` on the
 mantel's page): for a printed code that was lost or seen. There is one code a mantel, so the
 'recovery' copy and `recoveryProofHash` are replaced in one guarded batch, open claims on the
-old code are cancelled, and every other keeper is told once (`recoveryCodeReplacedAt`). It is
-refused while a re-key is due, which makes a new code anyway. It cannot take back a key that
-already got out; the page says so.
+old code are cancelled, every other keeper is told once on the mantel's page
+(`recoveryCodeReplacedAt`), and every keeper is mailed (`mantel-code-replaced`, sent after a
+re-key too). It is refused while a re-key is due, which makes a new code anyway. It cannot take
+back a key that already got out; the page says so.
 
 ## Re-keying a mantel
 

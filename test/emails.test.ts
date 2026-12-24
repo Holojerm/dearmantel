@@ -37,6 +37,8 @@ const ACTION_URL: Record<EmailName, (data: Record<string, unknown>) => string> =
   'mantel-handover-due': (d) => String(d.url),
   'mantel-closed': (d) => String(d.url),
   'mantel-closed-keepers': (d) => String(d.url),
+  'mantel-code-replaced': (d) => String(d.url),
+  'key-copy-replaced': (d) => String(d.url),
   'mail-arrived': (d) => `${d.appUrl}/mantel`,
   'magic-link': (d) => String(d.url),
   note: (d) => String((d.button as { url: string }).url),
