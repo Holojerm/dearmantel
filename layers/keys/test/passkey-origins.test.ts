@@ -80,16 +80,15 @@ describe('passkeyOriginAllowed', () => {
     expect(policy('http://localhost:3000', '', [])).toBe(true)
   })
 
-  it('names every ceremony route of the vendored credentials layer', () => {
+  it('names every ceremony route of the credentials layer and of this one', () => {
     // Raw sources, so a route the template adds later is caught here.
-    const routes = import.meta.glob('../../credentials/server/api/**/*.ts', {
-      query: '?raw',
-      import: 'default',
-      eager: true,
-    }) as Record<string, string>
+    const routes = import.meta.glob(
+      ['../../credentials/server/api/**/*.ts', '../../keys/server/api/**/*.ts'],
+      { query: '?raw', import: 'default', eager: true },
+    ) as Record<string, string>
     const ceremonies = Object.entries(routes)
       .filter(([, source]) => /defineWebAuthn\w*EventHandler\s*[<(]/.test(source))
-      .map(([file]) => file.replace('../../credentials/server', '').replace(/\.\w+\.ts$/, ''))
+      .map(([file]) => file.replace(/^.*\/server(?=\/api\/)/, '').replace(/\.\w+\.ts$/, ''))
     expect(ceremonies.length).toBeGreaterThan(0)
     expect([...ceremonies].sort()).toEqual([...PASSKEY_CEREMONY_PATHS].sort())
   })

@@ -12,14 +12,15 @@
 // Pure, so the rules are testable without Nitro.
 
 /**
- * The vendored credentials layer's WebAuthn ceremony routes (each one wraps a
- * nuxt-auth-utils `defineWebAuthn*EventHandler`). The test fails if the layer
- * gains a ceremony route this list does not name.
+ * The WebAuthn ceremony routes of the vendored credentials layer and of this
+ * one (each wraps a nuxt-auth-utils `defineWebAuthn*EventHandler`). The test
+ * fails if either gains a ceremony route this list does not name.
  */
 export const PASSKEY_CEREMONY_PATHS: readonly string[] = [
   '/api/auth/credentials/passkey',
   '/api/auth/credentials/verify-passkey',
   '/api/credentials/passkeys/register',
+  '/api/keys/recovery/passkey',
 ]
 
 function parseUrl(value: string): URL | null {

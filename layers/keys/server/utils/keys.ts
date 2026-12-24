@@ -3,10 +3,12 @@
 // lands on its owner's row. Every function takes the Drizzle client so the
 // workerd suite drives it against a real D1 (layers/keys/test/keys.test.ts).
 
-import { and, eq, notInArray } from 'drizzle-orm'
+import { and, eq, exists, gt, notInArray } from 'drizzle-orm'
 import type { drizzle } from 'drizzle-orm/d1'
 import * as tables from '@nuxthub/db/schema'
 import { z } from 'zod'
+
+import { credentialsProofSchema } from '#layers/credentials/shared/utils/credentials-schemas'
 
 import {
   PUBLIC_KEY_PATTERN,
@@ -42,6 +44,8 @@ export const putWrapSchema = z
     kind: z.enum(WRAP_KINDS),
     credentialId: z.string().max(1024).default(''),
     wrapped,
+    /** Proof of the account's password. What replacing a wrap takes (`putKeyWrap`). */
+    proof: credentialsProofSchema.optional(),
   })
   .refine((wrap) => (wrap.kind === 'passkey') === (wrap.credentialId !== ''), {
     message: 'A passkey wrap names its passkey, and only a passkey wrap does',
@@ -122,15 +126,25 @@ export async function createAccountKeys(
   return 'created'
 }
 
-export type PutWrapResult = 'saved' | 'no-keys' | 'unknown-passkey'
+export type PutWrapResult = 'saved' | 'replaced' | 'needs-proof' | 'no-keys' | 'unknown-passkey'
 
-/** Adds a wrap, or replaces the one for the same secret. */
+/**
+ * Adds a wrap, or replaces the one for the same secret.
+ *
+ * The server cannot tell a good wrap from a bad one, and a replaced wrap is
+ * gone, so a session alone only adds. Replacing takes `proven`: the caller has
+ * just checked the account's password or one of its passkeys. One replacement
+ * needs nothing more: the password's wrap when the password was changed after
+ * the wrap was stored. The old password is all that opens that wrap, and the
+ * change itself took the old password and ended every other session.
+ */
 export async function putKeyWrap(
   db: KeysDb,
   userId: string,
-  wrap: z.infer<typeof putWrapSchema>,
+  wrap: Omit<z.infer<typeof putWrapSchema>, 'proof'>,
+  { proven = false }: { proven?: boolean } = {},
 ): Promise<PutWrapResult> {
-  const { userKeys, keyWraps, credentialPasskeys } = tables
+  const { userKeys, keyWraps, credentialPasskeys, credentialPasswords } = tables
   const [key] = await db
     .select({ userId: userKeys.userId })
     .from(userKeys)
@@ -147,12 +161,37 @@ export async function putKeyWrap(
     if (!passkey) return 'unknown-passkey'
   }
 
-  await db
+  const { kind, credentialId, wrapped } = wrap
+  const [added] = await db
     .insert(keyWraps)
-    .values({ userId, ...wrap })
-    .onConflictDoUpdate({
-      target: [keyWraps.userId, keyWraps.kind, keyWraps.credentialId],
-      set: { wrapped: wrap.wrapped, updatedAt: new Date() },
-    })
-  return 'saved'
+    .values({ userId, kind, credentialId, wrapped })
+    .onConflictDoNothing()
+    .returning({ id: keyWraps.id })
+  if (added) return 'saved'
+
+  const sameSecret = and(
+    eq(keyWraps.userId, userId),
+    eq(keyWraps.kind, kind),
+    eq(keyWraps.credentialId, credentialId),
+  )
+  const passwordChangedSince = and(
+    eq(keyWraps.kind, 'password'),
+    exists(
+      db
+        .select({ userId: credentialPasswords.userId })
+        .from(credentialPasswords)
+        .where(
+          and(
+            eq(credentialPasswords.userId, userId),
+            gt(credentialPasswords.updatedAt, keyWraps.updatedAt),
+          ),
+        ),
+    ),
+  )
+  const [replaced] = await db
+    .update(keyWraps)
+    .set({ wrapped, updatedAt: new Date() })
+    .where(proven ? sameSecret : and(sameSecret, passwordChangedSince))
+    .returning({ id: keyWraps.id })
+  return replaced ? 'replaced' : 'needs-proof'
 }

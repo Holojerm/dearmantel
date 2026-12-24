@@ -25,13 +25,18 @@ export async function openWithRecoveryCode(
   return true
 }
 
+/** Stores a new recovery wrap, with whatever proof the server asks for (useKeyProof). */
+export type SaveRecoveryWrap = (wrapped: string) => Promise<void>
+
 /**
  * A new code, replacing the old one, which stops working. Needs the private
- * key on this device; null when it is not here.
+ * key on this device; null when it is not here. When `save` throws, the old
+ * code still works and the new one is never shown.
  */
 export async function replaceRecoveryCode(
   userId: string,
-  backend: KeyBackend,
+  backend: Pick<KeyBackend, 'loadDevice'>,
+  save: SaveRecoveryWrap,
 ): Promise<string | null> {
   const device = await backend.loadDevice(userId)
   if (!device) return null
@@ -41,6 +46,6 @@ export async function replaceRecoveryCode(
     { userId, kind: 'recovery' },
     await exportPrivateKey(device.privateKey),
   )
-  await backend.putWrap({ kind: 'recovery', credentialId: '', wrapped })
+  await save(wrapped)
   return code
 }

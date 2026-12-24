@@ -1,0 +1,12 @@
+Your {{secret}} was changed
+
+The key to your letters is kept locked under your {{secret}}. That locked copy was just replaced, so only the {{secret}} set now opens it.
+
+If this was you, there is nothing to do. If it was not, go to a device where you can still open your letters, and do not sign out of it: it holds the key. Change your password there, which signs out every other device, then make another recovery code.
+
+Open password and passkeys: {{url}}
+
+—
+If you sign in without a password, remove any passkey there that you do not know.
+
+{{appUrl}}
