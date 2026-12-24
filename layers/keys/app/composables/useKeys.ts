@@ -5,7 +5,11 @@
 
 import type { CredentialsUnlock } from '#layers/credentials/app/utils/credentials-unlock'
 
-import { openWithRecoveryCode, replaceRecoveryCode } from '../utils/key-recovery'
+import {
+  openWithRecoveryCode,
+  replaceRecoveryCode,
+  type SaveRecoveryWrap,
+} from '../utils/key-recovery'
 import { clearDeviceKey, loadDeviceKey, saveDeviceKey } from '../utils/key-store'
 import { applyUnlock, type KeyBackend, type StoredKeys } from '../utils/key-unlock'
 
@@ -123,9 +127,9 @@ export function useKeys() {
       return true
     },
     /** Makes a new code and shows it; the old one stops working. */
-    async replaceRecoveryCode(): Promise<boolean> {
+    async replaceRecoveryCode(save: SaveRecoveryWrap): Promise<boolean> {
       const userId = user.value?.id
-      const code = userId ? await replaceRecoveryCode(userId, backend) : null
+      const code = userId ? await replaceRecoveryCode(userId, backend, save) : null
       if (code) showRecoveryCode(code)
       return Boolean(code)
     },

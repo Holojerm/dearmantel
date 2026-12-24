@@ -22,7 +22,7 @@ import {
 import { registerKeysExtensions } from '../server/utils/keys-extensions'
 
 const db = drizzle(env.DB, { schema })
-const { users, userKeys, keyWraps, credentialPasskeys } = schema
+const { users, userKeys, keyWraps, credentialPasskeys, credentialPasswords } = schema
 const secret = (fill: number) => new Uint8Array(32).fill(fill)
 
 async function newKeys(userId: string) {
@@ -47,7 +47,8 @@ const run = (statements: BatchItem<'sqlite'>[]) =>
   db.batch(statements as [BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]])
 
 beforeEach(async () => {
-  for (const table of [keyWraps, userKeys, credentialPasskeys, users]) await db.delete(table)
+  for (const table of [keyWraps, userKeys, credentialPasskeys, credentialPasswords, users])
+    await db.delete(table)
   for (const id of ['ann', 'bob']) {
     await db.insert(users).values({ id, email: `${id}@example.com`, name: id })
   }
@@ -130,16 +131,66 @@ describe('a wrap', () => {
     await createAccountKeys(db, 'ann', await newKeys('ann'))
   })
 
-  it('replaces the one for the same secret', async () => {
+  it('replaces the one for the same secret once the person has proved who they are', async () => {
     const { passwordWrap } = await newKeys('ann')
 
     expect(
-      await putKeyWrap(db, 'ann', { kind: 'password', credentialId: '', wrapped: passwordWrap }),
-    ).toBe('saved')
+      await putKeyWrap(
+        db,
+        'ann',
+        { kind: 'password', credentialId: '', wrapped: passwordWrap },
+        { proven: true },
+      ),
+    ).toBe('replaced')
 
     const keys = await getAccountKeys(db, 'ann')
     expect(keys!.wraps).toHaveLength(2)
     expect(keys!.wraps.find((wrap) => wrap.kind === 'password')!.wrapped).toBe(passwordWrap)
+  })
+
+  it('is not replaced on the session alone, whatever it is locked under', async () => {
+    await addPasskey('ann', 'iphone')
+    const { passwordWrap: wrapped } = await newKeys('ann')
+    const put = (kind: 'password' | 'recovery' | 'passkey', credentialId = '') =>
+      putKeyWrap(db, 'ann', { kind, credentialId, wrapped })
+    await put('passkey', 'iphone')
+    const before = await getAccountKeys(db, 'ann')
+
+    const { passwordWrap: other } = await newKeys('ann')
+    for (const [kind, credentialId] of [
+      ['password', ''],
+      ['recovery', ''],
+      ['passkey', 'iphone'],
+    ] as const) {
+      expect(await putKeyWrap(db, 'ann', { kind, credentialId, wrapped: other })).toBe(
+        'needs-proof',
+      )
+    }
+
+    expect(await getAccountKeys(db, 'ann')).toEqual(before)
+  })
+
+  it('under the password is replaced after the password itself changed, and only then', async () => {
+    const at = (seconds: number) => new Date(1_800_000_000_000 + seconds * 1000)
+    const wrapStoredAt = (when: Date) =>
+      db.update(keyWraps).set({ updatedAt: when }).where(eq(keyWraps.userId, 'ann'))
+    const { passwordWrap: wrapped } = await newKeys('ann')
+    const put = (kind: 'password' | 'recovery') =>
+      putKeyWrap(db, 'ann', { kind, credentialId: '', wrapped })
+    const password = { proofHash: 'h', salt: 's', iterations: 1 }
+    await db.insert(credentialPasswords).values([
+      { userId: 'ann', ...password, updatedAt: at(10) },
+      { userId: 'bob', ...password, updatedAt: at(99) },
+    ])
+
+    await wrapStoredAt(at(20))
+    expect(await put('password')).toBe('needs-proof')
+    await wrapStoredAt(at(10))
+    expect(await put('password')).toBe('needs-proof')
+
+    await wrapStoredAt(at(5))
+    expect(await put('recovery')).toBe('needs-proof')
+    expect(await put('password')).toBe('replaced')
   })
 
   it("is added for the person's own passkey and no one else's", async () => {

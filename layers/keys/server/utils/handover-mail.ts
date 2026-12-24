@@ -18,7 +18,7 @@ const longDay = (on: string) =>
     timeZone: 'UTC',
   })
 
-async function addressesOf(db: KeysDb, userIds: string[]) {
+export async function addressesOf(db: KeysDb, userIds: string[]) {
   if (userIds.length === 0) return []
   const rows = await db
     .select({ email: tables.users.email })

@@ -221,10 +221,24 @@ describe('a passkey', () => {
 })
 
 describe('a new recovery code', () => {
+  const saveRecovery = (backend: KeyBackend) => (wrapped: string) =>
+    backend.putWrap({ kind: 'recovery', credentialId: '', wrapped })
+
+  it('is not handed over when it could not be stored, and the old one still works', async () => {
+    const { first, device, recoveryCode } = await signedUp()
+
+    const refused = async () => {
+      throw new Error('Wrong password')
+    }
+    await expect(replaceRecoveryCode('ann', first, refused)).rejects.toThrow('Wrong password')
+
+    expect(await openWithRecoveryCode(recoveryCode, 'ann', device())).toBe(true)
+  })
+
   it('replaces the old one, which stops working', async () => {
     const { first, device, recoveryCode } = await signedUp()
 
-    const next = await replaceRecoveryCode('ann', first)
+    const next = await replaceRecoveryCode('ann', first, saveRecovery(first))
 
     expect(next).not.toBe(recoveryCode)
     expect(await openWithRecoveryCode(recoveryCode, 'ann', device())).toBe(false)
@@ -234,7 +248,8 @@ describe('a new recovery code', () => {
   it('cannot be made on a device that does not hold the key', async () => {
     const { device } = await signedUp()
 
-    expect(await replaceRecoveryCode('ann', device())).toBeNull()
+    const fresh = device()
+    expect(await replaceRecoveryCode('ann', fresh, saveRecovery(fresh))).toBeNull()
   })
 })
 
