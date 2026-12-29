@@ -6,7 +6,13 @@ import { writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { chromium, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import {
+  chromium,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Locator,
+  type Page,
+} from '@playwright/test'
 
 import { cursorScript } from './cursor'
 import { ffconcatOf } from './frames'
@@ -23,12 +29,27 @@ const CHAT_DEFAULTS = {
   custom: { composer: 'textarea', busy: '[aria-busy="true"]' },
 } as const
 
+/**
+ * Nuxt's dev server floats a warnings badge over every page, which no visitor ever sees and which
+ * can cover a button. Nuxt puts it back when it is removed, so it is hidden with CSS.
+ */
+export function hideDevBadge(): void {
+  const add = () => {
+    const style = document.createElement('style')
+    style.textContent = 'nuxt-error-overlay-badge { display: none !important }'
+    document.documentElement.append(style)
+  }
+  if (document.documentElement) add()
+  else document.addEventListener('DOMContentLoaded', add, { once: true })
+}
+
 export const expandHome = (path: string) =>
   path.startsWith('~/') ? join(homedir(), path.slice(2)) : path
 
-async function openContext(
+export async function openContext(
   spec: Spec,
   root: string,
+  overrides: BrowserContextOptions = {},
 ): Promise<{ context: BrowserContext; close: () => Promise<void> }> {
   const viewport = viewportOf(spec)
   const options = {
@@ -36,6 +57,7 @@ async function openContext(
     deviceScaleFactor: spec.scale,
     colorScheme: spec.colorScheme,
     reducedMotion: 'no-preference' as const,
+    ...overrides,
   }
   if (spec.auth?.kind === 'profile') {
     // A real profile someone signed in to with `demo login`. Headed and the
@@ -59,15 +81,23 @@ async function openContext(
     ...options,
     ...(storageState ? { storageState } : {}),
   })
-  if (spec.auth?.kind === 'dev') {
-    if (!spec.baseUrl) throw new Error('auth.kind "dev" needs baseUrl')
-    const response = await context.request.post(new URL('/api/auth/dev', spec.baseUrl).href, {
-      data: { email: spec.auth.email, name: spec.auth.name ?? 'Demo' },
-    })
-    if (!response.ok())
-      throw new Error(`dev sign-in failed: ${response.status()} (is this a local dev server?)`)
-  }
   return { context, close: () => browser.close() }
+}
+
+export async function devSignIn(context: BrowserContext, spec: Spec): Promise<void> {
+  if (spec.auth?.kind !== 'dev') return
+  if (!spec.baseUrl) throw new Error('auth.kind "dev" needs baseUrl')
+  const { path, email, name = 'Demo' } = spec.auth
+  const send = () =>
+    context.request.post(new URL(path, spec.baseUrl).href, { data: { email, name } })
+  let response = await send()
+  // A dev server says 503 while it is still building its first bundle.
+  for (let i = 0; response.status() === 503 && i < 30; i++) {
+    await new Promise((done) => setTimeout(done, 1000))
+    response = await send()
+  }
+  if (!response.ok())
+    throw new Error(`dev sign-in failed: ${response.status()} (is this a local dev server?)`)
 }
 
 async function glide(page: Page, target: Locator, steps: number): Promise<Rect> {
@@ -81,7 +111,7 @@ async function glide(page: Page, target: Locator, steps: number): Promise<Rect> 
 /** Says what a step is about to act on; the returned function says it is done. */
 type Aim = (box: Rect) => () => void
 
-async function runStep(page: Page, spec: Spec, step: Step, aim: Aim): Promise<void> {
+export async function runStep(page: Page, spec: Spec, step: Step, aim: Aim): Promise<void> {
   const { pace } = spec
   const locate = (selector: string) => page.locator(selector).first()
   if ('goto' in step) {
@@ -150,7 +180,9 @@ export async function recordBrowser(spec: Spec, root: string, runDir: string): P
   const events: TimelineEvent[] = []
   const stills: Still[] = []
   try {
+    await devSignIn(context, spec)
     await context.addInitScript(cursorScript)
+    await context.addInitScript(hideDevBadge)
     const page = context.pages()[0] ?? (await context.newPage())
     const viewport = viewportOf(spec)
     const size = { width: viewport.width * spec.scale, height: viewport.height * spec.scale }

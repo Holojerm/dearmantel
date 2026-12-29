@@ -3,6 +3,11 @@
 // account made with Face ID (for a computer that does not have the passkey), or
 // Face ID for an account made with a password. Asked once per person per device,
 // whatever the answer; after that it lives on the security page.
+//
+// Adding either takes the way in they already have, asked for again: a stolen
+// session must not be able to add one of its own. The account key is wrapped for
+// the new way in only after the server has taken it (`credentials:unlock`), and
+// nothing here touches a wrap that exists, so a refusal costs nobody their letters.
 import { z } from 'zod'
 
 const keys = useKeys()
@@ -16,6 +21,13 @@ const hasPasskey = ref<boolean | null>(null)
 /** Face ID is offered only where the device has a built-in unlock to make it with. */
 const platformUnlock = ref(false)
 const closed = ref(false)
+
+const held = () => ({
+  hasPassword: Boolean(hasPassword.value),
+  hasPasskey: Boolean(hasPasskey.value),
+})
+const confirmPassword = useSignInConfirmation('password', held)
+const confirmPasskey = useSignInConfirmation('passkey', held)
 
 const storageKey = computed(() => `dearmantel:second-way-in:${user.value?.id ?? ''}`)
 function asked(): boolean {
@@ -51,7 +63,8 @@ onMounted(async () => {
 
 const offer = computed<'password' | 'passkey' | null>(() => {
   if (closed.value || hasPassword.value === null) return null
-  if (!hasPassword.value) return 'password'
+  // A browser with no passkeys cannot give the proof a first password takes.
+  if (!hasPassword.value) return passkeys.isSupported.value ? 'password' : null
   return !hasPasskey.value && platformUnlock.value && passkeys.canCreateAccount.value
     ? 'passkey'
     : null
@@ -75,7 +88,7 @@ async function addPassword() {
   pending.value = true
   failure.value = null
   try {
-    await setPassword(state.password)
+    await confirmPassword.run((confirmation) => setPassword(state.password, confirmation))
     closed.value = true
     toast.add({ title: 'Password added', color: 'success' })
   } catch (error) {
@@ -89,7 +102,8 @@ async function addPasskey() {
   pending.value = true
   failure.value = null
   try {
-    await passkeys.register(passkeys.device.value.label)
+    const { label } = passkeys.device.value
+    await confirmPasskey.run((confirmation) => passkeys.register(label, confirmation))
     closed.value = true
     toast.add({ title: `${method.value} is ready`, color: 'success' })
   } catch (error) {
@@ -135,22 +149,25 @@ async function addPasskey() {
               class="w-full"
             />
           </UFormField>
+          <CredentialsConfirmFields :confirm="confirmPassword" />
           <FailureAlert :message="failure" />
           <UButton type="submit" size="lg" block :loading="pending">Add a password</UButton>
         </UForm>
 
-        <template v-else>
+        <form v-else class="flex flex-col gap-4" @submit.prevent="addPasskey">
+          <CredentialsConfirmFields :confirm="confirmPasskey" />
           <FailureAlert :message="failure" />
           <UButton
+            type="submit"
             size="lg"
             block
             icon="i-lucide-fingerprint"
             :loading="pending"
-            @click="addPasskey"
+            :disabled="!confirmPasskey.password"
           >
             Use {{ method }}
           </UButton>
-        </template>
+        </form>
 
         <UButton color="neutral" variant="ghost" size="lg" block @click="open = false">
           Not now
