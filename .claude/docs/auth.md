@@ -150,6 +150,10 @@ binding** first. Applied per IP to the whole `/api/auth/` surface in
   Two bindings with the same budget are refused. A layer's named budgets
   (`const INGEST_LIMITER = { name, limit, windowSeconds }`, passed straight to `rateLimit()`
   like `UNSUBSCRIBE_LIMITER`) belong in a file of the layer's own, not in `rate-limit.ts`.
+- **Every call that needs a session is counted per account**: 1,500 in 10 minutes
+  (`SIGNED_IN_LIMITER`, `server/utils/signed-in-limit.ts`), so a stolen cookie cannot copy an
+  account at full speed from changing addresses. Public routes are not counted. A refusal
+  spools a `signed_in_rate_limited` ops event, which fleet turns into a finding.
 - **`/ingest/**`** (the PostHog relay) can be rate-limited: off by default, because the count
   costs a D1 write per relayed request. `configureIngestRelay({ rateLimit: true })` turns on
   300 requests per 120s per caller, keyed by a salted hash. An app that needs other
