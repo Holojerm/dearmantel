@@ -8,7 +8,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { logEvent, withoutParams, pathForLog } from '../server/utils/log'
+import { logEvent, pathForLog, withoutParams } from '../server/utils/log'
 
 describe('pathForLog', () => {
   it('drops a signed unsubscribe token', () => {
@@ -44,22 +44,27 @@ describe('pathForLog', () => {
 
 describe('a failed query in a log line', () => {
   const words = 'Dear Mom,\n   at last,3 Elm St'
-  const failed = `Failed query: insert into "gift_notes" ("words") values (?)\nparams: ${words}`
+  const failed = `Failed query: insert into "notes" ("words") values (?)\nparams: ${words}`
 
   it('says which query, and none of its values', () => {
     expect(withoutParams(failed)).toBe(
-      'Failed query: insert into "gift_notes" ("words") values (?)\nparams: [left out]',
+      'Failed query: insert into "notes" ("words") values (?)\nparams: [left out]',
     )
     const stack = `Error: ${failed}\n    at one (a.js:1)\n    at two (b.js:2)`
     expect(withoutParams(stack)).not.toMatch(/Mom|Elm|last/)
     expect(withoutParams(stack)).toContain('\n    at one (a.js:1)\n    at two (b.js:2)')
   })
 
-  it('is cut wherever it is in the line', () => {
+  it('is cut wherever it is in the line, nested causes included', () => {
     const line = vi.spyOn(console, 'error').mockImplementation(() => {})
-    logEvent('error', 'x', { error: String(new Error(failed)), more: { stack: failed } })
-    expect(line.mock.calls[0]![0]).not.toMatch(/Mom|Elm/)
+    logEvent('error', 'x', {
+      error: String(new Error(failed)),
+      more: { stack: `Error: ${failed}\n    at one (a.js:1)`, causes: [failed] },
+    })
+    const written = String(line.mock.calls[0]![0])
     line.mockRestore()
+    expect(written).not.toMatch(/Mom|Elm/)
+    expect(written.match(/\[left out\]/g)).toHaveLength(3)
   })
 
   it('leaves every other text alone', () => {
