@@ -8,7 +8,9 @@ Most rows trace to the teardown: referrals, the MCP worker, the blog and the tem
 
 | Path | Why it differs |
 | --- | --- |
+| `.github/workflows/browser-suites.yml` | Only the `browser-suites` job: `bun run ci` runs as `gate` in `deploy.yml`, and `forkless` is template-only (see `scripts/check-forkless.ts`). |
 | `.github/workflows/deploy.yml` | Runs on GitHub-hosted runners, not the owner's Mac mini: the repo is public, so hosted minutes cost nothing, and the mini never takes a public repo's jobs. |
+| `.github/workflows/mcp-publish.yml` | No MCP worker to publish. |
 | `app/components/Account/SignInMethods.vue` | No provider sign-in to link: sign-in is the credentials layer's (TEARDOWN › Credentials only). |
 | `app/components/Auth/UserMenu.vue` | Dashboard is shown to everyone signed in (no subscription gates it), and there is no Pricing link: the gazette by post is bought from its family room. |
 | `app/pages/account.vue` | Dear Mantel's account page: a sign-in section linking to the credentials layer's settings, no plan or cancellation panel (an account has no plan; the gazette by post is managed from its family room), no MCP connect code, and no email preferences (the only optional mail is the welcome email, gone before this page is reachable; Dear Mantel sends no tips or product mail). |
@@ -41,28 +43,30 @@ Most rows trace to the teardown: referrals, the MCP worker, the blog and the tem
 | `server/api/auth/magic-link.post.ts` | Sign-in is the credentials layer's; no magic-link sign-in. |
 | `server/api/auth/magic-link/` | Sign-in is the credentials layer's; no magic-link sign-in. |
 | `server/api/auth/providers.get.ts` | No provider list: one sign-in method. |
+| `server/api/auth/review.post.ts` | No app review sign-in: a reviewer signs up with a password like anyone else. |
 | `server/api/blog/` | No blog. |
 | `server/api/mcp/` | No MCP worker, so no connect codes. |
 | `server/plugins/blog-routes.ts` | No blog. |
-| `server/plugins/script-nonce.ts` | Sets the nonced policy from Nitro's `response` hook, not `render:html`: this app runs Nitro 3, which applies the `/**` route-rule headers after the page renders and so overwrote the template's header with the un-nonced policy (`test/csp/csp.spec.ts` fails with the template's file). It replaces the keys layer's copy, which did the same. |
+| `server/plugins/content-assets.ts` | No @nuxt/content, so no content dump to serve. |
 | `server/routes/llms.txt.get.ts` | No blog posts to append. |
 | `server/routes/sitemap.xml.get.ts` | No blog posts to list. |
 | `server/tasks/lifecycle-email.ts` | Comment only: no billing step (`pass_expiring`) in the lifecycle sequence. |
 | `server/tasks/purge-expired-tokens.ts` | Description only: no MCP connect codes or billing event ids to purge. |
 | `server/utils/account.ts` | Deletion and export without MCP connect codes or referral codes. |
 | `server/utils/audit.ts` | Two more actions, `print.post_refused` and `print.post_allowed`: an admin stopped post to an address, or allowed it again. |
-| `server/utils/log.ts`, `server/utils/ops.ts`, `server/plugins/error-logger.ts` | A failed query's values are left out of every log line, ops row and PostHog exception (`withoutParams`): Drizzle puts them in the error's message, and here they are somebody's words or street. Worth sending to the template. |
 | `server/utils/auth-providers.ts` | No provider list: one sign-in method. |
 | `server/utils/auth.ts` | No OAuth callback to finish, so `completeOAuthSignIn` and its redirect helpers (`popRedirectTarget`, `redirectToLoginError`, `REDIRECT_COOKIE`) are deleted; `establishSession` stays for the credentials layer. |
 | `server/utils/blog-routes.ts` | No blog. |
 | `server/utils/blog.ts` | No blog. |
 | `server/utils/email-templates.ts` | The purchase and payment-failed emails speak of the gazette by post, and `gazetteRenewalEmail` is its yearly renewal reminder. No magic-link email, as there is no magic-link sign-in. |
 | `server/utils/identity-link.ts` | No provider sign-in to link, so the signed link intent and the callback half are deleted. Only the cookie's name and `hasLinkIntentCookie`/`clearLinkIntentCookie` stay, for sign-out. |
+| `server/utils/link-grant.ts` | No provider sign-in to link, so nothing spends a proof for one. `link-proof.ts` stays: the credentials layer registers on it. |
 | `server/utils/magic-link.ts` | Removed: sign-in is the credentials layer's, and no route mints a link. The `magic_link_tokens` table stays until a migration drops it from the D1 norandel shares. |
 | `server/utils/mcp-connect.ts` | No MCP worker, so no connect codes. |
 | `server/utils/oauth-callback.ts` | No OAuth provider routes to finish (TEARDOWN › Credentials only). |
 | `server/utils/public-routes.ts` | Comment only: no blog routes to register. |
 | `server/utils/purge.ts` | One single-use credential table to sweep (magic links, which nothing mints now); no MCP connect codes. |
+| `server/utils/review-login.ts` | No app review sign-in (see `server/api/auth/review.post.ts`). |
 | `shared/page-collections/` | The template's sample glossary is removed (see `app/pages/glossary/`). |
 | `shared/utils/analytics-events.ts` | No subscription or referral events. |
 | `shared/utils/attribution.ts` | No referral code in the attribution cookie. |

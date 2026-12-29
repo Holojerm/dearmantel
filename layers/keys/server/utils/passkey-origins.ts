@@ -19,6 +19,7 @@
 export const PASSKEY_CEREMONY_PATHS: readonly string[] = [
   '/api/auth/credentials/passkey',
   '/api/auth/credentials/verify-passkey',
+  '/api/credentials/confirm/passkey',
   '/api/credentials/passkeys/register',
   '/api/keys/recovery/passkey',
 ]

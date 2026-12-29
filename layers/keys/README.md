@@ -18,6 +18,14 @@ such an account's first wrap is the passkey's, it has no password until it sets 
 cannot remove its last passkey. `SecondWayIn` on the mantel offers the other way in once per
 person per device: a password to a Face ID account, Face ID to a password account.
 
+Adding a way in takes the one the account has, asked for again (`useSignInConfirmation`,
+`.claude/docs/credentials.md` › Adding a way to sign in). The key is wrapped for the new one
+after the server has accepted it, from this device's copy, and no wrap that exists is touched, so
+a dismissed or refused prompt leaves the account opening its letters as before. Someone signed in
+whose passkey is gone sets a password by email instead, in the browser that still holds the key:
+anywhere else the new password opens nothing until the recovery code is typed.
+`app/components/Credentials/ConfirmFields.vue` says so where the layer's own sentence does not.
+
 A session adds a wrap but does not replace one (`putKeyWrap`): a replaced wrap is gone, and the
 server cannot tell a good one from a bad one. Replacing takes the account's password (`proof` on
 `PUT /api/keys/wraps`) or one of its passkeys (`/api/keys/recovery/passkey`), given now; both are

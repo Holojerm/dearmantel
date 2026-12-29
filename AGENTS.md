@@ -137,6 +137,8 @@ Read the row that matches what you are about to touch. Do not load them all.
 | [`.claude/docs/seo.md`](.claude/docs/seo.md) | `useSeo()`, `publicPage` meta, structured data | Adding or editing a page |
 | [`.claude/docs/media.md`](.claude/docs/media.md) | `media.json`, `<MediaImage>` and `<MediaVideo>`, location data in photographs, how MP4s answer range requests | Putting a photograph, drawing, screenshot or video on a page |
 | [`.claude/docs/demo.md`](.claude/docs/demo.md) | The vendored demo layer: recording videos and stills of the real product from a spec, `demo publish` | Making or changing a demo video or a product still |
+| [`.claude/docs/content.md`](.claude/docs/content.md) | What marketing content to make and in what order, what to refuse, who may publish it | Planning or making a still, clip or post, or running `/content` |
+| [`.claude/docs/films.md`](.claude/docs/films.md) | Launch films: motion graphics from the app's real interface, the storyboard, approval | Making a launch film, running `/launch-film`, or touching `layers/demo/scripts/film.ts` |
 | [`.claude/docs/brand.md`](.claude/docs/brand.md) | How every icon is generated from one `Logo.vue` | Redesigning the mark or fixing `brand:check` |
 | [`.claude/docs/agent-setup.md`](.claude/docs/agent-setup.md) | MCP servers, skills, slash commands, cloud routines | Configuring tooling |
 | [`.claude/docs/fleet.md`](.claude/docs/fleet.md) | `fleet.json`, `/api/status`, `/api/fleet`, the `ops_events` spool and fleet alerts | Touching the manifest, the status/fleet endpoints, or ops alerting |

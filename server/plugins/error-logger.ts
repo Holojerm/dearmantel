@@ -39,6 +39,7 @@ export default defineNitroPlugin((nitro) => {
     logEvent('error', 'server_error', {
       status,
       message,
+      // What D1 said. Drizzle's own message has the query and not the reason.
       cause: err.cause instanceof Error ? err.cause.message : undefined,
       stack, // Never event.path — the unsubscribe and magic-link routes carry a live
       // credential in their query string, and a 5xx is precisely when it is
